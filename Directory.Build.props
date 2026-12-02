@@ -2,7 +2,7 @@
 
   <!--
     SixLabors.ImageSharp 3.1.12 arrives through BinaryKits.Zpl.Label 3.3.1 (already the latest
-    BinaryKits), and these five advisories are fixed only from ImageSharp 4.1.2 on, a major
+    BinaryKits), and these six advisories are fixed only from ImageSharp 4.1.2 on, a major
     version whose build requires a Six Labors license key. None of them is reachable from
     LabelForge, which is why they are suppressed one by one instead of muting the audit:
 
@@ -29,6 +29,8 @@
     <NuGetAuditSuppress Include="https://github.com/advisories/GHSA-wmxv-xphr-5c9g" />
     <!-- TIFF CCITT T6 encoder overflow (TIFF never encoded). -->
     <NuGetAuditSuppress Include="https://github.com/advisories/GHSA-jjfr-hcj7-qf5w" />
+    <!-- Tiled fax TIFF decoder OOB write (decode only; Image.Load is never called). -->
+    <NuGetAuditSuppress Include="https://github.com/advisories/GHSA-v76p-62qx-wwq2" />
   </ItemGroup>
 
 </Project>
