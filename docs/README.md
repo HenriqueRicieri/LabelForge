@@ -11,7 +11,8 @@ baseline. Read [Roadmap](ROADMAP.md) for the planned work order and completion c
 | [Changelog](../CHANGELOG.md) | User-visible changes since the last tagged version |
 | [0.4.0 release notes draft](RELEASE-NOTES-0.4.0-DRAFT.md) | Proposed announcement and installation preflight; not published |
 | [Validation record](RELEASE-VALIDATION.md) | Native/package results, checksums and remaining release gates |
-| [Application README](../README.md) | Features and quick start |
+| [Application README](../README.md) | Overview, screenshots and quick start |
+| [Feature reference](FEATURES.md) | Detailed designer, viewer, template, export and printing behavior |
 | [Third-party notices](../THIRD-PARTY-NOTICES.md) | Bundled dependency and font licenses |
 | [Native QA guide](../tools/LabelForge.NativeQA/README.md) | Isolated native editor, actual display-scaling records and bootstrap checks |
 
