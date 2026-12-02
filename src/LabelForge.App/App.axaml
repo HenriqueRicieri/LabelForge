@@ -11,24 +11,39 @@
 
     <Application.Resources>
         <ResourceDictionary>
+            <FontFamily x:Key="AppUiFont">Segoe UI, SF Pro Text, Liberation Sans, Noto Sans, $Default</FontFamily>
             <ResourceDictionary.ThemeDictionaries>
                 <ResourceDictionary x:Key="Light">
-                    <SolidColorBrush x:Key="AppBarBackground" Color="#F3F3F3" />
-                    <SolidColorBrush x:Key="AppToolbarBackground" Color="#EAEAEA" />
-                    <SolidColorBrush x:Key="AppPanelBackground" Color="#F5F5F5" />
-                    <SolidColorBrush x:Key="AppSeparator" Color="#C9C9C9" />
-                    <SolidColorBrush x:Key="AppCanvasSurface" Color="#D9D9D9" />
-                    <SolidColorBrush x:Key="AppPreviewSurface" Color="#D9D9D9" />
+                    <SolidColorBrush x:Key="AppBarBackground" Color="#F7F7F8" />
+                    <SolidColorBrush x:Key="AppToolbarBackground" Color="#EFEFF2" />
+                    <SolidColorBrush x:Key="AppPanelBackground" Color="#FAFAFB" />
+                    <SolidColorBrush x:Key="AppSeparator" Color="#D4D6DC" />
+                    <SolidColorBrush x:Key="AppCanvasSurface" Color="#E1E3E8" />
+                    <SolidColorBrush x:Key="AppPreviewSurface" Color="#E1E3E8" />
+                    <SolidColorBrush x:Key="AppControlBackground" Color="#FFFFFF" />
+                    <SolidColorBrush x:Key="AppControlHover" Color="#F2F3F6" />
+                    <SolidColorBrush x:Key="AppControlBorder" Color="#C5C8D0" />
+                    <SolidColorBrush x:Key="AppControlForeground" Color="#18191D" />
+                    <SolidColorBrush x:Key="AppTabMutedForeground" Color="#5F636E" />
+                    <SolidColorBrush x:Key="AppAccent" Color="#1D5FCC" />
+                    <SolidColorBrush x:Key="AppAccentHover" Color="#174EB0" />
                     <SolidColorBrush x:Key="AppRecoveryBackground" Color="#FEF3C7" />
                     <SolidColorBrush x:Key="AppRecoveryForeground" Color="#78350F" />
                 </ResourceDictionary>
                 <ResourceDictionary x:Key="Dark">
-                    <SolidColorBrush x:Key="AppBarBackground" Color="#272727" />
-                    <SolidColorBrush x:Key="AppToolbarBackground" Color="#303030" />
-                    <SolidColorBrush x:Key="AppPanelBackground" Color="#2B2B2B" />
-                    <SolidColorBrush x:Key="AppSeparator" Color="#4F4F4F" />
-                    <SolidColorBrush x:Key="AppCanvasSurface" Color="#3C3C3C" />
-                    <SolidColorBrush x:Key="AppPreviewSurface" Color="#3C3C3C" />
+                    <SolidColorBrush x:Key="AppBarBackground" Color="#18181B" />
+                    <SolidColorBrush x:Key="AppToolbarBackground" Color="#1F1F23" />
+                    <SolidColorBrush x:Key="AppPanelBackground" Color="#1B1B1F" />
+                    <SolidColorBrush x:Key="AppSeparator" Color="#2F2F37" />
+                    <SolidColorBrush x:Key="AppCanvasSurface" Color="#28282E" />
+                    <SolidColorBrush x:Key="AppPreviewSurface" Color="#28282E" />
+                    <SolidColorBrush x:Key="AppControlBackground" Color="#26262C" />
+                    <SolidColorBrush x:Key="AppControlHover" Color="#303038" />
+                    <SolidColorBrush x:Key="AppControlBorder" Color="#3C3C46" />
+                    <SolidColorBrush x:Key="AppControlForeground" Color="#EFEFF2" />
+                    <SolidColorBrush x:Key="AppTabMutedForeground" Color="#9898A4" />
+                    <SolidColorBrush x:Key="AppAccent" Color="#3B82F6" />
+                    <SolidColorBrush x:Key="AppAccentHover" Color="#5294FF" />
                     <SolidColorBrush x:Key="AppRecoveryBackground" Color="#5C3D0A" />
                     <SolidColorBrush x:Key="AppRecoveryForeground" Color="#FEF3C7" />
                 </ResourceDictionary>
@@ -39,5 +54,84 @@
     <Application.Styles>
         <FluentTheme />
         <StyleInclude Source="avares://AvaloniaEdit/Themes/Fluent/AvaloniaEdit.xaml" />
+
+        <Style Selector="Window">
+            <Setter Property="FontFamily" Value="{StaticResource AppUiFont}" />
+        </Style>
+
+        <!-- Compact desktop workspace tab bar instead of giant 24px Fluent tab headers -->
+        <Style Selector="TabControl#MainTabs">
+            <Setter Property="Background" Value="{DynamicResource AppBarBackground}" />
+        </Style>
+        <Style Selector="TabControl#MainTabs > TabItem">
+            <Setter Property="FontSize" Value="13" />
+            <Setter Property="FontWeight" Value="Medium" />
+            <Setter Property="Foreground" Value="{DynamicResource AppTabMutedForeground}" />
+            <Setter Property="MinHeight" Value="34" />
+            <Setter Property="Padding" Value="14,6" />
+            <Setter Property="Margin" Value="0" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+        </Style>
+        <Style Selector="TabControl#MainTabs > TabItem:selected">
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Foreground" Value="{DynamicResource AppControlForeground}" />
+        </Style>
+        <Style Selector="TabControl#MainTabs > TabItem:selected /template/ Border#PART_SelectedPipe">
+            <Setter Property="Background" Value="{DynamicResource AppAccent}" />
+            <Setter Property="Height" Value="2" />
+            <Setter Property="CornerRadius" Value="0" />
+        </Style>
+
+        <!-- Crisp bordered desktop buttons while leaving icon tools and card lists untouched -->
+        <Style Selector="Button:not(.tool):not(.recent):not(.starter):not(.accent)">
+            <Setter Property="Background" Value="{DynamicResource AppControlBackground}" />
+            <Setter Property="Foreground" Value="{DynamicResource AppControlForeground}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource AppControlBorder}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="3" />
+        </Style>
+        <Style Selector="Button:not(.tool):not(.recent):not(.starter):not(.accent):pointerover /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource AppControlHover}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource AppControlBorder}" />
+            <Setter Property="Foreground" Value="{DynamicResource AppControlForeground}" />
+        </Style>
+        <Style Selector="Button.accent">
+            <Setter Property="Background" Value="{DynamicResource AppAccent}" />
+            <Setter Property="Foreground" Value="#FFFFFF" />
+            <Setter Property="BorderBrush" Value="{DynamicResource AppAccent}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="3" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+        </Style>
+        <Style Selector="Button.accent:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource AppAccentHover}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource AppAccentHover}" />
+            <Setter Property="Foreground" Value="#FFFFFF" />
+        </Style>
+
+        <!-- Keep SplitButton internal template buttons transparent inside the creation rail -->
+        <Style Selector="SplitButton.tool /template/ Button">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderBrush" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+        </Style>
+        <Style Selector="SplitButton.tool /template/ Button:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource AppControlHover}" />
+            <Setter Property="BorderBrush" Value="Transparent" />
+        </Style>
+
+        <!-- Tighter architectural radii on form inputs and expanders -->
+        <Style Selector="TextBox">
+            <Setter Property="CornerRadius" Value="3" />
+        </Style>
+        <Style Selector="ComboBox">
+            <Setter Property="CornerRadius" Value="3" />
+        </Style>
+        <Style Selector="NumericUpDown">
+            <Setter Property="CornerRadius" Value="3" />
+        </Style>
+        <Style Selector="Expander">
+            <Setter Property="CornerRadius" Value="3" />
+        </Style>
     </Application.Styles>
 </Application>

@@ -7,6 +7,10 @@ Programming Language) code. It also works the other way around: a live viewer wh
 watch the rendered label update in real time, fully offline. No cloud service, no Labelary
 dependency.
 
+![LabelForge visual designer](docs/images/designer.png)
+
+![LabelForge offline ZPL viewer](docs/images/viewer.png)
+
 ## Status
 
 Working desktop application under active development. The visual designer, offline ZPL viewer,

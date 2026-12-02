@@ -62,8 +62,8 @@
                         </ItemsControl.ItemsPanel>
                         <ItemsControl.ItemTemplate>
                             <DataTemplate DataType="vm:StarterCardViewModel">
-                                <Button Click="OnStarter" Width="186" Margin="0,0,8,8" Padding="6"
-                                        HorizontalContentAlignment="Stretch" Background="Transparent"
+                                <Button Classes="starter" Click="OnStarter" Width="186" Margin="0,0,8,8" Padding="6"
+                                        HorizontalContentAlignment="Stretch" Background="Transparent" BorderThickness="0"
                                         ToolTip.Tip="{Binding Summary}">
                                     <StackPanel>
                                         <!-- White behind the label whatever the theme, as in the gallery. -->

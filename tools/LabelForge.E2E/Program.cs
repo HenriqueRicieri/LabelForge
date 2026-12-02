@@ -471,6 +471,29 @@ if (args.FirstOrDefault() == "canvas-display")
     return disagreed.Count == 0 ? 0 : 1;
 }
 
+if (args.FirstOrDefault() == "snapshot" && args.Length >= 3)
+{
+    if (LabelForge.Core.Io.StartupFile.FromArguments([args[1]]) is { } sf)
+    {
+        vm.OpenStartupFile(sf);
+    }
+    var d = vm.Designer;
+    var pick = d.Document.Elements.FirstOrDefault(e => e is LabelForge.Core.Model.BarcodeElement)
+        ?? d.Document.Elements.FirstOrDefault();
+    if (pick is not null)
+    {
+        d.Selection.Set(pick);
+    }
+    Pump(300);
+    window.FindControl<DesignerView>("DesignerPane")?.FindControl<DesignerCanvas>("Canvas")?.ResetView();
+    Pump(300);
+    AvaloniaHeadlessPlatform.ForceRenderTimerTick();
+    window.CaptureRenderedFrame()?.Save(args[2], Avalonia.Media.Imaging.PngBitmapEncoderOptions.Default);
+    d.ShutDown();
+    window.Close();
+    return 0;
+}
+
 var tabs = window.FindControl<TabControl>("MainTabs")!;
 string mode = args.Length > 0 ? args[0] : "designer";
 if (mode == "viewer")
