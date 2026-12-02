@@ -9,67 +9,15 @@ dependency.
 
 ## Status
 
-Working application under active development. The rendering stack is proven against a corpus of real
-labels, and the designer, viewer, printing, and export paths are implemented and tested.
+Working desktop application under active development. The visual designer, offline ZPL viewer,
+printing (TCP 9100 and Windows spooler), and ZPL/PNG/PDF export paths are implemented and covered
+by over 1,300 automated tests plus a headless Avalonia E2E harness across nine CI jobs.
 
-The documentation audit baseline is `e78aa0d` (2026-09-25): all nine CI jobs passed,
-including 1,297 unit/fixture tests and 569 graded designer checks in each theme.
-The next Windows release candidate targets `0.4.0`; the last source tag is `v0.3.0`.
-Native workflow coverage and Windows installer validation are the remaining
-release-preparation work.
-
-Native editing, exports, offline viewing and portable crash recovery have been
-exercised. Installer testing exposed recent-file loss; user data now lives outside
-the install directory. The current source passes 1,345 local tests and paints the
-78-element fixture at 6,360 bytes per frame locally, retaining the 70 KB limit.
-All nine source CI jobs passed. The current `cbacfd4` Setup repaired the existing
-0.4.0 installation, launched the installed app, and opened a synthetic `.lfl`
-directly from Explorer. Its saved label and ZPL export matched the validated
-references byte-for-byte; the offline viewer rendered that export. A subsequent
-Windows uninstall removed the app while retaining user data; reinstalling the
-same candidate restored the normal program entry and `.lfl` launch, with the
-recent list intact. The complete native workflow matrix, legacy versioned
-upgrade, pristine user-profile install and exact Rust standard-library notice
-provenance remain open. See the dated
-[candidate record](docs/RELEASE-VALIDATION.md) for scope and package hashes.
-
-The `adb1178` developer QA tool measured actual app/monitor scaling 1.0, 1.25 and
-1.5 in both themes and broad/compact windows: 12 cases. Compact Light text editing
-and save/reopen preserved the complete model and generated ZPL; higher-scale captures
-retained those values. All nine source CI jobs passed. The full native workflow
-matrix remains open.
-
-A measured 150% Light broad workflow also passed text/font/block edits, rotation,
-anchor, clipboard, grouping, save/reopen and ZPL/PNG/PDF export. Its complete model
-and ZPL survived reloading; repeated Dark broad/compact captures retained them.
-On later source `2d4b84e`, a native 100% guide drag and save/reopen preserved the
-361-dot final position. Clear Light/Dark broad captures at measured 125% retained
-the same dense model and ZPL. With the later guide-precision fix, a native 125%
-guide moved from 248 to 419 printer dots, survived undo/redo and save/reopen.
-At measured 100% Dark, the compact editor passed text creation/edit,
-save/reopen and ZPL export. The regular editor passed F2 content and font-height
-edits, undo/redo, save/reopen and ZPL/PNG/PDF export. The saved/reopened models
-and ZPL matched byte-for-byte in both cases. The per-cell workflow remains open.
-All nine CI jobs passed on the current source.
-
-The latest `0.4.0` package adds original license/notice texts for 28 runtime
-packages and both embedded fonts, with an inventory check before packaging.
-The `eec7557` packaging change also adds 493 original native text segments for a conservative
-277-entry Windows dependency inventory, plus the exact WebView2 loader notices.
-Packaging verifies the pinned packer/helper inputs. A fresh unsigned `0.4.0` candidate
-was built from current source `cbacfd4`, including both guide fixes. Its archives
-passed CRC and published-file byte comparisons, and Setup embeds the exact nupkg.
-Exact Rust standard-library provenance remains open. The current Setup passed an
-in-place repair, installed-app smoke test and uninstall/reinstall cycle with
-existing user data. A pristine user-profile installation and versioned upgrade
-remain unverified.
-
-Real-printer validation is outside the current plan because hardware is unavailable.
-Physical output remains unverified. See the [validation record](docs/RELEASE-VALIDATION.md).
-
-See [Project status](docs/STATUS.md) for evidence and limits, [Roadmap](docs/ROADMAP.md)
-for the work order, [Changelog](CHANGELOG.md) for changes, and
-[Documentation](docs/README.md) for the full index.
+Windows packaging via Velopack is implemented (last tagged release `v0.3.0`, targeting `0.4.0`).
+Physical printer output remains unverified because hardware is unavailable locally. See
+[Project status](docs/STATUS.md) for verification details, [Release validation](docs/RELEASE-VALIDATION.md)
+for candidate test records, [Roadmap](docs/ROADMAP.md) for open work, [Changelog](CHANGELOG.md)
+for history, and [Documentation](docs/README.md) for the full index.
 
 ## What works today
 
