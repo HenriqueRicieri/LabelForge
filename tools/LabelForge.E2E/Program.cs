@@ -336,6 +336,15 @@ if (args.FirstOrDefault() == "viewer-size")
     Pump(700);
     Check("24 dpmm preview shows physical size", viewer.StatusText, "1.004 x 2.004 cm");
     Check("24 dpmm auto size appears in centimeters", viewer.WidthCm, 1.004m);
+    Check("handled ^PW/^LL commands are not reported as unsupported", viewer.InfoText, "All commands supported");
+    Check("handled ^PW/^LL commands stay visible in tooltip",
+        viewer.InfoToolTip.Contains("^PW241", StringComparison.Ordinal)
+        && viewer.InfoToolTip.Contains("^LL481", StringComparison.Ordinal), true);
+
+    viewer.LoadZpl("^XA^PW800^LL480^PMY^RFW,H^FO20,20^GB40,40,2^FS^XZ");
+    Pump(700);
+    Check("unsupported and preview-unrendered commands are reported separately",
+        viewer.InfoText, "1 unsupported: ^RFW,H · Not drawn in preview: ^PMY");
 
     Console.WriteLine($"{graded} viewer size checks graded, {disagreed.Count} disagreed");
     vm.Designer.ShutDown();

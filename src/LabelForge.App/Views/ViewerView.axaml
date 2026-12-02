@@ -94,6 +94,7 @@
                     <TextBlock Text="{Binding ErrorText}" />
                 </Border>
                 <TextBlock Text="{Binding InfoText}" VerticalAlignment="Center"
+                           ToolTip.Tip="{Binding InfoToolTip}"
                            FontSize="12" Opacity="0.75" TextWrapping="Wrap" />
                 <TextBlock Text="{Binding EncodingNote}" VerticalAlignment="Center"
                            IsVisible="{Binding EncodingNote, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"

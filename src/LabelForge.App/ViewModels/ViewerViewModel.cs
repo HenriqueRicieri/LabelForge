@@ -86,6 +86,9 @@ public partial class ViewerViewModel : ViewModelBase
     [ObservableProperty]
     public partial string InfoText { get; set; } = string.Empty;
 
+    [ObservableProperty]
+    public partial string InfoToolTip { get; set; } = string.Empty;
+
     /// <summary>Set when an opened file was not UTF-8 and its encoding had to be
     /// inferred. Shown because the guess is worth knowing about: accented text would be
     /// wrong if it was guessed badly, and saving the file back writes UTF-8.</summary>
@@ -301,9 +304,9 @@ public partial class ViewerViewModel : ViewModelBase
             ? $"{result.Errors.Count} error(s): {string.Join("; ", result.Errors.Take(3))}"
             : "No errors";
 
-        InfoText = result.UnknownCommands.Count > 0
-            ? $"{result.UnknownCommands.Count} unsupported: {string.Join(", ", result.UnknownCommands.Distinct().Take(12))}"
-            : "All commands supported";
+        ZplCommandSummary commands = ZplCommandDiagnostics.Classify(result.UnknownCommands);
+        InfoText = ZplCommandDiagnostics.FormatStatusLine(commands);
+        InfoToolTip = ZplCommandDiagnostics.FormatDetailsTooltip(commands);
     }
 
     private void UpdateLabelOptions(int count)
