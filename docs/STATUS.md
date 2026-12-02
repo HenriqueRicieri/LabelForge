@@ -1,8 +1,9 @@
 # Project status
 
-Updated 2026-12-02. Code and verified release candidate baseline:
+Updated 2026-12-02. Latest `main` commit before milestone planning: `5670dde`;
+verified installed release candidate code baseline:
 [`a774020`](https://github.com/HenriqueRicieri/LabelForge/commit/a77402064a824c0f1a15ef56c08deb0debbdde99)
-(2026-10-25; latest docs commit on `main`: `6ac12de`).
+(2026-10-25).
 
 LabelForge is a working Windows-first desktop application for designing Zebra labels
 visually and previewing ZPL offline. Core designer, offline viewer, storage, printing,
