@@ -1,8 +1,7 @@
 # Changelog
 
-User-visible changes on `main` since `v0.3.0`, reconciled with source baseline
-`e78aa0d` on 2026-09-25, updated on 2026-09-29. The current
-candidate targets `0.4.0`; these changes have
+User-visible changes on `main` since `v0.3.0`, updated through `a774020`
+(2026-10-25). The current candidate targets `0.4.0`; these changes have
 not yet been published as a release.
 
 ## Unreleased

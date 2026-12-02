@@ -26,10 +26,10 @@ the prepared 0.3.0 package and earlier migration findings remain historical
 evidence, not a passing upgrade result.
 
 The current scope is internal use by the maintainer and this team, with no
-release publication. Clean-profile installation, native installation of the
-latest package and exact Rust helper provenance are deferred. Their unknowns
+release publication. Clean-profile installation, uninstall of the latest
+package and exact Rust helper provenance are deferred. Their unknowns
 remain recorded for a future decision to distribute the installer externally;
-none blocks continued internal use of the installed `cbacfd4` candidate.
+none blocks continued internal use of the installed `a774020` candidate.
 
 ## Native Windows evidence
 
