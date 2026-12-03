@@ -106,7 +106,13 @@ public sealed partial class DesignerCanvas : Control
         Left,
     }
 
-    private const double HandleSize = 9;
+    private const double HandleSize = 8;
+
+    /// <summary>Outward screen-space clearance between an element's ink bounds and its
+    /// drawn selection chrome so resize handles do not obscure barcode interpretation digits
+    /// or thin borders. Equal to half of <see cref="HandleSize"/>, placing handle inner
+    /// edges flush outside the ink box while keeping ink corners inside <see cref="GrabRect"/>.</summary>
+    private const double SelectionFramePadding = 4;
 
     /// <summary>Width of the mm ruler bands pinned along the top and left edges.</summary>
     private const double RulerSize = 26;
@@ -1027,14 +1033,15 @@ public sealed partial class DesignerCanvas : Control
                     Math.Max(bounds.Width * scale, 4),
                     Math.Max(bounds.Height * scale, 4));
 
-                context.DrawRectangle(null, SelectionPen, rect);
+                Rect chrome = SelectionChromeRect(rect);
+                context.DrawRectangle(null, SelectionPen, chrome);
 
                 if (selection.Count == 1 && !_dragging && !_resizing && !_rotating &&
                     !element.IsLocked)
                 {
                     if (HandlesFit(rect))
                     {
-                        foreach ((_, Point center) in HandleCenters(rect))
+                        foreach ((_, Point center) in HandleCenters(chrome))
                         {
                             DrawHandle(context, center);
                         }
@@ -1048,8 +1055,8 @@ public sealed partial class DesignerCanvas : Control
                     // this asks CanRotate and not Applies.
                     if (FieldRotation.CanRotate(element))
                     {
-                        Point rot = RotationHandleCenter(rect);
-                        context.DrawLine(SelectionPen, new Point(rect.Center.X, rect.Top), rot);
+                        Point rot = RotationHandleCenter(chrome);
+                        context.DrawLine(SelectionPen, new Point(chrome.Center.X, chrome.Top), rot);
                         context.DrawEllipse(
                             Brushes.White, SelectionPen, rot, HandleSize / 2 + 1, HandleSize / 2 + 1);
                     }
@@ -1066,9 +1073,10 @@ public sealed partial class DesignerCanvas : Control
                     DrawReadout(context, $"{_candidateWidth} x {_candidateHeight}{note}",
                         new Point(combined.Right + 8, combined.Bottom + 8));
                 }
-                context.DrawRectangle(null, SelectionPen, combined);
+                Rect combinedChrome = SelectionChromeRect(combined);
+                context.DrawRectangle(null, SelectionPen, combinedChrome);
                 if (!_dragging && (HandlesFit(combined) || _resizing))
-                    foreach ((_, Point center) in HandleCenters(combined)) DrawHandle(context, center);
+                    foreach ((_, Point center) in HandleCenters(combinedChrome)) DrawHandle(context, center);
             }
         }
 
@@ -1409,10 +1417,14 @@ public sealed partial class DesignerCanvas : Control
         yield return (ResizeHandle.Left, new Point(r.Left, r.Center.Y));
     }
 
+    /// <summary>Selection frame inflated by <see cref="SelectionFramePadding"/> so drawn
+    /// borders and handles clear ink edges while drawing, hit-testing and hover cursor agree.</summary>
+    private static Rect SelectionChromeRect(Rect inkRect) => inkRect.Inflate(SelectionFramePadding);
+
     /// <summary>Slightly larger than the drawn handle so it is easy to grab.</summary>
     private static Rect GrabRect(Point center)
     {
-        const double grab = HandleSize + 6;
+        const double grab = HandleSize + 8;
         return new Rect(center.X - grab / 2, center.Y - grab / 2, grab, grab);
     }
 
@@ -1567,8 +1579,9 @@ public sealed partial class DesignerCanvas : Control
         // small element would just re-select it.
         if (SelectionScreenRect() is { } selRect && selection.Primary is { } primary)
         {
+            Rect chrome = SelectionChromeRect(selRect);
             if (selection.Count == 1 && FieldRotation.CanRotate(primary) &&
-                GrabRect(RotationHandleCenter(selRect)).Contains(p))
+                GrabRect(RotationHandleCenter(chrome)).Contains(p))
             {
                 DotRect b = _bounds.GetBounds(primary);
                 _rotating = true;
@@ -1588,7 +1601,7 @@ public sealed partial class DesignerCanvas : Control
                 return;
             }
 
-            foreach ((ResizeHandle kind, Point center) in HandleCenters(selRect))
+            foreach ((ResizeHandle kind, Point center) in HandleCenters(chrome))
             {
                 if (!HandlesFit(selRect) || !GrabRect(center).Contains(p))
                 {
@@ -2764,9 +2777,10 @@ public sealed partial class DesignerCanvas : Control
 
         if (SelectionScreenRect() is { } selRect)
         {
+            Rect chrome = SelectionChromeRect(selRect);
             if (Selection is { Count: 1, Primary: { } handlePrimary } &&
                 FieldRotation.CanRotate(handlePrimary) &&
-                GrabRect(RotationHandleCenter(selRect)).Contains(p))
+                GrabRect(RotationHandleCenter(chrome)).Contains(p))
             {
                 Cursor = SharedCursor(StandardCursorType.Hand);
                 return;
@@ -2774,7 +2788,7 @@ public sealed partial class DesignerCanvas : Control
 
             if (HandlesFit(selRect))
             {
-                foreach ((ResizeHandle kind, Point center) in HandleCenters(selRect))
+                foreach ((ResizeHandle kind, Point center) in HandleCenters(chrome))
                 {
                     if (GrabRect(center).Contains(p))
                     {
