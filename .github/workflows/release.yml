@@ -1,0 +1,127 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Dry-run package version (defaults to LabelForge.App.csproj Version)'
+        required: false
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  pack-windows:
+    runs-on: windows-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up .NET 10 SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Resolve release version
+        id: version
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          if ($env:GITHUB_REF_TYPE -eq 'tag' -and $env:GITHUB_REF_NAME -like 'v*') {
+            $ver = $env:GITHUB_REF_NAME.Substring(1)
+            $isTag = 'true'
+          } elseif (-not [string]::IsNullOrWhiteSpace('${{ inputs.version }}')) {
+            $ver = '${{ inputs.version }}'.Trim()
+            $isTag = 'false'
+          } else {
+            [xml]$proj = Get-Content -LiteralPath 'src/LabelForge.App/LabelForge.App.csproj'
+            $ver = [string]($proj.Project.PropertyGroup.Version | Where-Object { $_ } | Select-Object -First 1)
+            $isTag = 'false'
+          }
+
+          if ($ver -notmatch '^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$') {
+            throw "Invalid release version '$ver'. Expected x.y.z or x.y.z-prerelease."
+          }
+
+          $isPre = if ($ver -match '-') { 'true' } else { 'false' }
+          "value=$ver" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          "is_tag=$isTag" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          "is_prerelease=$isPre" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          Write-Host "Resolved version: $ver (tag=$isTag, prerelease=$isPre)"
+
+      - name: Restore
+        run: dotnet restore -warnaserror
+
+      - name: Build
+        run: dotnet build --no-restore --configuration Release -warnaserror
+
+      - name: Test
+        run: dotnet test --no-build --configuration Release --verbosity minimal
+
+      - name: Check native QA bootstrap and storage isolation
+        run: dotnet run --project tools/LabelForge.NativeQA --configuration Release -- --self-check
+
+      - name: Install pinned Velopack CLI
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $manifest = Get-Content -LiteralPath 'licenses/native-manifest.json' -Raw | ConvertFrom-Json
+          $vpkVersion = $manifest.tool.version
+          dotnet tool install --global vpk --version $vpkVersion
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $toolsDir = Join-Path $HOME '.dotnet/tools'
+          $toolsDir | Out-File -FilePath $env:GITHUB_PATH -Append -Encoding utf8
+
+      - name: Pack Windows installer and portable archive
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $outDir = 'artifacts/release-out'
+          if (Test-Path -LiteralPath $outDir) {
+            Remove-Item -LiteralPath $outDir -Recurse -Force
+          }
+          & ./scripts/pack-windows.ps1 -Version '${{ steps.version.outputs.value }}' -OutputDirectory $outDir
+
+      - name: Generate SHA-256 checksums
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $outDir = 'artifacts/release-out'
+          $files = Get-ChildItem -LiteralPath $outDir -File | Where-Object { $_.Name -ne 'SHA256SUMS.txt' } | Sort-Object Name
+          $lines = foreach ($file in $files) {
+            $hash = (Get-FileHash -LiteralPath $file.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+            "$hash  $($file.Name)"
+          }
+          $sumsPath = Join-Path $outDir 'SHA256SUMS.txt'
+          [System.IO.File]::WriteAllLines($sumsPath, $lines, [System.Text.UTF8Encoding]::new($false))
+          Get-Content -LiteralPath $sumsPath
+
+      - name: Upload packaged build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: labelforge-win-x64-${{ steps.version.outputs.value }}
+          path: artifacts/release-out/*
+          retention-days: 14
+
+      - name: Publish GitHub Release
+        if: steps.version.outputs.is_tag == 'true'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $tag = $env:GITHUB_REF_NAME
+          $assets = Get-ChildItem -LiteralPath 'artifacts/release-out' -File | Select-Object -ExpandProperty FullName
+          $args = @('release', 'create', $tag, '--title', "LabelForge $tag", '--generate-notes')
+          if ('${{ steps.version.outputs.is_prerelease }}' -eq 'true') {
+            $args += '--prerelease'
+          }
+          $args += $assets
+          & gh @args
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
