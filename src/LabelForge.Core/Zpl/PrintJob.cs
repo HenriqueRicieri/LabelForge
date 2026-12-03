@@ -36,16 +36,31 @@ public static class PrintJob
     /// accepts. A document that somehow carries more is built up to this and says so.</summary>
     public const int MaxSoftwareCopies = 9999;
 
-    public static PrintJobResult Build(LabelDocument document, DateTime now)
+    /// <summary>Text stamped in the corner when <c>draftTestMark</c> is enabled.</summary>
+    public const string DraftTestMarkerText = "TEST";
+
+    public static PrintJobResult Build(LabelDocument document, DateTime now) =>
+        Build(document, now, draftTestMark: false);
+
+    /// <param name="draftTestMark">When true, appends a small corner "TEST" stamp inside the
+    /// printable area for this print job only, never mutating <paramref name="document"/>.</param>
+    public static PrintJobResult Build(LabelDocument document, DateTime now, bool draftTestMark)
     {
         ArgumentNullException.ThrowIfNull(document);
 
+        LabelDocument source = document;
+        if (draftTestMark)
+        {
+            source = document.ShallowCopy();
+            source.Elements.Add(CreateDraftTestStamp(source));
+        }
+
         var generator = new ZplGenerator();
-        int columns = AcrossLayout.Columns(document);
+        int columns = AcrossLayout.Columns(source);
         var context = new GenerationContext { Now = now, Columns = columns };
-        string single = generator.Generate(document, context);
+        string single = generator.Generate(source, context);
         GenerationInfo info = generator.LastRun;
-        int copies = Math.Max(1, document.Print.Copies);
+        int copies = Math.Max(1, source.Print.Copies);
         int rows = AcrossLayout.Rows(copies, columns);
 
         var warnings = new List<string>(info.Warnings);
@@ -68,10 +83,10 @@ public static class PrintJob
 
         // The cut group rides ^PQ, and blocks that each hold different labels carry none,
         // so the printer never hears about it.
-        if (document.Print.CutAfterLabels > 0)
+        if (source.Print.CutAfterLabels > 0)
         {
             warnings.Add(
-                $"The cut after every {document.Print.CutAfterLabels} labels is not sent: a run "
+                $"The cut after every {source.Print.CutAfterLabels} labels is not sent: a run "
                 + "numbered by the PC is one block per label with no ^PQ, which is where the "
                 + "cut group is stated.");
         }
@@ -83,18 +98,11 @@ public static class PrintJob
                 $"Built the first {AcrossLayout.LabelsInRows(builtRows, columns)} of {produced} labels: a run numbered by the PC is capped at {MaxSoftwareCopies} blocks.");
         }
 
-        // One block per row, each a specific set of labels, so ^PQ must not repeat them.
-        // A graphic shared across placements is downloaded by the first block only: the
-        // whole run is one stream to one printer, and a ~DG stays in memory for the rest
-        // of it, so repeating a logo per copy would be paying for it thousands of times.
-        // Pre-sized, but not by multiplying in int: a block carrying an inline image times
-        // 9999 copies passes int.MaxValue and wraps negative, which threw before anything
-        // was built.
         var sb = new StringBuilder((int)Math.Min((long)single.Length * builtRows, 1 << 20));
         for (int row = 0; row < builtRows; row++)
         {
             sb.Append(generator.Generate(
-                document,
+                source,
                 context with
                 {
                     CopyIndex = row * columns,
@@ -110,5 +118,29 @@ public static class PrintJob
             AcrossLayout.LabelsInRows(builtRows, columns),
             CountedByPrinter: false,
             warnings);
+    }
+
+    /// <summary>Creates the transient corner "TEST" stamp positioned safely inside the
+    /// printable area of <paramref name="document"/>.</summary>
+    public static TextElement CreateDraftTestStamp(LabelDocument document)
+    {
+        ArgumentNullException.ThrowIfNull(document);
+        int dpmm = Math.Max(document.Dpmm, 1);
+        int inset = Math.Max(Units.MmToDots(1.5, dpmm), 4);
+        int height = Math.Clamp(Units.MmToDots(2.2, dpmm), 12, Math.Max(12, document.HeightDots / 4));
+        int x = Math.Clamp(inset, 0, Math.Max(0, document.WidthDots - height * 2));
+        int y = Math.Clamp(inset, 0, Math.Max(0, document.HeightDots - height));
+        int nextZ = document.Elements.Count == 0 ? 0 : document.Elements.Max(e => e.ZOrder) + 1;
+
+        return new TextElement
+        {
+            Name = "Test print stamp",
+            Text = DraftTestMarkerText,
+            Font = ZplFont.Scalable,
+            FontHeightDots = height,
+            X = x,
+            Y = y,
+            ZOrder = nextZ,
+        };
     }
 }

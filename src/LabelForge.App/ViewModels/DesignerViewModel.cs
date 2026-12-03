@@ -1729,12 +1729,17 @@ public partial class DesignerViewModel : ViewModelBase
         Notify(FormattableString.Invariant($"Started from {starter.Name}, {WidthCm:0.###} x {HeightCm:0.###} cm"));
     }
 
+    /// <summary>When enabled in the Print flyout, stamps a small corner "TEST" marker onto
+    /// the printed job only (never saved to .lfl or exported ZPL).</summary>
+    [ObservableProperty]
+    public partial bool IsTestPrint { get; set; }
+
     [RelayCommand]
     private async Task PrintAsync()
     {
         try
         {
-            PrintJobResult job = BuildPrintJob();
+            PrintJobResult job = PrintJob.Build(Document, DateTime.Now, draftTestMark: IsTestPrint);
             await NetworkPrinter.SendAsync(job.Zpl, DescribeRun(job));
         }
         catch (Exception ex)
@@ -1779,7 +1784,7 @@ public partial class DesignerViewModel : ViewModelBase
         try
         {
             StatusText = $"Spooling to {name}...";
-            PrintJobResult job = BuildPrintJob();
+            PrintJobResult job = PrintJob.Build(Document, DateTime.Now, draftTestMark: IsTestPrint);
             await SendToWindowsPrinterAsync(name, job.Zpl);
             StatusText = $"Sent to {name}{DescribeRun(job)}";
         }
