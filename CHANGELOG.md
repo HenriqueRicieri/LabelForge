@@ -53,6 +53,11 @@ published as a release.
   with a 3-color pixel overlay (gray = same, blue = current, red = other) and side-by-side
   view, a whitespace-insensitive ZPL command diff, and best-effort template-marker value
   extraction.
+- Connected the Designer and ZPL Viewer with one-click **Open in Viewer** and **Edit in
+  Designer** actions, added automatic ZPL line highlighting in the Designer's `Generated
+  ZPL` pane when an element is selected, added deterministic ZPL command hover explanations
+  (`ZplAnnotator`) and clickable `Go to line...` Viewer diagnostics, and added compact
+  `Save` / `Undo` / `Redo` quick actions to the Designer setup bar.
 
 ### Editing and workspace
 

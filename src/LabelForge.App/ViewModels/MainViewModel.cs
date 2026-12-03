@@ -43,6 +43,11 @@ public partial class MainViewModel : ViewModelBase
             Designer.ImportZplDocument(zpl, name);
             SelectedTab = DesignerTab;
         };
+        Designer.OpenInViewerRequested += (zpl, widthMm, heightMm, dpmm, name) =>
+        {
+            Viewer.OpenFromDesigner(zpl, widthMm, heightMm, dpmm, name);
+            SelectedTab = ViewerTab;
+        };
 
         Designer.PropertyChanged += (_, e) =>
         {

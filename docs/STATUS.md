@@ -1,7 +1,10 @@
 # Project status
 
-Updated 2026-12-02. Latest `main` commit before milestone planning: `5670dde`;
-verified installed release candidate code baseline:
+Updated 2026-12-02. Milestone 1 (`v0.4.0` polish and automated release workflow) and
+Milestone 2 (`v0.5.0` Preflight, firmware profiles, Legacy CP850 encoding, local Virtual
+printer, offline two-label diff and Designer-Viewer bridge) are implemented on `main` and
+verified by 1,500+ unit tests and headless Avalonia E2E checks across nine CI jobs.
+Latest installed release candidate baseline:
 [`a774020`](https://github.com/HenriqueRicieri/LabelForge/commit/a77402064a824c0f1a15ef56c08deb0debbdde99)
 (2026-10-25).
 
@@ -15,13 +18,13 @@ tested. Current use is internal; no public GitHub release has been published yet
 | Area | Current behavior |
 | --- | --- |
 | Designer | Text, linear barcodes, QR, Data Matrix, PDF417, images (with Atkinson/Stucki/Sierra dithering, threshold, invert and EXIF orientation) and shapes; groups, layers, alignment, guides, snapping, bounded undo/redo and OS clipboard |
-| Workflow | Start screen, labeled creation rail with grouped 2D codes, place-and-type, repeat placement, Elements search, quick content editing, F2, previous/next field navigation and unsaved-changes prompts |
-| Workspace and units | Centered, bounded pasteboard work area, centimeters by default with exact printer-dot option, stored printable values, centered rotations, stable anchor changes and text-axis/block resizing |
-| Media | Embedded Zebra media catalog, user presets, continuous stock, corner radius, multi-across layouts and printer profiles |
+| Workflow | Start screen, labeled creation rail with grouped 2D codes, place-and-type, repeat placement, Elements search, quick content editing, clickable Preflight panel, quick Save/Undo/Redo/Open-in-Viewer bar, ZPL line highlighting for selected elements, F2, previous/next field navigation and unsaved-changes prompts |
+| Workspace and units | Centered, bounded pasteboard work area, centimeters by default with exact printer-dot option, consistent dot-decimal UI formatting, stored printable values, centered rotations, stable anchor changes and text-axis/block resizing |
+| Media | Embedded Zebra media catalog, user presets, continuous stock, corner radius, multi-across layouts, custom printer profiles with firmware version (`~HI` identification and firmware-gated warnings) and UTF-8 (`^CI28`) or Legacy CP850 (`^CI0` + `^FH_`) text encoding |
 | Data | Configurable template markers, field catalogs, function-signature completion, preview samples, counters (`^SN`) and date/time sources (`^FC` or PC clock) |
-| Viewer and import | Offline live preview, selected-label sizing, multiple `^XA` blocks, diagnostics, embedded graphic import and magnified recalls |
-| Output | TCP 9100 with status readback (`~HS`), Windows RAW spooler, print job settings, label ZPL, exact print-job ZPL, PNG and exact-size PDF |
-| App and packaging | `.lfl` files and association, recent files, theme-aware crash recovery, light/dark themes, Help > About, Help > Check for Updates and self-contained win-x64 Velopack packaging |
+| Viewer and import | Offline live preview, selected-label sizing, multiple `^XA` blocks, classified diagnostics with clickable line navigation, ZPL command hover explanations, local TCP 9100 Virtual Zebra printer capture, offline two-label 3-color overlay and ZPL diff, one-click Edit in Designer, embedded graphic import and magnified recalls |
+| Output | TCP 9100 with status (`~HS`) and identity (`~HI`) readback, Windows RAW spooler, print job settings, label ZPL, exact print-job ZPL, PNG and exact-size PDF |
+| App and packaging | `.lfl` files and association, recent files, theme-aware crash recovery, local rotating crash logs (`Help > Copy Diagnostic Info`, `Help > Open Logs Folder`), light/dark themes, Help > About, Help > Check for Updates, automated `.github/workflows/release.yml` and self-contained win-x64 Velopack packaging |
 
 See the [README](../README.md) for the feature reference and [CHANGELOG.md](../CHANGELOG.md)
 for user-visible changes since `v0.3.0`.

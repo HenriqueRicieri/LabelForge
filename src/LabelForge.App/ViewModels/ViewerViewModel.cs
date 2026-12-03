@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.IO;
 using System.Linq;
@@ -13,6 +14,18 @@ using LabelForge.Core.Templating;
 using LabelForge.Core.Zpl;
 
 namespace LabelForge.App.ViewModels;
+
+/// <summary>One clickable diagnostic entry in the Viewer diagnostics flyout that jumps
+/// the ZPL editor caret to the offending command.</summary>
+public sealed record ViewerDiagnosticItem(
+    string Severity,
+    string Message,
+    int Line,
+    int Offset,
+    int Length)
+{
+    public string LineBadge => Line > 0 ? $"L{Line}" : "ZPL";
+}
 
 /// <summary>
 /// The ZPL viewer: an editable ZPL pane on the left drives a live offline preview on
@@ -89,6 +102,24 @@ public partial class ViewerViewModel : ViewModelBase
     [ObservableProperty]
     public partial string InfoToolTip { get; set; } = string.Empty;
 
+    /// <summary>Clickable error/unsupported diagnostics with source line locations.</summary>
+    public ObservableCollection<ViewerDiagnosticItem> DiagnosticItems { get; } = [];
+
+    [ObservableProperty]
+    public partial bool HasDiagnosticItems { get; set; }
+
+    /// <summary>Raised when the user clicks a Viewer diagnostic to jump the editor caret.</summary>
+    public event Action<int, int, int>? JumpToSpanRequested;
+
+    [RelayCommand]
+    private void JumpToDiagnostic(ViewerDiagnosticItem? item)
+    {
+        if (item is not null && item.Line > 0)
+        {
+            JumpToSpanRequested?.Invoke(item.Line, item.Offset, item.Length);
+        }
+    }
+
     /// <summary>Set when an opened file was not UTF-8 and its encoding had to be
     /// inferred. Shown because the guess is worth knowing about: accented text would be
     /// wrong if it was guessed badly, and saving the file back writes UTF-8.</summary>
@@ -105,6 +136,31 @@ public partial class ViewerViewModel : ViewModelBase
     /// <summary>Raised when the user asks to import raw ZPL (from the editor or a virtual
     /// printer capture) into the visual Designer.</summary>
     public event Action<string, string>? ImportIntoDesignerRequested;
+
+    [RelayCommand]
+    private void ImportIntoDesigner() =>
+        ImportIntoDesignerRequested?.Invoke(ZplText ?? string.Empty, DocumentName ?? "viewer.zpl");
+
+    /// <summary>Loads the Designer's current generated ZPL, label dimensions, and density
+    /// straight into the Viewer without writing a temporary file.</summary>
+    public void OpenFromDesigner(string zpl, decimal widthMm, decimal heightMm, int dpmm, string documentName)
+    {
+        _suppressSizeRender = true;
+        SelectedDensity = Densities.FirstOrDefault(d => d.Dpmm == dpmm) ?? Densities[0];
+        if (widthMm > 0)
+        {
+            WidthMm = widthMm;
+        }
+
+        if (heightMm > 0)
+        {
+            HeightMm = heightMm;
+        }
+
+        _suppressSizeRender = false;
+        LoadZpl(zpl ?? string.Empty);
+        DocumentName = string.IsNullOrWhiteSpace(documentName) ? "Designer label" : documentName;
+    }
 
     /// <summary>Loads a job captured by the virtual printer using the exact same byte
     /// decoder as file open, so encoding mismatches surface instead of being hidden.</summary>
@@ -331,6 +387,49 @@ public partial class ViewerViewModel : ViewModelBase
         ZplCommandSummary commands = ZplCommandDiagnostics.Classify(result.UnknownCommands);
         InfoText = ZplCommandDiagnostics.FormatStatusLine(commands);
         InfoToolTip = ZplCommandDiagnostics.FormatDetailsTooltip(commands);
+
+        RebuildDiagnosticItems(result, commands);
+    }
+
+    private void RebuildDiagnosticItems(RenderResult result, ZplCommandSummary commands)
+    {
+        DiagnosticItems.Clear();
+        IReadOnlyList<ZplAnnotation> annotations = ZplAnnotator.Annotate(ZplText);
+
+        foreach (string err in result.Errors)
+        {
+            ZplCommandSpan? span = ZplAnnotator.LocateCommandToken(annotations, err);
+            DiagnosticItems.Add(new ViewerDiagnosticItem(
+                "Error",
+                err,
+                span?.Line ?? 1,
+                span?.Offset ?? 0,
+                span?.Length ?? 0));
+        }
+
+        foreach (string token in commands.Unsupported)
+        {
+            ZplCommandSpan? span = ZplAnnotator.LocateCommandToken(annotations, token);
+            DiagnosticItems.Add(new ViewerDiagnosticItem(
+                "Unsupported",
+                $"{token}: not supported by the offline preview",
+                span?.Line ?? 1,
+                span?.Offset ?? 0,
+                span?.Length ?? 0));
+        }
+
+        foreach (string token in commands.NotDrawnInPreview)
+        {
+            ZplCommandSpan? span = ZplAnnotator.LocateCommandToken(annotations, token);
+            DiagnosticItems.Add(new ViewerDiagnosticItem(
+                "Preview",
+                $"{token}: honored by the printer, not drawn by offline preview",
+                span?.Line ?? 1,
+                span?.Offset ?? 0,
+                span?.Length ?? 0));
+        }
+
+        HasDiagnosticItems = DiagnosticItems.Count > 0;
     }
 
     private void UpdateLabelOptions(int count)

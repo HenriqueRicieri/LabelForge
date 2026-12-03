@@ -5,6 +5,10 @@ using LabelForge.Core.Model;
 
 namespace LabelForge.Core.Zpl;
 
+/// <summary>1-based inclusive line range and 0-based character offsets for one
+/// element's commands in generated ZPL.</summary>
+public readonly record struct ZplLineRange(int StartLine, int EndLine, int StartOffset, int EndOffset);
+
 /// <summary>
 /// Generates ZPL from a <see cref="LabelDocument"/>. This is our own code, kept pure
 /// and deterministic so it can be covered by golden tests. It emits ^FO (top-left)
@@ -18,6 +22,8 @@ namespace LabelForge.Core.Zpl;
 public sealed class ZplGenerator : IElementVisitor
 {
     private readonly StringBuilder _sb = new();
+    private readonly Dictionary<Guid, ZplLineRange> _elementSpans = [];
+    private int _lineCount = 1;
 
     /// <summary>~DG downloads, which have to precede the ^XA block that recalls them.</summary>
     private readonly StringBuilder _downloads = new();
@@ -65,6 +71,11 @@ public sealed class ZplGenerator : IElementVisitor
     /// leaves markers alone.</summary>
     public GenerationInfo LastRun { get; private set; } = GenerationInfo.Empty;
 
+    /// <summary>Per-element line and character spans emitted during the last generation
+    /// call (column 0 when multi-across). Empty for elements skipped as hidden or off-label.</summary>
+    public IReadOnlyDictionary<Guid, ZplLineRange> LastElementSpans { get; private set; } =
+        new Dictionary<Guid, ZplLineRange>();
+
     /// <summary>The first copy of the run, stamped with the current time.</summary>
     public string Generate(LabelDocument document) => Generate(document, new GenerationContext());
 
@@ -108,6 +119,8 @@ public sealed class ZplGenerator : IElementVisitor
 
         _sb.Clear();
         _downloads.Clear();
+        _elementSpans.Clear();
+        _lineCount = 1;
         _warnings.Clear();
         _seenWarnings.Clear();
         _graphics.Clear();
@@ -227,7 +240,20 @@ public sealed class ZplGenerator : IElementVisitor
             _columnCopyIndex = context.CopyIndex + column;
             foreach (Element element in emitted)
             {
+                int startLine = _lineCount;
+                int startOffset = _sb.Length;
                 element.Accept(this);
+                if (column == 0 && _sb.Length > startOffset)
+                {
+                    int endOffset = _sb.Length;
+                    if (endOffset > startOffset && _sb[endOffset - 1] == '\n')
+                    {
+                        endOffset--;
+                    }
+
+                    int endLine = Math.Max(startLine, _lineCount - 1);
+                    _elementSpans[element.Id] = new ZplLineRange(startLine, endLine, startOffset, endOffset);
+                }
             }
         }
 
@@ -288,8 +314,36 @@ public sealed class ZplGenerator : IElementVisitor
         LastRun = new GenerationInfo(
             _printerCounter, _printerClock, _softwareCounter, _warnings.ToArray());
 
-        // Downloads have to reach the printer before the block that recalls them.
-        return _downloads.Length > 0 ? _downloads.ToString() + _sb : _sb.ToString();
+        if (_downloads.Length > 0)
+        {
+            int downloadOffset = _downloads.Length;
+            int downloadLines = 0;
+            for (int i = 0; i < _downloads.Length; i++)
+            {
+                if (_downloads[i] == '\n')
+                {
+                    downloadLines++;
+                }
+            }
+
+            var shifted = new Dictionary<Guid, ZplLineRange>(_elementSpans.Count);
+            foreach (KeyValuePair<Guid, ZplLineRange> entry in _elementSpans)
+            {
+                ZplLineRange s = entry.Value;
+                shifted[entry.Key] = new ZplLineRange(
+                    s.StartLine + downloadLines,
+                    s.EndLine + downloadLines,
+                    s.StartOffset + downloadOffset,
+                    s.EndOffset + downloadOffset);
+            }
+
+            LastElementSpans = shifted;
+            // Downloads have to reach the printer before the block that recalls them.
+            return _downloads.ToString() + _sb;
+        }
+
+        LastElementSpans = new Dictionary<Guid, ZplLineRange>(_elementSpans);
+        return _sb.ToString();
     }
 
     /// <summary>
@@ -615,5 +669,16 @@ public sealed class ZplGenerator : IElementVisitor
         Line($"{Fo(element)}^BQ{element.Orientation.Letter()},2,{element.Magnification}{payload}");
     }
 
-    private void Line(string text) => _sb.Append(text).Append('\n');
+    private void Line(string text)
+    {
+        _sb.Append(text).Append('\n');
+        _lineCount++;
+        for (int i = 0; i < text.Length; i++)
+        {
+            if (text[i] == '\n')
+            {
+                _lineCount++;
+            }
+        }
+    }
 }

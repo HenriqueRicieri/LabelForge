@@ -400,6 +400,54 @@ if (args.FirstOrDefault() == "viewer-size")
     Check("unsupported and preview-unrendered commands are reported separately",
         viewer.InfoText, "1 unsupported: ^RFW,H · Not drawn in preview: ^PMY");
 
+    // Clickable Viewer diagnostics jump to exact line (J7).
+    viewer.LoadZpl("^XA\n^PW800\n^LL480\n^PMY\n^RFW,H\n^FO20,20^GB40,40,2^FS\n^XZ");
+    Pump(700);
+    Check("viewer exposes clickable diagnostic items", viewer.HasDiagnosticItems && viewer.DiagnosticItems.Count >= 2, true);
+    var rfDiag = viewer.DiagnosticItems.FirstOrDefault(i => i.Message.Contains("^RF", StringComparison.OrdinalIgnoreCase));
+    Check("diagnostic item locates exact ^RF line", rfDiag?.Line, 5);
+    vm.SelectedTab = MainViewModel.ViewerTab;
+    Pump(150);
+    var viewerView = window.GetVisualDescendants().OfType<LabelForge.App.Views.ViewerView>().FirstOrDefault();
+    var zplEditor = viewerView?.FindControl<AvaloniaEdit.TextEditor>("ZplEditor");
+    if (rfDiag is not null && zplEditor is not null)
+    {
+        viewer.JumpToDiagnosticCommand.Execute(rfDiag);
+        Pump(100);
+        Check("clicking diagnostic moves ZPL editor caret to line 5", zplEditor.TextArea.Caret.Line, 5);
+    }
+
+    // Designer <-> Viewer one-click bridge and Generated ZPL element highlight (J7).
+    vm.SelectedTab = MainViewModel.DesignerTab;
+    Pump(150);
+    vm.Designer.NewDocumentCommand.Execute(null);
+    var bridgeText = new LabelForge.Core.Model.TextElement { X = 40, Y = 50, Text = "BRIDGE-TEST", FontHeightDots = 32 };
+    vm.Designer.Document.Elements.Add(bridgeText);
+    vm.Designer.NotifyDocumentEdited();
+    Pump(400);
+    var designerView = window.GetVisualDescendants().OfType<LabelForge.App.Views.DesignerView>().First();
+    var zplPanel = designerView.FindControl<Expander>("ZplPanel")!;
+    var zplTextBox = designerView.FindControl<TextBox>("ZplText")!;
+    zplPanel.IsExpanded = true;
+    vm.Designer.Selection.Set(bridgeText);
+    Pump(150);
+    string highlighted = zplTextBox.SelectionEnd > zplTextBox.SelectionStart && zplTextBox.Text is not null
+        ? zplTextBox.Text[zplTextBox.SelectionStart..zplTextBox.SelectionEnd]
+        : string.Empty;
+    Check("selecting an element highlights its lines in Generated ZPL",
+        highlighted.Contains("^FDBRIDGE-TEST^FS", StringComparison.Ordinal), true);
+    zplPanel.IsExpanded = false;
+
+    vm.Designer.OpenInViewerCommand.Execute(null);
+    Pump(300);
+    Check("Open in Viewer switches to Viewer tab with generated ZPL",
+        vm.SelectedTab == MainViewModel.ViewerTab && viewer.ZplText.Contains("^FDBRIDGE-TEST^FS", StringComparison.Ordinal), true);
+
+    viewer.ImportIntoDesignerCommand.Execute(null);
+    Pump(300);
+    Check("Edit in Designer switches to Designer tab and imports the ZPL",
+        vm.SelectedTab == MainViewModel.DesignerTab && vm.Designer.Document.Elements.OfType<LabelForge.Core.Model.TextElement>().Any(t => t.Text == "BRIDGE-TEST"), true);
+
     // Virtual printer loopback capture check (I13).
     viewer.VirtualPrinter.Start(port: 0, allowLan: false);
     int vpPort = viewer.VirtualPrinter.BoundPort;

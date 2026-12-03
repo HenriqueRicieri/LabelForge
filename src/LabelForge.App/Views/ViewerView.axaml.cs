@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.ComponentModel;
 using System.Linq;
 using System.Xml;
@@ -13,6 +14,7 @@ using Avalonia.Platform.Storage;
 using AvaloniaEdit.Highlighting;
 using AvaloniaEdit.Highlighting.Xshd;
 using LabelForge.App.ViewModels;
+using LabelForge.Core.Zpl;
 
 namespace LabelForge.App.Views;
 
@@ -25,6 +27,10 @@ public partial class ViewerView : UserControl
     private bool _fitMode = true;
     private bool _updatingEditorText;
     private TopLevel? _topLevel;
+    private ViewerViewModel? _wiredViewModel;
+    private string _annotatedText = string.Empty;
+    private IReadOnlyList<ZplAnnotation> _annotations = [];
+    private int _lastHoverOffset = -1;
 
     public ViewerView()
     {
@@ -33,6 +39,12 @@ public partial class ViewerView : UserControl
         ActualThemeVariantChanged += (_, _) => LoadZplHighlighting();
 
         ZplEditor.TextChanged += OnEditorTextChanged;
+        ZplEditor.PointerMoved += OnEditorPointerMoved;
+        ZplEditor.PointerExited += (_, _) =>
+        {
+            _lastHoverOffset = -1;
+            ToolTip.SetTip(ZplEditor, null);
+        };
         DataContextChanged += OnDataContextChanged;
         PreviewScroll.EffectiveViewportChanged += (_, _) =>
         {
@@ -84,11 +96,84 @@ public partial class ViewerView : UserControl
 
     private void OnDataContextChanged(object? sender, EventArgs e)
     {
+        if (_wiredViewModel is not null)
+        {
+            _wiredViewModel.PropertyChanged -= OnViewModelPropertyChanged;
+            _wiredViewModel.JumpToSpanRequested -= JumpToSpan;
+            _wiredViewModel = null;
+        }
+
         if (ViewModel is { } vm)
         {
+            _wiredViewModel = vm;
             PushTextToEditor(vm.ZplText);
             vm.PropertyChanged += OnViewModelPropertyChanged;
+            vm.JumpToSpanRequested += JumpToSpan;
         }
+    }
+
+    private void OnEditorPointerMoved(object? sender, PointerEventArgs e)
+    {
+        string text = ZplEditor.Text ?? string.Empty;
+        if (!string.Equals(text, _annotatedText, StringComparison.Ordinal))
+        {
+            _annotatedText = text;
+            _annotations = ZplAnnotator.Annotate(text);
+            _lastHoverOffset = -1;
+        }
+
+        var position = ZplEditor.GetPositionFromPoint(e.GetPosition(ZplEditor));
+        if (position is null || ZplEditor.Document is null)
+        {
+            if (_lastHoverOffset != -1)
+            {
+                _lastHoverOffset = -1;
+                ToolTip.SetTip(ZplEditor, null);
+            }
+
+            return;
+        }
+
+        int offset = ZplEditor.Document.GetOffset(position.Value.Location);
+        ZplAnnotation? hit = ZplAnnotator.FindAtOffset(_annotations, offset);
+        int hitKey = hit?.Span.Offset ?? -1;
+        if (hitKey == _lastHoverOffset)
+        {
+            return;
+        }
+
+        _lastHoverOffset = hitKey;
+        ToolTip.SetTip(ZplEditor, hit is null
+            ? null
+            : $"{hit.CommandText} (line {hit.Span.Line}): {hit.Summary}");
+    }
+
+    private void OnDiagnosticItemClick(object? sender, RoutedEventArgs e)
+    {
+        if (sender is Button { Tag: ViewerDiagnosticItem item } && ViewModel is { } vm)
+        {
+            vm.JumpToDiagnosticCommand.Execute(item);
+            DiagnosticsButton.Flyout?.Hide();
+        }
+    }
+
+    private void JumpToSpan(int line, int offset, int length)
+    {
+        if (ZplEditor.Document is null || ZplEditor.Document.LineCount == 0)
+        {
+            return;
+        }
+
+        int clampedLine = Math.Clamp(line, 1, ZplEditor.Document.LineCount);
+        ZplEditor.TextArea.Caret.Line = clampedLine;
+        ZplEditor.TextArea.Caret.Column = 1;
+        if (length > 0 && offset >= 0 && offset + length <= ZplEditor.Document.TextLength)
+        {
+            ZplEditor.Select(offset, length);
+        }
+
+        ZplEditor.ScrollToLine(clampedLine);
+        ZplEditor.Focus();
     }
 
     private void OnViewModelPropertyChanged(object? sender, PropertyChangedEventArgs e)

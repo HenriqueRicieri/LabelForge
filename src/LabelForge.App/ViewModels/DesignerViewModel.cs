@@ -112,6 +112,29 @@ public partial class DesignerViewModel : ViewModelBase
     [ObservableProperty]
     public partial string GeneratedZpl { get; set; } = string.Empty;
 
+    /// <summary>Per-element line/offset spans inside <see cref="GeneratedZpl"/>, used to
+    /// highlight the selected element's commands in the Generated ZPL panel.</summary>
+    public IReadOnlyDictionary<Guid, ZplLineRange> GeneratedZplSpans { get; private set; } =
+        new Dictionary<Guid, ZplLineRange>();
+
+    /// <summary>Raised when the user clicks Open in Viewer to inspect or debug the
+    /// current label's ZPL in the Viewer tab without writing a temp file.</summary>
+    public event Action<string, decimal, decimal, int, string>? OpenInViewerRequested;
+
+    [RelayCommand]
+    private void OpenInViewer()
+    {
+        string zpl = string.IsNullOrEmpty(GeneratedZpl)
+            ? new ZplGenerator().Generate(Document)
+            : GeneratedZpl;
+        OpenInViewerRequested?.Invoke(
+            zpl,
+            (decimal)Document.WidthMm,
+            (decimal)Document.HeightMm,
+            Document.Dpmm,
+            DocumentName);
+    }
+
     /// <summary>Shared selection, mutated by the canvas and by commands here.</summary>
     public SelectionSet Selection { get; } = new();
 
@@ -3542,7 +3565,8 @@ public partial class DesignerViewModel : ViewModelBase
         int MarginDots,
         string PlacementWarning,
         string VariableWarning,
-        string RenderKey);
+        string RenderKey,
+        IReadOnlyDictionary<Guid, ZplLineRange> ElementSpans);
 
     /// <summary>
     /// One pass: generate, classify, render, and turn the pixels into a bitmap. Runs on a
@@ -3565,6 +3589,7 @@ public partial class DesignerViewModel : ViewModelBase
         var generator = new ZplGenerator();
         string generated = generator.Generate(document, new GenerationContext { Now = now });
         GenerationInfo run = generator.LastRun;
+        IReadOnlyDictionary<Guid, ZplLineRange> elementSpans = generator.LastElementSpans;
 
         var bounds = new ElementBoundsCalculator();
         var offLabel = document.Elements
@@ -3607,7 +3632,7 @@ public partial class DesignerViewModel : ViewModelBase
         {
             return new RenderPass(
                 generated, null, null, margin,
-                DescribePlacement(offLabel.Select(t => (t.Element, t.Status)).ToList()), string.Join(" ", run.Warnings), key);
+                DescribePlacement(offLabel.Select(t => (t.Element, t.Status)).ToList()), string.Join(" ", run.Warnings), key, elementSpans);
         }
 
         // Pixels rather than a PNG: encoding one and decoding it again is most of a
@@ -3620,7 +3645,7 @@ public partial class DesignerViewModel : ViewModelBase
 
         return new RenderPass(
             generated, rendered, ToBitmap(rendered), margin,
-            DescribePlacement(offLabel.Select(t => (t.Element, t.Status)).ToList()), string.Join(" ", run.Warnings), key);
+            DescribePlacement(offLabel.Select(t => (t.Element, t.Status)).ToList()), string.Join(" ", run.Warnings), key, elementSpans);
     }
 
     /// <param name="live">A frame of a gesture rather than a finished edit. The picture is
@@ -3683,8 +3708,10 @@ public partial class DesignerViewModel : ViewModelBase
             }
 
             (string zpl, RenderResult? result, Bitmap? drawn, int marginDots,
-                    string placementWarning, string variableWarning, string renderKey) = pass;
+                    string placementWarning, string variableWarning, string renderKey,
+                    IReadOnlyDictionary<Guid, ZplLineRange> elementSpans) = pass;
 
+            GeneratedZplSpans = elementSpans;
             GeneratedZpl = zpl;
             CanvasRevision++;
             UnderlayMarginDots = marginDots;

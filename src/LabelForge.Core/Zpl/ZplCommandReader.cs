@@ -30,6 +30,15 @@ public readonly record struct ZplCommand(char Prefix, string Code, string Parame
             : fallback;
 }
 
+/// <summary>A parsed ZPL command together with its exact source location (0-based
+/// offset and length, 1-based line and column).</summary>
+public readonly record struct ZplCommandSpan(
+    ZplCommand Command,
+    int Offset,
+    int Length,
+    int Line,
+    int Column);
+
 /// <summary>
 /// Splits a ZPL stream into commands. This is the shared front end for reading ZPL we
 /// did not write, so it is lenient by design: unknown codes come through as data for
@@ -44,18 +53,34 @@ public static class ZplCommandReader
 {
     public static IEnumerable<ZplCommand> Read(string zpl)
     {
+        foreach (ZplCommandSpan span in ReadWithSpans(zpl))
+        {
+            yield return span.Command;
+        }
+    }
+
+    public static IEnumerable<ZplCommandSpan> ReadWithSpans(string zpl)
+    {
         if (string.IsNullOrEmpty(zpl))
         {
             yield break;
         }
 
         int i = 0;
+        int line = 1;
+        int lineStart = 0;
         while (i < zpl.Length)
         {
             char prefix = zpl[i];
             if (prefix is not ('^' or '~') ||
                 prefix == '~' && !IsControlCommand(zpl, i))
             {
+                if (prefix == '\n')
+                {
+                    line++;
+                    lineStart = i + 1;
+                }
+
                 // Text outside any command: comment lines and driver preamble. Skipped
                 // here; the viewer is what reports those.
                 i++;
@@ -80,7 +105,33 @@ public static class ZplCommandReader
                 end = zpl.Length;
             }
 
-            yield return new ZplCommand(prefix, code, zpl[paramStart..end]);
+            // Exclude trailing line breaks from the visual span length while keeping
+            // Parameters byte-identical to Read().
+            int visualEnd = end;
+            while (visualEnd > i && zpl[visualEnd - 1] is '\r' or '\n')
+            {
+                visualEnd--;
+            }
+
+            int cmdLine = line;
+            int cmdColumn = (i - lineStart) + 1;
+            yield return new ZplCommandSpan(
+                new ZplCommand(prefix, code, zpl[paramStart..end]),
+                Offset: i,
+                Length: Math.Max(1, visualEnd - i),
+                Line: cmdLine,
+                Column: cmdColumn);
+
+            // Advance line counter across any newlines inside this command's span.
+            for (int k = i; k < end; k++)
+            {
+                if (zpl[k] == '\n')
+                {
+                    line++;
+                    lineStart = k + 1;
+                }
+            }
+
             i = end;
         }
     }

@@ -31,8 +31,13 @@
         <!-- Viewer settings -->
         <Border DockPanel.Dock="Top" Padding="10,6" Background="{DynamicResource AppToolbarBackground}">
             <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
-                <Button Content="Open..." Click="OnOpenFile" VerticalAlignment="Center"
-                        ToolTip.Tip="Open a .zpl file (Ctrl+O)" />
+                <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                    <Button Content="Open..." Click="OnOpenFile" VerticalAlignment="Center"
+                            ToolTip.Tip="Open a .zpl file (Ctrl+O)" />
+                    <Button Name="ImportIntoDesignerButton" Content="Edit in Designer"
+                            Command="{Binding ImportIntoDesignerCommand}" VerticalAlignment="Center"
+                            ToolTip.Tip="Import this ZPL into the visual Designer tab" />
+                </StackPanel>
                 <WrapPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
                     <CheckBox Content="Auto size" IsChecked="{Binding AutoSize}" Margin="0,0,12,4"
                               VerticalAlignment="Center"
@@ -97,6 +102,33 @@
                 <TextBlock Text="{Binding InfoText}" VerticalAlignment="Center"
                            ToolTip.Tip="{Binding InfoToolTip}"
                            FontSize="12" Opacity="0.75" TextWrapping="Wrap" />
+                <Button Name="DiagnosticsButton" Content="Go to line..." Padding="8,2" FontSize="11"
+                        IsVisible="{Binding HasDiagnosticItems}" VerticalAlignment="Center"
+                        ToolTip.Tip="Jump the ZPL editor to a diagnostic line">
+                    <Button.Flyout>
+                        <Flyout Placement="Top">
+                            <ScrollViewer MaxHeight="240" Width="380" HorizontalScrollBarVisibility="Disabled">
+                                <ItemsControl ItemsSource="{Binding DiagnosticItems}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate x:DataType="vm:ViewerDiagnosticItem">
+                                            <Button Click="OnDiagnosticItemClick" Tag="{Binding}"
+                                                    HorizontalAlignment="Stretch" HorizontalContentAlignment="Left"
+                                                    Padding="6,4" Margin="0,0,0,4">
+                                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                                    <TextBlock Text="{Binding LineBadge}" FontWeight="SemiBold"
+                                                               FontFamily="Consolas,Menlo,Monospace" FontSize="11"
+                                                               VerticalAlignment="Center" />
+                                                    <TextBlock Text="{Binding Message}" TextWrapping="Wrap"
+                                                               FontSize="11" MaxWidth="300" />
+                                                </StackPanel>
+                                            </Button>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </ScrollViewer>
+                        </Flyout>
+                    </Button.Flyout>
+                </Button>
                 <TextBlock Text="{Binding EncodingNote}" VerticalAlignment="Center"
                            IsVisible="{Binding EncodingNote, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
                            Foreground="#D97706" FontSize="12" FontWeight="SemiBold"

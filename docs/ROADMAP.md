@@ -20,22 +20,22 @@ Scope decisions already taken:
 
 Ordered by practical value for designing, debugging, validating and shipping Zebra labels.
 
-### Milestone 1: `v0.4.0` (First-impression polish and public Windows release)
+### Milestone 1: `v0.4.0` (First-impression polish and public Windows release, implemented on `main` awaiting tag)
 
-- **Viewer command classification:** separate ZPL commands handled by LabelForge (`^PW`, `^LL`, `^CI`, `^PQ`, `^MD`, `^PR`, `^MNN`) from preview-ignored printer controls and genuinely unsupported commands so clean labels stop showing false unsupported counts.
-- **Consistent UI numeric formatting:** unify decimal separators across numeric inputs, canvas readouts, viewer dimensions and warnings while keeping ZPL and `.lfl` serialization strictly culture-invariant.
-- **Selection handle visual clearance:** offset the drawn selection frame and handles slightly outside ink bounds so bottom handles do not obscure barcode interpretation digits.
-- **Local crash logs and diagnostics:** rotating crash logs under `%LocalAppData%/LabelForge.UserData/logs` (no label content), plus `Help > Open Logs Folder` and `Help > Copy Diagnostic Info`.
-- **Automated release workflow and public `v0.4.0` tag:** add `.github/workflows/release.yml` for `v*` tags (`Setup.exe`, `Portable.zip`, `SHA256SUMS.txt` and notice guards), run clean-profile and uninstall/reinstall smoke checks, document Velopack's supplemental Rust helper notices as an accepted limitation, refresh README screenshots and publish `v0.4.0` on GitHub Releases.
+- **Viewer command classification (done):** separate ZPL commands handled by LabelForge (`^PW`, `^LL`, `^CI`, `^PQ`, `^MD`, `^PR`, `^MNN`) from preview-ignored printer controls and genuinely unsupported commands so clean labels stop showing false unsupported counts.
+- **Consistent UI numeric formatting (done):** unify decimal separators across numeric inputs, canvas readouts, viewer dimensions and warnings while keeping ZPL and `.lfl` serialization strictly culture-invariant.
+- **Selection handle visual clearance (done):** offset the drawn selection frame and handles slightly outside ink bounds so bottom handles do not obscure barcode interpretation digits.
+- **Local crash logs and diagnostics (done):** rotating crash logs under `%LocalAppData%/LabelForge.UserData/logs` (no label content), plus `Help > Open Logs Folder` and `Help > Copy Diagnostic Info`.
+- **Automated release workflow and public `v0.4.0` tag (workflow verified via dry run; clean-profile smoke + tag pending):** `.github/workflows/release.yml` for `v*` tags (`Setup.exe`, `Portable.zip`, `SHA256SUMS.txt` and notice guards), refreshed README screenshots, and public GitHub Release publication.
 
-### Milestone 2: `v0.5.0` (Production reliability, firmware profiles and debugging)
+### Milestone 2: `v0.5.0` (Production reliability, firmware profiles and debugging, implemented on `main`)
 
-- **Core validation engine and unified Preflight panel:** move design-time and raw-ZPL checks into `LabelForge.Core` (`Error` / `Warning` / `Info` findings, including small-text and edge-proximity checks) and surface them in a clickable Preflight panel that selects and focuses affected elements.
-- **Legacy CP850 text encoding:** add a Legacy 850 mode emitting `^CI0` and `^FH_` hex escapes for non-ASCII literals while keeping template markers verbatim and reporting unencodable characters.
-- **Printer firmware profiles and checks:** extend `PrinterProfile` with firmware version (auto-detected via `~HI` over TCP 9100 or entered manually for Windows queues) and add a ZPL-manual-cited rule table warning on firmware-gated commands (`^CI28+`, `^BX` aspect ratio/escape defaults, `^FO`/`^FT` justification, etc.). Show active printer profile and encoding in the Designer setup bar.
-- **Virtual printer in the viewer:** listen on TCP 9100 (loopback by default, LAN opt-in), answer `~HS` and `~HI`, keep raw received bytes locally in a capped capture list, render offline and allow opening, importing or saving captured jobs. Document how to point a Windows RAW queue at `127.0.0.1:9100`.
-- **Compare two labels:** compare two files or captures offline with side-by-side and three-color overlay views, pixel-diff counts, whitespace-insensitive ZPL diff, and best-effort marker-to-value comparison between a template and a filled capture.
-- **Designer-to-Viewer workflow polish:** one-click `Open in ZPL Viewer` and `Import into Designer`, ZPL line highlighting for selected elements, clickable Viewer diagnostics jumping to source lines, deterministic ZPL command hover explanations, and a compact quick-action strip in the Designer.
+- **Core validation engine and unified Preflight panel (done):** design-time and raw-ZPL checks in `LabelForge.Core` (`Error` / `Warning` / `Info` findings, including small-text and edge-proximity checks) surfaced in a clickable Preflight panel that selects and focuses affected elements.
+- **Legacy CP850 text encoding (done):** Legacy 850 mode emitting `^CI0` and `^FH_` hex escapes for non-ASCII literals while keeping template markers verbatim and reporting unencodable characters.
+- **Printer firmware profiles and checks (done):** `PrinterProfile` firmware versions (auto-detected via `~HI` over TCP 9100 or entered manually for Windows queues) and a ZPL-manual-cited rule table warning on firmware-gated commands, with active printer profile and encoding shown in the Designer setup bar.
+- **Virtual printer in the viewer (done):** TCP 9100 listener (loopback by default, LAN opt-in) answering `~HS` and `~HI`, keeping raw received bytes locally in a capped capture list, rendering offline and allowing open, import or save of captured jobs.
+- **Compare two labels (done):** compare two files or captures offline with side-by-side and three-color overlay views, pixel-diff counts, whitespace-insensitive ZPL diff, and best-effort marker-to-value comparison between a template and a filled capture.
+- **Designer-to-Viewer workflow polish (done):** one-click `Open in Viewer` and `Edit in Designer`, ZPL line highlighting for selected elements, clickable Viewer diagnostics jumping to source lines, deterministic ZPL command hover explanations, and a compact quick-action strip in the Designer.
 
 ### Milestone 3: `v0.6.0` (2D GS1 Sunrise 2027, barcode decode QA and batch CLI)
 

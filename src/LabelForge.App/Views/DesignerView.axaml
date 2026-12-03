@@ -618,11 +618,29 @@
         </Border>
 
         <Border Name="LabelSetupBar" Grid.Row="3" Padding="12,6" Background="{DynamicResource AppToolbarBackground}">
-            <Grid ColumnDefinitions="*,Auto,Auto">
-                <TextBlock Text="{Binding SetupSummary}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
+            <Grid ColumnDefinitions="Auto,*,Auto,Auto,Auto">
+                <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="4" Margin="0,0,10,0" VerticalAlignment="Center">
+                    <Button Name="QuickSaveButton" Click="OnSaveFile" Padding="8,3" FontSize="12"
+                            ToolTip.Tip="Save label (Ctrl+S)">
+                        <StackPanel Orientation="Horizontal" Spacing="5" VerticalAlignment="Center">
+                            <Ellipse Width="6" Height="6" Fill="#2563EB" IsVisible="{Binding IsDirty}" VerticalAlignment="Center" />
+                            <TextBlock Text="Save" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </Button>
+                    <Button Name="QuickUndoButton" Content="Undo" Command="{Binding UndoCommand}"
+                            Padding="8,3" FontSize="12" ToolTip.Tip="Undo (Ctrl+Z)" />
+                    <Button Name="QuickRedoButton" Content="Redo" Command="{Binding RedoCommand}"
+                            Padding="8,3" FontSize="12" ToolTip.Tip="Redo (Ctrl+Y)" />
+                    <Border Width="1" Margin="4,3" Background="{DynamicResource AppSeparator}" />
+                </StackPanel>
+                <TextBlock Grid.Column="1" Text="{Binding SetupSummary}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
                            ToolTip.Tip="{Binding SetupSummary}" />
-                <Button Name="LabelSetupButton" Grid.Column="1" Content="Label setup..." Click="OnOpenLabelSetup" />
-                <Button Name="ShowInspectorButton" Grid.Column="2" Content="Show inspector" Margin="8,0,0,0"
+                <Button Name="OpenInViewerButton" Grid.Column="2" Content="Open in Viewer" Margin="8,0,0,0"
+                        Command="{Binding OpenInViewerCommand}"
+                        ToolTip.Tip="Open generated ZPL in the ZPL Viewer tab for inspection or comparison" />
+                <Button Name="LabelSetupButton" Grid.Column="3" Content="Label setup..." Margin="8,0,0,0"
+                        Click="OnOpenLabelSetup" />
+                <Button Name="ShowInspectorButton" Grid.Column="4" Content="Show inspector" Margin="8,0,0,0"
                         Click="OnToggleInspector" ToolTip.Tip="Open the inspector" />
             </Grid>
         </Border>
