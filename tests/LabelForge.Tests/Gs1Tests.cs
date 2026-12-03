@@ -355,6 +355,69 @@ public sealed class Gs1Tests
         Assert.Contains(findings, f => f.Code == LabelForge.Core.Checks.FindingCodes.Gs1Structure && f.ElementIds.Contains(good.Id));
     }
 
+    [Fact]
+    public void RectangularDataMatrix_RoundTripsLflZplImportAndFirmwareCheck()
+    {
+        var doc = new LabelDocument { WidthMm = 80, HeightMm = 50, Dpmm = 8 };
+        var plainRect = new DataMatrixElement
+        {
+            X = 20,
+            Y = 20,
+            ModuleSizeDots = 4,
+            Data = "ABC12",
+            AspectRatio = DataMatrixAspectRatio.Rectangular,
+        };
+        var gs1Rect = new DataMatrixElement
+        {
+            X = 20,
+            Y = 80,
+            ModuleSizeDots = 4,
+            IsGs1 = true,
+            AspectRatio = DataMatrixAspectRatio.Rectangular,
+            Data = Gs1Payload.BuildDataMatrix([new Gs1Field("01", "07891234567895"), new Gs1Field("17", "261231")]),
+        };
+        doc.Elements.Add(plainRect);
+        doc.Elements.Add(gs1Rect);
+
+        // .lfl JSON round-trip
+        string json = LabelForge.Core.Io.LabelDocumentJson.Serialize(doc);
+        LabelDocument reloaded = LabelForge.Core.Io.LabelDocumentJson.Deserialize(json);
+        Assert.All(reloaded.Elements.OfType<DataMatrixElement>(), dm => Assert.Equal(DataMatrixAspectRatio.Rectangular, dm.AspectRatio));
+
+        // ZPL emission and import round-trip
+        string zpl = new ZplGenerator().Generate(doc);
+        Assert.Contains("^BXN,4,200,,,,,2^FDABC12^FS", zpl, StringComparison.Ordinal);
+        Assert.Contains("^BXN,4,200,,,,_,2^FD_1010789123456789517261231^FS", zpl, StringComparison.Ordinal);
+
+        LabelForge.Core.Io.ZplDocumentImportResult imported = LabelForge.Core.Io.ZplDocumentImport.FromZpl(zpl, 8);
+        DataMatrixElement[] importedDms = imported.Document.Elements.OfType<DataMatrixElement>().ToArray();
+        Assert.Equal(2, importedDms.Length);
+        Assert.Equal(DataMatrixAspectRatio.Rectangular, importedDms[0].AspectRatio);
+        Assert.False(importedDms[0].IsGs1);
+        Assert.Equal(DataMatrixAspectRatio.Rectangular, importedDms[1].AspectRatio);
+        Assert.True(importedDms[1].IsGs1);
+
+        // Classic rectangular ECC 200 footprint math: 5 codewords ("ABC12") -> 8x18 modules * 4 dots = 72x32 dots.
+        DotRect bounds = new ElementBoundsCalculator().GetBounds(plainRect);
+        Assert.Equal(18 * 4, bounds.Width);
+        Assert.Equal(8 * 4, bounds.Height);
+
+        // Older firmware (< x.16.5) triggers firmware rule warning; newer firmware is silent.
+        var oldPrinter = new LabelForge.Core.Printers.PrinterProfile("old", "OldZebra", 203, 8, 104, "V60.15.0Z");
+        var newPrinter = new LabelForge.Core.Printers.PrinterProfile("new", "NewZebra", 203, 8, 104, "V60.16.5Z");
+        Assert.Contains(
+            LabelForge.Core.Checks.LabelChecks.Run(doc, new LabelForge.Core.Checks.LabelCheckOptions { PrinterProfile = oldPrinter }),
+            f => f.Code == LabelForge.Core.Checks.FindingCodes.PrinterFirmware && f.Message.Contains("rectangular", StringComparison.OrdinalIgnoreCase));
+        Assert.DoesNotContain(
+            LabelForge.Core.Checks.LabelChecks.Run(doc, new LabelForge.Core.Checks.LabelCheckOptions { PrinterProfile = newPrinter }),
+            f => f.Code == LabelForge.Core.Checks.FindingCodes.PrinterFirmware);
+
+        // Offline preview renders cleanly without errors.
+        RenderResult rendered = new BinaryKitsRenderer().Render(zpl, 80, 50, 8);
+        Assert.Empty(rendered.Errors);
+        Assert.True(InkWidth(rendered) > 0);
+    }
+
     private static int InkWidth(RenderResult result)
     {
         using SKBitmap? bitmap = SKBitmap.Decode(result.Png);

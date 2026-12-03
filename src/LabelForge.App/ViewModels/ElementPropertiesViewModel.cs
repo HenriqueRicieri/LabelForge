@@ -890,6 +890,20 @@ public sealed class DataMatrixPropertiesViewModel : ElementPropertiesViewModel
         set => Edit(_dm.ModuleSizeDots, Math.Clamp((int)value, 1, 20), v => _dm.ModuleSizeDots = v);
     }
 
+    public IReadOnlyList<DataMatrixAspectRatio> AspectRatios { get; } = Enum.GetValues<DataMatrixAspectRatio>();
+
+    public DataMatrixAspectRatio AspectRatio
+    {
+        get => _dm.AspectRatio;
+        set
+        {
+            Edit(_dm.AspectRatio, value, v => _dm.AspectRatio = v);
+            OnPropertyChanged(nameof(IsRectangular));
+        }
+    }
+
+    public bool IsRectangular => _dm.AspectRatio == DataMatrixAspectRatio.Rectangular;
+
     public bool IsGs1
     {
         get => _dm.IsGs1;

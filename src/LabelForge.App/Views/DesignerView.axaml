@@ -249,6 +249,13 @@
                 <TextBlock Classes="propLabel" Text="Module size (dots, 1-20)" />
                 <NumericUpDown Value="{Binding ModuleSize}" Minimum="1" Maximum="20"
                                Increment="1" FormatString="0" />
+                <TextBlock Classes="propLabel" Text="Aspect ratio" />
+                <ComboBox ItemsSource="{Binding AspectRatios}"
+                          SelectedItem="{Binding AspectRatio}"
+                          HorizontalAlignment="Stretch" />
+                <TextBlock Text="Rectangular (^BX a=2) requires Zebra firmware V60.16.5Z / V53.16.5Z or later. The offline preview draws square symbols."
+                           IsVisible="{Binding IsRectangular}"
+                           Opacity="0.65" TextWrapping="Wrap" FontSize="12" Margin="0,2,0,0" />
             </StackPanel>
         </DataTemplate>
 

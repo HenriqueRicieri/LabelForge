@@ -143,8 +143,18 @@ public sealed class QrCodeElement : Element
     public override void Accept(IElementVisitor visitor) => visitor.Visit(this);
 }
 
-/// <summary>A Data Matrix 2D code (^BX, ECC 200). Square, sized by the module size;
-/// the symbol dimension grows with the data like a QR code.</summary>
+/// <summary>Data Matrix symbol aspect ratio (^BX parameter a).</summary>
+public enum DataMatrixAspectRatio
+{
+    /// <summary>Standard square ECC 200 symbol (a=1, ZPL default).</summary>
+    Square = 0,
+
+    /// <summary>Classic rectangular ECC 200 symbol (a=2, 8x18 through 16x48; firmware V60.16.5Z+).</summary>
+    Rectangular = 1,
+}
+
+/// <summary>A Data Matrix 2D code (^BX, ECC 200). Sized by the module size; the symbol
+/// dimension grows with the data like a QR code.</summary>
 public sealed class DataMatrixElement : Element
 {
     public string Data { get; set; } = string.Empty;
@@ -160,6 +170,14 @@ public sealed class DataMatrixElement : Element
     [System.Text.Json.Serialization.JsonIgnore(
         Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
     public bool IsGs1 { get; set; }
+
+    /// <summary>
+    /// Symbol shape (^BX parameter a). Square is the default and omitted from JSON/ZPL;
+    /// Rectangular emits a=2 and requires Zebra firmware V60.16.5Z / V53.16.5Z or later.
+    /// </summary>
+    [System.Text.Json.Serialization.JsonIgnore(
+        Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    public DataMatrixAspectRatio AspectRatio { get; set; } = DataMatrixAspectRatio.Square;
 
     public override void Accept(IElementVisitor visitor) => visitor.Visit(this);
 }

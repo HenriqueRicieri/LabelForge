@@ -240,6 +240,7 @@ public static class ZplDocumentImport
 
         private int? _dataMatrixModule;
         private char? _dataMatrixEscape;
+        private DataMatrixAspectRatio _dataMatrixAspect;
         private int? _qrMagnification;
         private Pdf417Element? _pdf417;
 
@@ -520,6 +521,9 @@ public static class ZplDocumentImport
                     _dataMatrixModule = Math.Clamp(module, 1, 20);
                     string escapeArg = command.Arg(6);
                     _dataMatrixEscape = escapeArg.Length > 0 ? escapeArg[0] : null;
+                    _dataMatrixAspect = command.Arg(7).Trim() == "2"
+                        ? DataMatrixAspectRatio.Rectangular
+                        : DataMatrixAspectRatio.Square;
                     return;
                 }
 
@@ -927,6 +931,7 @@ public static class ZplDocumentImport
                     Data = dmData,
                     ModuleSizeDots = module,
                     IsGs1 = isGs1,
+                    AspectRatio = _dataMatrixAspect,
                 });
                 return;
             }
@@ -1435,6 +1440,7 @@ public static class ZplDocumentImport
             _addCheckDigit = false;
             _dataMatrixModule = null;
             _dataMatrixEscape = null;
+            _dataMatrixAspect = DataMatrixAspectRatio.Square;
             _qrMagnification = null;
             _pdf417 = null;
             _hexEscapes = false;

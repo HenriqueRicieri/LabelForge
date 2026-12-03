@@ -606,19 +606,30 @@ public sealed class ZplGenerator : IElementVisitor
 
     public void Visit(DataMatrixElement element)
     {
+        bool rectangular = element.AspectRatio == DataMatrixAspectRatio.Rectangular;
+        string header = $"^BX{element.Orientation.Letter()},{element.ModuleSizeDots},200";
+
         if (!element.IsGs1)
         {
-            Line($"{Fo(element)}^BX{element.Orientation.Letter()},{element.ModuleSizeDots},200"
-                 + Field(element.Data));
+            if (rectangular)
+            {
+                // ^BXo,h,s,c,r,f,g,a -> index 7 is aspect ratio a (2 = rectangular).
+                header += ",,,,,2";
+            }
+
+            Line($"{Fo(element)}{header}{Field(element.Data)}");
             return;
         }
 
         // Declare parameter g explicitly as '_' so the FNC1 escape (_1) works on both
         // modern (V60.13.0.12+) and older firmware without depending on firmware defaults.
+        header += rectangular
+            ? $",,,,{Gs1Payload.DataMatrixEscape},2"
+            : $",,,,{Gs1Payload.DataMatrixEscape}";
+
         string payload = Gs1Payload.NormalizeDataMatrix(
             element.Data, Gs1Payload.DataMatrixEscape, _document?.Markers);
-        Line($"{Fo(element)}^BX{element.Orientation.Letter()},{element.ModuleSizeDots},200,,,,{Gs1Payload.DataMatrixEscape}"
-             + DataMatrixField(payload));
+        Line($"{Fo(element)}{header}{DataMatrixField(payload)}");
     }
 
     public void Visit(Pdf417Element element)

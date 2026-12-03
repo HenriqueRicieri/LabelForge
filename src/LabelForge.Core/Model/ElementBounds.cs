@@ -256,6 +256,26 @@ public sealed class ElementBoundsCalculator : IElementVisitor
             : element.Data;
         int codewords = CountDataMatrixCodewords(raw, element.IsGs1);
 
+        // Classic rectangular ECC 200 (ISO/IEC 16022) has six sizes, 8x18 through 16x48.
+        // Payloads larger than 49 data codewords exceed classic rectangular capacity and
+        // fall back to square symbols.
+        int moduleSize = Math.Max(element.ModuleSizeDots, 1);
+        if (element.AspectRatio == DataMatrixAspectRatio.Rectangular)
+        {
+            ReadOnlySpan<(int Rows, int Cols, int Codewords)> rectSizes =
+            [
+                (8, 18, 5), (8, 32, 10), (12, 26, 16), (12, 36, 22), (16, 36, 32), (16, 48, 49),
+            ];
+            foreach ((int rows, int cols, int capacity) in rectSizes)
+            {
+                if (codewords <= capacity)
+                {
+                    _result = new DotRect(0, 0, cols * moduleSize, rows * moduleSize);
+                    return;
+                }
+            }
+        }
+
         int modules = 52;
         foreach ((int m, int capacity) in sizes)
         {
@@ -266,7 +286,7 @@ public sealed class ElementBoundsCalculator : IElementVisitor
             }
         }
 
-        int side = modules * Math.Max(element.ModuleSizeDots, 1);
+        int side = modules * moduleSize;
         _result = new DotRect(0, 0, side, side);
     }
 
