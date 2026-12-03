@@ -27,6 +27,8 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\LabelForge.Core\LabelForge.Core.csproj" />
+    <ProjectReference Include="..\..\src\LabelForge.Ai\LabelForge.Ai.csproj" />
+    <ProjectReference Include="..\..\src\LabelForge.Mcp\LabelForge.Mcp.csproj" />
   </ItemGroup>
 
 </Project>

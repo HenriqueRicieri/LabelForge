@@ -30,6 +30,25 @@ public static class AtomicFile
         }
     }
 
+    /// <summary>Atomically writes raw bytes via a sibling temporary file.</summary>
+    public static void WriteAllBytes(string path, byte[] bytes)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(path);
+        ArgumentNullException.ThrowIfNull(bytes);
+
+        string temporary = TemporaryFor(path);
+        try
+        {
+            File.WriteAllBytes(temporary, bytes);
+            Commit(temporary, path);
+        }
+        catch
+        {
+            TryDelete(temporary);
+            throw;
+        }
+    }
+
     /// <inheritdoc cref="WriteAllText"/>
     public static async Task WriteAllTextAsync(
         string path, string contents, CancellationToken cancellationToken = default)
