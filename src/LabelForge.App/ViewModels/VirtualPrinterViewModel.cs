@@ -11,7 +11,8 @@ namespace LabelForge.App.ViewModels;
 public sealed class CapturedJobItemViewModel(
     CapturedPrintJob job,
     Action<CapturedPrintJob> openInViewer,
-    Action<CapturedPrintJob> importToDesigner)
+    Action<CapturedPrintJob> importToDesigner,
+    Action<CapturedPrintJob> compareWithCurrent)
 {
     public CapturedPrintJob Job { get; } = job;
 
@@ -22,6 +23,8 @@ public sealed class CapturedJobItemViewModel(
     public IRelayCommand OpenCommand { get; } = new RelayCommand(() => openInViewer(job));
 
     public IRelayCommand ImportCommand { get; } = new RelayCommand(() => importToDesigner(job));
+
+    public IRelayCommand CompareCommand { get; } = new RelayCommand(() => compareWithCurrent(job));
 }
 
 /// <summary>
@@ -34,19 +37,22 @@ public sealed partial class VirtualPrinterViewModel : ViewModelBase, IDisposable
     private readonly VirtualPrinterStore _store;
     private readonly Action<CapturedPrintJob> _openInViewer;
     private readonly Action<CapturedPrintJob> _importToDesigner;
+    private readonly Action<CapturedPrintJob> _compareWithCurrent;
 
     public VirtualPrinterViewModel(
         VirtualPrinterStore? store,
         Action<CapturedPrintJob> openInViewer,
-        Action<CapturedPrintJob> importToDesigner)
+        Action<CapturedPrintJob> importToDesigner,
+        Action<CapturedPrintJob> compareWithCurrent)
     {
         _store = store ?? new VirtualPrinterStore();
         _openInViewer = openInViewer;
         _importToDesigner = importToDesigner;
+        _compareWithCurrent = compareWithCurrent;
 
         foreach (CapturedPrintJob existing in _store.LoadAll())
         {
-            Captures.Add(new CapturedJobItemViewModel(existing, _openInViewer, _importToDesigner));
+            Captures.Add(new CapturedJobItemViewModel(existing, _openInViewer, _importToDesigner, _compareWithCurrent));
         }
 
         _printer.JobCaptured += OnJobCaptured;
@@ -128,7 +134,7 @@ public sealed partial class VirtualPrinterViewModel : ViewModelBase, IDisposable
         _store.Save(job);
         Dispatcher.UIThread.Post(() =>
         {
-            Captures.Insert(0, new CapturedJobItemViewModel(job, _openInViewer, _importToDesigner));
+            Captures.Insert(0, new CapturedJobItemViewModel(job, _openInViewer, _importToDesigner, _compareWithCurrent));
             while (Captures.Count > VirtualPrinterStore.DefaultMaxCaptures)
             {
                 Captures.RemoveAt(Captures.Count - 1);

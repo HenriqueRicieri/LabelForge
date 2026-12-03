@@ -145,7 +145,8 @@ public partial class ViewerViewModel : ViewModelBase
         VirtualPrinter = new VirtualPrinterViewModel(
             virtualPrinterStore,
             openInViewer: LoadCapturedJob,
-            importToDesigner: job => ImportIntoDesignerRequested?.Invoke(job.Decode().Text, $"capture-{job.Id}.zpl"));
+            importToDesigner: job => ImportIntoDesignerRequested?.Invoke(job.Decode().Text, $"capture-{job.Id}.zpl"),
+            compareWithCurrent: job => _ = CompareWithZplAsync(job.Decode().Text, $"capture-{job.Id}.zpl"));
         SelectedDensity = Densities[0];
         ScheduleRender();
     }
@@ -473,6 +474,107 @@ public partial class ViewerViewModel : ViewModelBase
     [RelayCommand]
     private void ClearComparison() => InvalidateComparison();
 
+    // -- Offline two-label comparison (backlog I14) --
+
+    [ObservableProperty]
+    public partial bool HasLabelDiff { get; set; }
+
+    [ObservableProperty]
+    public partial string LabelDiffTitle { get; set; } = string.Empty;
+
+    [ObservableProperty]
+    public partial string LabelDiffSummary { get; set; } = string.Empty;
+
+    [ObservableProperty]
+    public partial Bitmap? LabelDiffImageB { get; set; }
+
+    [ObservableProperty]
+    public partial Bitmap? LabelDiffOverlayImage { get; set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowLabelDiffSideBySide))]
+    public partial bool ShowLabelDiffOverlay { get; set; } = true;
+
+    public bool ShowLabelDiffSideBySide => HasLabelDiff && !ShowLabelDiffOverlay;
+
+    [ObservableProperty]
+    public partial string LabelDiffCommandsText { get; set; } = string.Empty;
+
+    public ObservableCollection<MarkerValueMatch> LabelDiffMarkers { get; } = [];
+
+    public bool HasLabelDiffMarkers => LabelDiffMarkers.Count > 0;
+
+    [RelayCommand]
+    private void ClearLabelDiff() => InvalidateLabelDiff();
+
+    /// <summary>Compares the current ZPL offline against another ZPL string (file or
+    /// virtual-printer capture): renders both, builds 3-color overlay, computes normalized
+    /// command diff, and extracts template-marker values.</summary>
+    public async Task CompareWithZplAsync(string otherZpl, string otherLabel)
+    {
+        ArgumentNullException.ThrowIfNull(otherZpl);
+        InvalidateComparison();
+        InvalidateLabelDiff();
+
+        string currentZpl = ZplText ?? string.Empty;
+        int dpmm = SelectedDensity?.Dpmm ?? 8;
+        double? widthMm = AutoSize ? null : (double)WidthMm;
+        double? heightMm = AutoSize ? null : (double)HeightMm;
+
+        LabelDiffResult diff = await Task.Run(
+            () => LabelDiff.Compare(currentZpl, otherZpl, dpmm, widthMm, heightMm, _renderer));
+
+        if (diff.ImageBPng.Length > 0)
+        {
+            using var streamB = new MemoryStream(diff.ImageBPng);
+            LabelDiffImageB = new Bitmap(streamB);
+        }
+
+        if (diff.Visual.OverlayPng.Length > 0)
+        {
+            using var streamOv = new MemoryStream(diff.Visual.OverlayPng);
+            LabelDiffOverlayImage = new Bitmap(streamOv);
+        }
+
+        LabelDiffTitle = string.IsNullOrWhiteSpace(otherLabel) ? "Other label" : otherLabel;
+        LabelDiffSummary = diff.Summary;
+
+        string[] changedLines = diff.CommandDiff
+            .Where(e => e.Kind != ZplDiffKind.Same)
+            .Select(e => (e.Kind == ZplDiffKind.Removed ? "- " : "+ ") + e.Command)
+            .ToArray();
+        LabelDiffCommandsText = changedLines.Length > 0
+            ? string.Join(Environment.NewLine, changedLines)
+            : "No ZPL command differences (whitespace ignored).";
+
+        LabelDiffMarkers.Clear();
+        foreach (MarkerValueMatch match in diff.MarkerValues)
+        {
+            LabelDiffMarkers.Add(match);
+        }
+
+        OnPropertyChanged(nameof(HasLabelDiffMarkers));
+        HasLabelDiff = true;
+        OnPropertyChanged(nameof(ShowLabelDiffSideBySide));
+    }
+
+    private void InvalidateLabelDiff()
+    {
+        Bitmap? prevB = LabelDiffImageB;
+        Bitmap? prevOv = LabelDiffOverlayImage;
+        LabelDiffImageB = null;
+        LabelDiffOverlayImage = null;
+        prevB?.Dispose();
+        prevOv?.Dispose();
+        LabelDiffTitle = string.Empty;
+        LabelDiffSummary = string.Empty;
+        LabelDiffCommandsText = string.Empty;
+        LabelDiffMarkers.Clear();
+        OnPropertyChanged(nameof(HasLabelDiffMarkers));
+        HasLabelDiff = false;
+        OnPropertyChanged(nameof(ShowLabelDiffSideBySide));
+    }
+
     private void InvalidateComparison()
     {
         _comparisonRevision++;
@@ -481,6 +583,7 @@ public partial class ViewerViewModel : ViewModelBase
         previous?.Dispose();
         ComparisonSummary = string.Empty;
         HasComparison = false;
+        InvalidateLabelDiff();
     }
 
     private const string SampleZpl =

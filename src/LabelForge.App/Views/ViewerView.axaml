@@ -1,6 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="using:LabelForge.App.ViewModels"
+        xmlns:rend="using:LabelForge.Core.Rendering"
         xmlns:aedit="using:AvaloniaEdit"
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
@@ -190,6 +191,8 @@
                                                             <StackPanel Orientation="Horizontal" Spacing="6">
                                                                 <Button Content="Open" Padding="8,2" FontSize="11"
                                                                         Command="{Binding OpenCommand}" />
+                                                                <Button Content="Compare" Padding="8,2" FontSize="11"
+                                                                        Command="{Binding CompareCommand}" />
                                                                 <Button Content="Import" Padding="8,2" FontSize="11"
                                                                         Command="{Binding ImportCommand}" />
                                                                 <Button Content="Save .zpl..." Padding="8,2" FontSize="11"
@@ -215,6 +218,13 @@
                         <Button.Flyout>
                             <Flyout Placement="Bottom">
                                 <StackPanel Spacing="8" Width="290">
+                                    <TextBlock Text="Compare two labels (offline)" FontWeight="SemiBold" />
+                                    <TextBlock Text="Pick another .zpl file (or use Compare on a Virtual printer capture) for a 3-color pixel overlay and ZPL diff."
+                                               TextWrapping="Wrap" FontSize="12" Opacity="0.85" />
+                                    <Button Content="Compare with ZPL file..." Click="OnCompareWithFile"
+                                            HorizontalAlignment="Stretch" />
+
+                                    <Rectangle Height="1" Fill="{DynamicResource AppSeparator}" Margin="0,4" />
                                     <TextBlock Text="Compare with Labelary" FontWeight="SemiBold" />
                                     <TextBlock Text="{Binding OutboundDescription}"
                                                TextWrapping="Wrap" FontSize="12" Opacity="0.85" />
@@ -227,6 +237,12 @@
                         </Button.Flyout>
                     </Button>
 
+                    <CheckBox Content="Overlay" IsChecked="{Binding ShowLabelDiffOverlay}"
+                              IsVisible="{Binding HasLabelDiff}" VerticalAlignment="Center" Margin="0,0,8,4"
+                              ToolTip.Tip="3-color overlay: gray = same, blue = current only, red = other only" />
+                    <Button Content="Close diff" Margin="0,0,8,4" Command="{Binding ClearLabelDiffCommand}"
+                            IsVisible="{Binding HasLabelDiff}" />
+
                     <Button Content="Close compare" Margin="0,0,8,4" Command="{Binding ClearComparisonCommand}"
                             IsVisible="{Binding HasComparison}" />
 
@@ -234,7 +250,8 @@
                                IsVisible="{Binding IsComparing}" />
                 </WrapPanel>
 
-                <Border Grid.Row="2" Background="{DynamicResource AppPreviewSurface}">
+                <Grid Grid.Row="2" RowDefinitions="*,Auto">
+                <Border Grid.Row="0" Background="{DynamicResource AppPreviewSurface}">
                     <ScrollViewer Name="PreviewScroll"
                                   HorizontalScrollBarVisibility="Auto"
                                   VerticalScrollBarVisibility="Auto"
@@ -242,13 +259,8 @@
                         <LayoutTransformControl Name="PreviewTransform"
                                                 HorizontalAlignment="Center"
                                                 VerticalAlignment="Center">
-                            <!-- Side by side once a comparison exists, and the offline
-                                 render keeps its place on the left so the eye does not
-                                 have to work out which is which. Both sit inside the one
-                                 zoom transform, or comparing them would mean matching two
-                                 zoom levels by hand. -->
                             <StackPanel Orientation="Horizontal" Spacing="12">
-                                <StackPanel Spacing="4">
+                                <StackPanel Spacing="4" IsVisible="{Binding !HasLabelDiff}">
                                     <TextBlock Text="Offline (this app)" FontSize="11" Opacity="0.7"
                                                HorizontalAlignment="Center"
                                                IsVisible="{Binding HasComparison}" />
@@ -260,10 +272,54 @@
                                                HorizontalAlignment="Center" />
                                     <Image Source="{Binding ComparisonImage}" Stretch="None" />
                                 </StackPanel>
+
+                                <!-- Offline two-label comparison (I14): 3-color overlay or side-by-side -->
+                                <StackPanel Spacing="4" IsVisible="{Binding HasLabelDiff}">
+                                    <StackPanel Spacing="4" IsVisible="{Binding ShowLabelDiffOverlay}">
+                                        <TextBlock Text="Overlay (gray = same · blue = current · red = other)" FontSize="11" Opacity="0.75"
+                                                   HorizontalAlignment="Center" />
+                                        <Image Source="{Binding LabelDiffOverlayImage}" Stretch="None" />
+                                    </StackPanel>
+                                    <StackPanel Orientation="Horizontal" Spacing="12" IsVisible="{Binding ShowLabelDiffSideBySide}">
+                                        <StackPanel Spacing="4">
+                                            <TextBlock Text="Current" FontSize="11" Opacity="0.7" HorizontalAlignment="Center" />
+                                            <Image Source="{Binding PreviewImage}" Stretch="None" />
+                                        </StackPanel>
+                                        <StackPanel Spacing="4">
+                                            <TextBlock Text="{Binding LabelDiffTitle}" FontSize="11" Opacity="0.7" HorizontalAlignment="Center" />
+                                            <Image Source="{Binding LabelDiffImageB}" Stretch="None" />
+                                        </StackPanel>
+                                    </StackPanel>
+                                </StackPanel>
                             </StackPanel>
                         </LayoutTransformControl>
                     </ScrollViewer>
                 </Border>
+                <Expander Grid.Row="1" IsVisible="{Binding HasLabelDiff}" IsExpanded="True"
+                          Header="{Binding LabelDiffSummary}" HorizontalAlignment="Stretch">
+                    <ScrollViewer MaxHeight="160" HorizontalScrollBarVisibility="Auto">
+                        <StackPanel Spacing="6" Margin="6">
+                            <StackPanel Spacing="2" IsVisible="{Binding HasLabelDiffMarkers}">
+                                <TextBlock Text="Matched template markers (best effort):" FontWeight="SemiBold" FontSize="11" />
+                                <ItemsControl ItemsSource="{Binding LabelDiffMarkers}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate x:DataType="rend:MarkerValueMatch">
+                                            <TextBlock FontFamily="Consolas,Menlo,Monospace" FontSize="11">
+                                                <Run Text="{Binding Marker}" FontWeight="SemiBold" />
+                                                <Run Text=" = " />
+                                                <Run Text="{Binding FilledValue}" />
+                                            </TextBlock>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </StackPanel>
+                            <TextBox Text="{Binding LabelDiffCommandsText}" IsReadOnly="True"
+                                     FontFamily="Consolas,Menlo,Monospace" FontSize="11"
+                                     AcceptsReturn="True" BorderThickness="0" />
+                        </StackPanel>
+                    </ScrollViewer>
+                </Expander>
+                </Grid>
             </Grid>
         </Grid>
 

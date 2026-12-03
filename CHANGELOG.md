@@ -44,6 +44,15 @@ published as a release.
   keeping template markers verbatim, auto-selecting Legacy CP850 when an older printer
   profile is picked, flagging characters absent from CP850 as Preflight errors, and
   displaying active printer profile and `CP850` in the Designer setup bar.
+- Added a local **Virtual printer** mode in the ZPL viewer (TCP 9100, loopback by default
+  with opt-in LAN listening) that answers `~HS` and `~HI` queries like a Zebra printer and
+  stores captured print jobs locally so they can be opened, imported into the Designer,
+  saved as `.zpl`, or compared offline.
+- Added offline **Compare two labels** in the ZPL viewer (via `Compare... > Compare with
+  ZPL file...` or directly from a Virtual printer capture): renders both labels offline
+  with a 3-color pixel overlay (gray = same, blue = current, red = other) and side-by-side
+  view, a whitespace-insensitive ZPL command diff, and best-effort template-marker value
+  extraction.
 
 ### Editing and workspace
 

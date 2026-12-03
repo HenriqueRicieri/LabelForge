@@ -325,6 +325,22 @@ if (args.FirstOrDefault() == "viewer-compare")
     Check("compare sends the rendered label index after blocks shrink",
         recording.LastLabelIndex, 1);
 
+    Check("shrinking label comparison cleans up", shrinking.HasComparison, true);
+
+    // Offline two-label comparison check (I14).
+    viewer.LoadZpl("^XA^PW800^LL480^FO40,40^A0N,30,30^FDLOT: ##LOTE##^FS^XZ");
+    Pump(400);
+    var diffTask = viewer.CompareWithZplAsync("^XA^PW800^LL480^FO80,40^A0N,30,30^FDLOT: NW-99^FS^XZ", "capture.zpl");
+    for (var i = 0; i < 40 && !diffTask.IsCompleted; i++) Pump(100);
+    diffTask.GetAwaiter().GetResult();
+    Pump(100);
+    Check("offline label diff shows overlay image", viewer.HasLabelDiff && viewer.LabelDiffOverlayImage is not null, true);
+    Check("offline label diff reports command changes", viewer.LabelDiffCommandsText.Contains("- ^FO40,40") && viewer.LabelDiffCommandsText.Contains("+ ^FO80,40"), true);
+    Check("offline label diff extracts filled marker value",
+        viewer.LabelDiffMarkers.Any(m => m.Marker == "LOTE" && m.FilledValue == "NW-99"), true);
+    viewer.ClearLabelDiffCommand.Execute(null);
+    Check("closing offline diff clears overlay", viewer.HasLabelDiff, false);
+
     Console.WriteLine($"{graded} viewer compare checks graded, {disagreed.Count} disagreed");
     vm.Designer.ShutDown();
     window.Close();

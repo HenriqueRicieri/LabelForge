@@ -243,6 +243,40 @@ public partial class ViewerView : UserControl
         }
     }
 
+    private async void OnCompareWithFile(object? sender, RoutedEventArgs e)
+    {
+        if (ViewModel is not { } vm || TopLevel.GetTopLevel(this) is not { } top)
+        {
+            return;
+        }
+
+        var files = await top.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
+        {
+            Title = "Compare with ZPL file",
+            AllowMultiple = false,
+            FileTypeFilter =
+            [
+                new FilePickerFileType("ZPL files") { Patterns = ["*.zpl", "*.txt", "*.prn"] },
+                FilePickerFileTypes.All,
+            ],
+        });
+
+        if (files.Count == 0 || files[0].TryGetLocalPath() is not { } path)
+        {
+            return;
+        }
+
+        try
+        {
+            LabelForge.Core.Io.ZplTextRead read = await LabelForge.Core.Io.ZplTextFile.ReadFileAsync(path);
+            await vm.CompareWithZplAsync(read.Text, System.IO.Path.GetFileName(path));
+        }
+        catch (Exception ex)
+        {
+            vm.LabelDiffSummary = $"Could not compare file: {ex.Message}";
+        }
+    }
+
     private async void OnSaveCapturedJob(object? sender, RoutedEventArgs e)
     {
         if (sender is not Button { Tag: LabelForge.Core.Printing.CapturedPrintJob job })
