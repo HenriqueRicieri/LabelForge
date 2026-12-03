@@ -90,6 +90,19 @@ Use `--project src/LabelForge.App` to launch the desktop app. The
 [development guide](docs/DEVELOPMENT.md) covers Release builds, the separate UI
 harness, architecture and Windows packaging.
 
+### Command-line printing and batch export
+
+LabelForge also runs headless for scripted printing and CSV batch jobs (every CSV row is
+validated before any ZPL is written or sent):
+
+```powershell
+LabelForge.App.exe print label.lfl --printer tcp:192.168.1.50:9100 --data rows.csv --copies 2
+LabelForge.App.exe print label.lfl --printer "ZDesigner ZD421" --data rows.csv
+LabelForge.App.exe export label.lfl --data rows.csv --output batch.zpl
+```
+
+Exit codes: `0` ok, `1` bad arguments, `2` bad input file, `3` CSV or data validation error (nothing sent), `4` printer unreachable or send error.
+
 ## Testing
 
 The suite covers unit behavior (unit conversion, `^FH` escaping, check digits, barcode validation,

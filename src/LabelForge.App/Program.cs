@@ -3,6 +3,7 @@ using System;
 using LabelForge.App.Services;
 using Velopack;
 using LabelForge.Core.Io;
+using LabelForge.Core.Printing;
 
 namespace LabelForge.App;
 
@@ -14,6 +15,14 @@ sealed class Program
     [STAThread]
     public static void Main(string[] args)
     {
+        if (BatchCli.IsCliInvocation(args))
+        {
+            Environment.ExitCode = BatchCli.RunAsync(args, Console.Out, Console.Error)
+                .GetAwaiter()
+                .GetResult();
+            return;
+        }
+
         if (Array.Exists(args, argument => argument == "--migrate-user-data"))
         {
             var errors = UserDataPaths.MigrateLegacy();
