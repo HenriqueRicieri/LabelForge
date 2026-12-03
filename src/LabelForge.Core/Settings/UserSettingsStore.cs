@@ -37,6 +37,10 @@ public sealed record UserSettings
     /// <summary>UTC timestamp of the last automatic startup update check.</summary>
     public DateTimeOffset? LastUpdateCheckUtc { get; init; }
 
+    /// <summary>Optionally store the full sent ZPL payload inside the local print log.
+    /// Off by default so customer label text is not retained unless explicitly opted in.</summary>
+    public bool KeepPrintLogZpl { get; init; }
+
     /// <summary>True when a silent startup update check is enabled and at least 24 hours
     /// have elapsed since the previous check.</summary>
     public bool ShouldCheckForUpdatesAtStartup(DateTimeOffset nowUtc) =>

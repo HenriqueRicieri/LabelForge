@@ -17,7 +17,14 @@ sealed class Program
     {
         if (BatchCli.IsCliInvocation(args))
         {
-            Environment.ExitCode = BatchCli.RunAsync(args, Console.Out, Console.Error)
+            var logStore = new PrintLogStore();
+            bool keepZpl = new Core.Settings.UserSettingsStore().Load().KeepPrintLogZpl;
+            Environment.ExitCode = BatchCli.RunAsync(
+                    args,
+                    Console.Out,
+                    Console.Error,
+                    onPrinted: (docPath, printer, copies, zpl) =>
+                        logStore.Record("CLI", docPath, printer, copies, zpl, keepZpl))
                 .GetAwaiter()
                 .GetResult();
             return;

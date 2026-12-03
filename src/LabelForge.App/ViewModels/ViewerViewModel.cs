@@ -159,6 +159,7 @@ public partial class ViewerViewModel : ViewModelBase
 
         _suppressSizeRender = false;
         LoadZpl(zpl ?? string.Empty);
+        _openedFilePath = null;
         DocumentName = string.IsNullOrWhiteSpace(documentName) ? "Designer label" : documentName;
     }
 
@@ -168,10 +169,15 @@ public partial class ViewerViewModel : ViewModelBase
     {
         ArgumentNullException.ThrowIfNull(job);
         LoadZplRead(job.Decode());
+        _openedFilePath = null;
         DocumentName = $"capture-{job.Id}.zpl";
     }
 
     public void ShutDown() => VirtualPrinter.Dispose();
+
+    private string? _openedFilePath;
+    private readonly LabelForge.Core.Printing.PrintLogStore _printLogs;
+    private readonly Func<bool> _keepPrintLogZpl;
 
     /// <summary>Sends what the preview shows: the current ZPL with sample data substituted.</summary>
     [RelayCommand]
@@ -179,7 +185,14 @@ public partial class ViewerViewModel : ViewModelBase
     {
         try
         {
-            await NetworkPrinter.SendAsync(_substitutor.Substitute(ZplText ?? string.Empty));
+            string zpl = _substitutor.Substitute(ZplText ?? string.Empty);
+            bool sent = await NetworkPrinter.SendAsync(zpl);
+            if (sent)
+            {
+                string endpoint = $"tcp:{NetworkPrinter.Host.Trim()}:{(int)NetworkPrinter.Port}";
+                int copies = LabelForge.Core.Printing.PrintLogStore.ExtractCopiesFromZpl(zpl);
+                _printLogs.Record("Viewer", _openedFilePath ?? DocumentName ?? "unsaved", endpoint, copies, zpl, _keepPrintLogZpl());
+            }
         }
         catch (Exception ex)
         {
@@ -195,9 +208,13 @@ public partial class ViewerViewModel : ViewModelBase
     /// Labelary, which is the only thing a real user ever wants.</param>
     public ViewerViewModel(
         Func<IZplRenderer>? comparisonRenderer = null,
-        LabelForge.Core.Printing.VirtualPrinterStore? virtualPrinterStore = null)
+        LabelForge.Core.Printing.VirtualPrinterStore? virtualPrinterStore = null,
+        LabelForge.Core.Printing.PrintLogStore? printLogStore = null,
+        Func<bool>? keepPrintLogZpl = null)
     {
         _comparisonRenderer = comparisonRenderer ?? (() => new LabelaryRenderer());
+        _printLogs = printLogStore ?? new LabelForge.Core.Printing.PrintLogStore();
+        _keepPrintLogZpl = keepPrintLogZpl ?? (() => false);
         VirtualPrinter = new VirtualPrinterViewModel(
             virtualPrinterStore,
             openInViewer: LoadCapturedJob,
@@ -247,6 +264,7 @@ public partial class ViewerViewModel : ViewModelBase
         try
         {
             LoadZplRead(LabelForge.Core.Io.ZplTextFile.ReadFile(path));
+            _openedFilePath = path;
             DocumentName = Path.GetFileName(path);
             return DocumentName;
         }

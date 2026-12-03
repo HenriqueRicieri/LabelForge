@@ -82,7 +82,8 @@ var vm = new MainViewModel(
     recentFilesPath: Path.Combine(scratchRoot, "e2e-recent-files.json"),
     crashLogs: new LabelForge.Core.Io.CrashLogStore(Path.Combine(scratchRoot, "e2e-logs")),
     userPrinterStore: new LabelForge.Core.Printers.UserPrinterStore(Path.Combine(scratchRoot, "e2e-user-printers.json")),
-    virtualPrinterStore: new LabelForge.Core.Printing.VirtualPrinterStore(Path.Combine(scratchRoot, "e2e-virtual-printer")));
+    virtualPrinterStore: new LabelForge.Core.Printing.VirtualPrinterStore(Path.Combine(scratchRoot, "e2e-virtual-printer")),
+    printLogStore: new LabelForge.Core.Printing.PrintLogStore(Path.Combine(scratchRoot, "e2e-print-log.jsonl")));
 var window = new MainWindow { DataContext = vm };
 window.Show();
 

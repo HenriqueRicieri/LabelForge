@@ -436,6 +436,8 @@
                                   ToolTip.Tip="Exactly the bytes a print would send: every copy of a run this PC numbers, and the timestamp taken now" />
                         <MenuItem Header="Export _PNG..." Click="OnExportPng" />
                         <MenuItem Header="Export P_DF..." Click="OnExportPdf" />
+                        <Separator />
+                        <MenuItem Name="PrintLogMenu" Header="Print _Log..." Click="OnOpenPrintLog" />
                     </MenuItem>
                     <MenuItem Name="EditOptionsMenu" Header="_Edit">
                         <MenuItem Header="_Undo" Command="{Binding UndoCommand}" InputGesture="Ctrl+Z" />

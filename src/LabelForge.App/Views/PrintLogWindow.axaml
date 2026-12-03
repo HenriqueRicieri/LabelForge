@@ -1,0 +1,44 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:printing="using:LabelForge.Core.Printing"
+        x:Class="LabelForge.App.Views.PrintLogWindow"
+        Title="Print Log"
+        Width="760" Height="480"
+        MinWidth="560" MinHeight="340"
+        WindowStartupLocation="CenterOwner"
+        Icon="/Assets/labelforge.ico">
+
+    <Grid RowDefinitions="Auto,*,Auto" Margin="14" RowSpacing="10">
+        <DockPanel Grid.Row="0" LastChildFill="False">
+            <TextBlock DockPanel.Dock="Left" Text="Local print history (newest first)" FontWeight="SemiBold" VerticalAlignment="Center" />
+            <CheckBox Name="KeepZplCheck" DockPanel.Dock="Right"
+                      Content="Store sent ZPL in log (off by default)"
+                      Click="OnKeepZplChanged" FontSize="12" />
+        </DockPanel>
+
+        <ListBox Name="EntriesList" Grid.Row="1" SelectionChanged="OnSelectionChanged">
+            <ListBox.ItemTemplate>
+                <DataTemplate x:DataType="printing:PrintLogEntry">
+                    <Grid ColumnDefinitions="150,*,140,60,90" ColumnSpacing="8" Margin="2,3">
+                        <TextBlock Grid.Column="0" Text="{Binding TimestampUtc, StringFormat='{}{0:yyyy-MM-dd HH:mm:ss}'}"
+                                   FontFamily="Consolas,Menlo,Monospace" FontSize="11" VerticalAlignment="Center" />
+                        <StackPanel Grid.Column="1" Spacing="1">
+                            <TextBlock Text="{Binding DocumentDisplay}" FontWeight="SemiBold" FontSize="12" TextTrimming="CharacterEllipsis" />
+                            <TextBlock Text="{Binding Source}" FontSize="10" Opacity="0.65" />
+                        </StackPanel>
+                        <TextBlock Grid.Column="2" Text="{Binding Printer}" FontSize="11" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                        <TextBlock Grid.Column="3" Text="{Binding Copies, StringFormat='{}x{0}'}" FontSize="11" VerticalAlignment="Center" />
+                        <TextBlock Grid.Column="4" Text="{Binding ShortHash}" FontFamily="Consolas,Menlo,Monospace" FontSize="11" Opacity="0.75" VerticalAlignment="Center" />
+                    </Grid>
+                </DataTemplate>
+            </ListBox.ItemTemplate>
+        </ListBox>
+
+        <Grid Grid.Row="2" ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="8">
+            <TextBlock Name="StatusLabel" Grid.Column="0" VerticalAlignment="Center" FontSize="12" Opacity="0.8" TextTrimming="CharacterEllipsis" />
+            <Button Name="OpenButton" Grid.Column="1" Content="Open" Click="OnOpenClick" IsEnabled="False" Padding="12,5" />
+            <Button Name="ReprintButton" Grid.Column="2" Content="Reprint" Click="OnReprintClick" IsEnabled="False" Padding="12,5" />
+            <Button Grid.Column="3" Content="Close" Click="OnCloseClick" Padding="12,5" />
+        </Grid>
+    </Grid>
+</Window>

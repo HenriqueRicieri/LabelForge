@@ -92,11 +92,11 @@ public partial class NetworkPrinterViewModel : ViewModelBase
         }
     }
 
-    public async Task SendAsync(string zpl, string jobSummary = "")
+    public async Task<bool> SendAsync(string zpl, string jobSummary = "")
     {
         if (IsBusy || !HasAddress())
         {
-            return;
+            return false;
         }
         string host = Host.Trim();
         int port = (int)Port;
@@ -110,7 +110,7 @@ public partial class NetworkPrinterViewModel : ViewModelBase
             {
                 await RawNetworkPrinter.SendAsync(host, port, zpl);
                 StatusText = $"Sent to {endpoint}{jobSummary}. Status was not checked; printing completion is not confirmed.";
-                return;
+                return true;
             }
 
             NetworkPrintResult result = await RawNetworkPrinter.SendWithStatusAsync(host, port, zpl);
@@ -124,10 +124,12 @@ public partial class NetworkPrinterViewModel : ViewModelBase
                     ? $"Sent to {endpoint}{jobSummary}. Printer after send: {DescribeStatus(after)}. Printing completion is not confirmed."
                     : $"Sent to {endpoint}{jobSummary}. Status after send is unknown; check the printer before resending. {result.Error}"
             };
+            return result.Delivery == PrintDelivery.Sent;
         }
         catch (Exception ex)
         {
             StatusText = $"Send to {endpoint} failed; delivery is not confirmed. {ex.Message}";
+            return false;
         }
         finally
         {

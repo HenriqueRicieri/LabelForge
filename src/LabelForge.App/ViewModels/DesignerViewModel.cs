@@ -1255,10 +1255,12 @@ public partial class DesignerViewModel : ViewModelBase
         string? recentFilesPath = null,
         Services.IAppUpdates? updates = null,
         CrashLogStore? crashLogs = null,
-        Core.Printers.UserPrinterStore? userPrinterStore = null)
+        Core.Printers.UserPrinterStore? userPrinterStore = null,
+        Core.Printing.PrintLogStore? printLogStore = null)
     {
         Updates = updates ?? new Services.VelopackAppUpdates();
         CrashLogs = crashLogs ?? CrashLogStore.Default;
+        PrintLogs = printLogStore ?? new Core.Printing.PrintLogStore();
         _userPrinterStore = userPrinterStore ?? new Core.Printers.UserPrinterStore();
         NewPrinterDensity = Densities[0];
         _clipboard = clipboard;
@@ -1729,6 +1731,101 @@ public partial class DesignerViewModel : ViewModelBase
         Notify(FormattableString.Invariant($"Started from {starter.Name}, {WidthCm:0.###} x {HeightCm:0.###} cm"));
     }
 
+    public Core.Printing.PrintLogStore PrintLogs { get; }
+
+    public bool KeepPrintLogZpl
+    {
+        get => _settings.KeepPrintLogZpl;
+        set
+        {
+            if (_settings.KeepPrintLogZpl == value)
+            {
+                return;
+            }
+
+            _settings = _settings with { KeepPrintLogZpl = value };
+            OnPropertyChanged();
+            if (_settingsStore.Save(_settings) is { } error)
+            {
+                Notify($"Could not save the setting: {error}");
+            }
+        }
+    }
+
+    public bool OpenPrintLogEntry(Core.Printing.PrintLogEntry entry)
+    {
+        ArgumentNullException.ThrowIfNull(entry);
+        if (!string.IsNullOrWhiteSpace(entry.DocumentPath) &&
+            entry.DocumentPath != "unsaved" &&
+            File.Exists(entry.DocumentPath))
+        {
+            if (entry.DocumentPath.EndsWith(".lfl", StringComparison.OrdinalIgnoreCase))
+            {
+                return OpenLabelFile(entry.DocumentPath);
+            }
+
+            string zpl = Core.Io.ZplTextFile.ReadFile(entry.DocumentPath).Text;
+            OpenInViewerRequested?.Invoke(zpl, (decimal)Document.WidthMm, (decimal)Document.HeightMm, Document.Dpmm, Path.GetFileName(entry.DocumentPath));
+            return true;
+        }
+
+        if (entry.HasZpl)
+        {
+            OpenInViewerRequested?.Invoke(entry.Zpl!, (decimal)Document.WidthMm, (decimal)Document.HeightMm, Document.Dpmm, $"print-{entry.ShortHash}.zpl");
+            return true;
+        }
+
+        return false;
+    }
+
+    public async Task<string> ReprintLogEntryAsync(
+        Core.Printing.PrintLogEntry entry,
+        Func<string, int, string, CancellationToken, Task>? tcpSender = null,
+        Action<string, string>? windowsSender = null)
+    {
+        ArgumentNullException.ThrowIfNull(entry);
+        string? zpl = entry.Zpl;
+        if (string.IsNullOrEmpty(zpl))
+        {
+            if (string.IsNullOrWhiteSpace(entry.DocumentPath) || entry.DocumentPath == "unsaved" || !File.Exists(entry.DocumentPath))
+            {
+                throw new InvalidOperationException("No stored ZPL or existing source file is available for this entry.");
+            }
+
+            zpl = entry.DocumentPath.EndsWith(".lfl", StringComparison.OrdinalIgnoreCase)
+                ? PrintJob.Build(LabelDocumentJson.Deserialize(File.ReadAllText(entry.DocumentPath)), DateTime.Now).Zpl
+                : Core.Io.ZplTextFile.ReadFile(entry.DocumentPath).Text;
+        }
+
+        if (Core.Printing.BatchCli.TryParseTcpTarget(entry.Printer, out string host, out int port))
+        {
+            if (tcpSender is not null)
+            {
+                await tcpSender(host, port, zpl, CancellationToken.None);
+            }
+            else
+            {
+                await Core.Printing.RawNetworkPrinter.SendAsync(host, port, zpl);
+            }
+        }
+        else if (windowsSender is not null)
+        {
+            windowsSender(entry.Printer, zpl);
+        }
+        else if (OperatingSystem.IsWindows())
+        {
+            await SendToWindowsPrinterAsync(entry.Printer, zpl);
+        }
+        else
+        {
+            throw new PlatformNotSupportedException("Windows print queues require Windows.");
+        }
+
+        int copies = Core.Printing.PrintLogStore.ExtractCopiesFromZpl(zpl);
+        PrintLogs.Record("Reprint", entry.DocumentPath, entry.Printer, Math.Max(copies, entry.Copies), zpl, KeepPrintLogZpl);
+        return $"Reprinted to {entry.Printer}.";
+    }
+
     /// <summary>When enabled in the Print flyout, stamps a small corner "TEST" marker onto
     /// the printed job only (never saved to .lfl or exported ZPL).</summary>
     [ObservableProperty]
@@ -1740,7 +1837,12 @@ public partial class DesignerViewModel : ViewModelBase
         try
         {
             PrintJobResult job = PrintJob.Build(Document, DateTime.Now, draftTestMark: IsTestPrint);
-            await NetworkPrinter.SendAsync(job.Zpl, DescribeRun(job));
+            bool sent = await NetworkPrinter.SendAsync(job.Zpl, DescribeRun(job));
+            if (sent)
+            {
+                string endpoint = $"tcp:{NetworkPrinter.Host.Trim()}:{(int)NetworkPrinter.Port}";
+                PrintLogs.Record("Designer", CurrentFilePath ?? "unsaved", endpoint, job.Labels, job.Zpl, KeepPrintLogZpl);
+            }
         }
         catch (Exception ex)
         {
@@ -1786,6 +1888,7 @@ public partial class DesignerViewModel : ViewModelBase
             StatusText = $"Spooling to {name}...";
             PrintJobResult job = PrintJob.Build(Document, DateTime.Now, draftTestMark: IsTestPrint);
             await SendToWindowsPrinterAsync(name, job.Zpl);
+            PrintLogs.Record("Designer", CurrentFilePath ?? "unsaved", name, job.Labels, job.Zpl, KeepPrintLogZpl);
             StatusText = $"Sent to {name}{DescribeRun(job)}";
         }
         catch (Exception ex)

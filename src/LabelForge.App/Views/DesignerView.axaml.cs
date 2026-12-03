@@ -438,6 +438,17 @@ public partial class DesignerView : UserControl
         }
     }
 
+    private async void OnOpenPrintLog(object? sender, RoutedEventArgs e)
+    {
+        if (ViewModel is not { } vm || TopLevel.GetTopLevel(this) is not Window owner)
+        {
+            return;
+        }
+
+        var window = new PrintLogWindow(vm);
+        await window.ShowDialog(owner);
+    }
+
     private void OnScrollBarChanged()
     {
         if (!_syncingScroll)
