@@ -453,6 +453,39 @@ public sealed class ZplGenerator : IElementVisitor
         return encoding.Zpl;
     }
 
+    /// <summary>Field-data emission for GS1 DataMatrix where ^FH_ would collide with ^BX's
+    /// '_' escape character.</summary>
+    private string DataMatrixField(string text)
+    {
+        if (_preview || _document is null)
+        {
+            return ZplEncoding.DataMatrixFieldData(
+                text,
+                Gs1Payload.DataMatrixEscape,
+                _document?.Markers,
+                _document?.TextEncoding ?? TextEncodingMode.Utf8);
+        }
+
+        FieldEncoding encoding = DynamicField.Encode(
+            text,
+            _document,
+            _columnCopyIndex,
+            _context.Now,
+            _columns,
+            static (value, markers, mode) =>
+                ZplEncoding.DataMatrixFieldData(value, Gs1Payload.DataMatrixEscape, markers, mode));
+        _printerCounter |= encoding.UsesPrinterCounter;
+        _printerClock |= encoding.UsesPrinterClock;
+        _softwareCounter |= encoding.UsesSoftwareCounter;
+        foreach (string warning in encoding.Warnings)
+        {
+            Warn(warning);
+        }
+
+        WarnIfFieldTooLong(encoding.Zpl);
+        return encoding.Zpl;
+    }
+
     /// <summary>The manual gives ^FD a 0 to 3072 byte string. Counted as sent: UTF-8,
     /// after hex escaping. The preview draws longer data, so only a warning says so.</summary>
     private void WarnIfFieldTooLong(string field)
@@ -571,9 +604,22 @@ public sealed class ZplGenerator : IElementVisitor
         Line($"{by}{Fo(element)}{command}{Field(element.Data)}");
     }
 
-    public void Visit(DataMatrixElement element) =>
-        Line($"{Fo(element)}^BX{element.Orientation.Letter()},{element.ModuleSizeDots},200"
-             + Field(element.Data));
+    public void Visit(DataMatrixElement element)
+    {
+        if (!element.IsGs1)
+        {
+            Line($"{Fo(element)}^BX{element.Orientation.Letter()},{element.ModuleSizeDots},200"
+                 + Field(element.Data));
+            return;
+        }
+
+        // Declare parameter g explicitly as '_' so the FNC1 escape (_1) works on both
+        // modern (V60.13.0.12+) and older firmware without depending on firmware defaults.
+        string payload = Gs1Payload.NormalizeDataMatrix(
+            element.Data, Gs1Payload.DataMatrixEscape, _document?.Markers);
+        Line($"{Fo(element)}^BX{element.Orientation.Letter()},{element.ModuleSizeDots},200,,,,{Gs1Payload.DataMatrixEscape}"
+             + DataMatrixField(payload));
+    }
 
     public void Visit(Pdf417Element element)
     {

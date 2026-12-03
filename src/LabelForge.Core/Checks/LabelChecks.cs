@@ -203,6 +203,21 @@ public static class LabelChecks
                     $"GS1 barcode '{ElementDisplayName(barcode)}': {problem}"));
             }
         }
+
+        foreach (DataMatrixElement dm in document.Elements
+                     .OfType<DataMatrixElement>()
+                     .Where(d => d.IsVisible && d.IsGs1))
+        {
+            Gs1Reading reading = Gs1Payload.ReadDataMatrix(dm.Data, Gs1Payload.DataMatrixEscape, document.Markers);
+            foreach (string problem in reading.Problems)
+            {
+                findings.Add(new LabelFinding(
+                    FindingCodes.Gs1Structure,
+                    FindingSeverity.Warning,
+                    [dm.Id],
+                    $"GS1 DataMatrix '{ElementDisplayName(dm)}': {problem}"));
+            }
+        }
     }
 
     private static void CollectQuietZoneFindings(LabelDocument document, List<LabelFinding> findings)

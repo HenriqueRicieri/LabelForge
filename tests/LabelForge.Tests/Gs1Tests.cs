@@ -205,6 +205,122 @@ public sealed class Gs1Tests
         Assert.Empty(read.Problems);
     }
 
+    [Fact]
+    public void BuildDataMatrix_EmitsLeadingFnc1AndSeparatesVariableFields()
+    {
+        Gs1Field[] fields =
+        [
+            new("01", "07891234567895"),
+            new("17", "261231"),
+            new("10", "LOTE_42"),
+            new("21", "SER99"),
+        ];
+
+        string payload = Gs1Payload.BuildDataMatrix(fields);
+
+        Assert.Equal("_101078912345678951726123110LOTE__42_121SER99", payload);
+        Gs1Reading read = Gs1Payload.ReadDataMatrix(payload);
+        Assert.Equal(fields, read.Fields);
+        Assert.Empty(read.Problems);
+    }
+
+    [Fact]
+    public void Gs1DataMatrix_RoundTripsDesignerZplImportWithIdenticalFields()
+    {
+        Gs1Field[] fields =
+        [
+            new("01", "07891234567895"),
+            new("17", "261231"),
+            new("10", "LOTE42"),
+            new("21", "SER99"),
+        ];
+        var doc = new LabelDocument { WidthMm = 80, HeightMm = 50, Dpmm = 8 };
+        doc.Elements.Add(new DataMatrixElement
+        {
+            X = 40,
+            Y = 40,
+            ModuleSizeDots = 4,
+            IsGs1 = true,
+            Data = Gs1Payload.BuildDataMatrix(fields),
+        });
+
+        string zpl = new ZplGenerator().Generate(doc);
+        Assert.Contains("^BXN,4,200,,,,_^FD_101078912345678951726123110LOTE42_121SER99^FS", zpl, StringComparison.Ordinal);
+        Assert.DoesNotContain("^FH_", zpl, StringComparison.Ordinal);
+
+        LabelForge.Core.Io.ZplDocumentImportResult imported = LabelForge.Core.Io.ZplDocumentImport.FromZpl(zpl, 8);
+        DataMatrixElement dm = Assert.IsType<DataMatrixElement>(Assert.Single(imported.Document.Elements));
+        Assert.True(dm.IsGs1);
+        Assert.Equal(4, dm.ModuleSizeDots);
+
+        Gs1Reading read = Gs1Payload.ReadDataMatrix(dm.Data);
+        Assert.Equal(fields, read.Fields);
+        Assert.Empty(read.Problems);
+    }
+
+    [Fact]
+    public void Gs1DataMatrix_ImportsLegacyTildeEscapeAndNormalizesToUnderscore()
+    {
+        string zpl = "^XA^FO20,20^BXN,4,200,,,,~^FD~1010789123456789510LOT_A~121SER1^FS^XZ";
+
+        LabelForge.Core.Io.ZplDocumentImportResult imported = LabelForge.Core.Io.ZplDocumentImport.FromZpl(zpl, 8);
+        DataMatrixElement dm = Assert.IsType<DataMatrixElement>(Assert.Single(imported.Document.Elements));
+
+        Assert.True(dm.IsGs1);
+        Gs1Reading read = Gs1Payload.ReadDataMatrix(dm.Data);
+        Assert.Equal(
+            [new Gs1Field("01", "07891234567895"), new Gs1Field("10", "LOT_A"), new Gs1Field("21", "SER1")],
+            read.Fields);
+        Assert.Empty(read.Problems);
+    }
+
+    [Fact]
+    public void Gs1DataMatrix_AcceptsBracketedInputAndPreservesTemplateMarkers()
+    {
+        var doc = new LabelDocument { WidthMm = 80, HeightMm = 50, Dpmm = 8 };
+        doc.Elements.Add(new DataMatrixElement
+        {
+            X = 40,
+            Y = 40,
+            ModuleSizeDots = 4,
+            IsGs1 = true,
+            Data = "(01)07891234567895(17)261231(10)##LOTE_PROD##(21)SER99",
+        });
+
+        string zpl = new ZplGenerator().Generate(doc);
+        Assert.Contains("^BXN,4,200,,,,_^FD_101078912345678951726123110##LOTE_PROD##_121SER99^FS", zpl, StringComparison.Ordinal);
+
+        Gs1Reading read = Gs1Payload.ReadDataMatrix(doc.Elements.OfType<DataMatrixElement>().Single().Data);
+        Assert.Equal(["01", "17", "10", "21"], read.Fields.Select(f => f.Code));
+        Assert.Equal("##LOTE_PROD##", read.Fields[2].Value);
+        Assert.Empty(read.Problems);
+    }
+
+    [Fact]
+    public void Gs1DataMatrix_TriggersLabelChecksAndRendersInOfflinePreview()
+    {
+        var doc = new LabelDocument { WidthMm = 80, HeightMm = 50, Dpmm = 8 };
+        var good = new DataMatrixElement
+        {
+            X = 40,
+            Y = 40,
+            ModuleSizeDots = 4,
+            IsGs1 = true,
+            Data = Gs1Payload.BuildDataMatrix([new Gs1Field("01", "07891234567895"), new Gs1Field("17", "261231")]),
+        };
+        doc.Elements.Add(good);
+
+        string zpl = new ZplGenerator().Generate(doc);
+        RenderResult rendered = new BinaryKitsRenderer().Render(zpl, 80, 50, 8);
+        Assert.Empty(rendered.Errors);
+        Assert.True(InkWidth(rendered) > 0, "Offline preview should draw the GS1 DataMatrix symbol");
+
+        // Now break fixed-length (01) and verify LabelChecks flags it as gs1.structure.
+        good.Data = "_1010789123";
+        IReadOnlyList<LabelForge.Core.Checks.LabelFinding> findings = LabelForge.Core.Checks.LabelChecks.Run(doc);
+        Assert.Contains(findings, f => f.Code == LabelForge.Core.Checks.FindingCodes.Gs1Structure && f.ElementIds.Contains(good.Id));
+    }
+
     private static int InkWidth(RenderResult result)
     {
         using SKBitmap? bitmap = SKBitmap.Decode(result.Png);

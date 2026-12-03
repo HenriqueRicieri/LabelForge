@@ -239,6 +239,7 @@ public static class ZplDocumentImport
         private bool _addCheckDigit;
 
         private int? _dataMatrixModule;
+        private char? _dataMatrixEscape;
         private int? _qrMagnification;
         private Pdf417Element? _pdf417;
 
@@ -517,6 +518,8 @@ public static class ZplDocumentImport
                     }
 
                     _dataMatrixModule = Math.Clamp(module, 1, 20);
+                    string escapeArg = command.Arg(6);
+                    _dataMatrixEscape = escapeArg.Length > 0 ? escapeArg[0] : null;
                     return;
                 }
 
@@ -891,7 +894,40 @@ public static class ZplDocumentImport
 
             if (_dataMatrixModule is { } module)
             {
-                Add(new DataMatrixElement { Data = data, ModuleSizeDots = module });
+                bool isGs1 = false;
+                string dmData = data;
+                if (_dataMatrixEscape is { } explicitEscape &&
+                    Gs1Payload.IsGs1DataMatrix(data, explicitEscape))
+                {
+                    isGs1 = true;
+                    dmData = Gs1Payload.ConvertDataMatrixEscape(
+                        data, explicitEscape, Gs1Payload.DataMatrixEscape, markers);
+                }
+                else if (_dataMatrixEscape is null)
+                {
+                    if (data.StartsWith("_1", StringComparison.Ordinal))
+                    {
+                        isGs1 = true;
+                    }
+                    else if (data.StartsWith("~1", StringComparison.Ordinal))
+                    {
+                        isGs1 = true;
+                        dmData = Gs1Payload.ConvertDataMatrixEscape(
+                            data, '~', Gs1Payload.DataMatrixEscape, markers);
+                    }
+                    else if (data.Length > 0 && data[0] == Gs1Payload.GroupSeparator)
+                    {
+                        isGs1 = true;
+                        dmData = Gs1Payload.NormalizeDataMatrix(data, Gs1Payload.DataMatrixEscape, markers);
+                    }
+                }
+
+                Add(new DataMatrixElement
+                {
+                    Data = dmData,
+                    ModuleSizeDots = module,
+                    IsGs1 = isGs1,
+                });
                 return;
             }
 
@@ -1398,6 +1434,7 @@ public static class ZplDocumentImport
             _symbology = null;
             _addCheckDigit = false;
             _dataMatrixModule = null;
+            _dataMatrixEscape = null;
             _qrMagnification = null;
             _pdf417 = null;
             _hexEscapes = false;

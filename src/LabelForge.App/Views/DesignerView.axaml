@@ -216,6 +216,13 @@
                                  FilterMode="None" MinimumPrefixLength="0"
                                  AttachedToVisualTree="OnFieldBoxAttached"
                                  HorizontalAlignment="Stretch" />
+                <CheckBox Content="GS1 DataMatrix (FNC1)" IsChecked="{Binding IsGs1}" Margin="0,4,0,0"
+                          ToolTip.Tip="Emits explicit ^BX escape g=_ and leading FNC1 (_1). Accepts _1-escaped or bracketed (01)...(10)... payloads." />
+                <TextBlock Text="{Binding Gs1Breakdown}" IsVisible="{Binding IsGs1}"
+                           Opacity="0.6" TextWrapping="Wrap" FontSize="12" Margin="0,2,0,0"
+                           ToolTip.Tip="The application identifiers this GS1 DataMatrix carries" />
+                <TextBlock Text="{Binding Gs1Warning}" IsVisible="{Binding HasGs1Warning}"
+                           Foreground="#D97706" TextWrapping="Wrap" FontSize="12" Margin="0,2,0,0" />
                 <TextBlock Classes="propLabel" Text="Module size (dots, 1-20)" />
                 <NumericUpDown Value="{Binding ModuleSize}" Minimum="1" Maximum="20"
                                Increment="1" FormatString="0" />

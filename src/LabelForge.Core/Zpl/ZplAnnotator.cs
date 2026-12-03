@@ -222,7 +222,7 @@ public static class ZplAnnotator
             "BU" => ("Barcode", $"UPC-A barcode ({OrientationName(c.Arg(0))}, height {NonEmpty(c.Arg(1), "default")} dots)"),
             "B2" => ("Barcode", $"Interleaved 2 of 5 barcode ({OrientationName(c.Arg(0))}, height {NonEmpty(c.Arg(1), "default")} dots)"),
             "BQ" => ("Barcode", $"QR Code (model {NonEmpty(c.Arg(1), "2")}, magnification {NonEmpty(c.Arg(2), "1")})"),
-            "BX" => ("Barcode", $"Data Matrix ({OrientationName(c.Arg(0))}, module {NonEmpty(c.Arg(1), "default")} dots, quality {NonEmpty(c.Arg(2), "200")})"),
+            "BX" => ("Barcode", DescribeDataMatrix(c)),
             "B7" => ("Barcode", $"PDF417 2D barcode ({OrientationName(c.Arg(0))}, row height {NonEmpty(c.Arg(1), "default")} dots)"),
             "PQ" => ("Job", $"Print quantity: {NonEmpty(c.Arg(0), "1")} label(s)"),
             "MD" => ("Job", $"Media darkness delta: {NonEmpty(trimmed, "0")}"),
@@ -241,6 +241,24 @@ public static class ZplAnnotator
             "DF" => ("Format", $"Download label format to printer memory ({FirstArg(c, "format")})"),
             _ => ("ZPL", $"ZPL command {raw}{(string.IsNullOrEmpty(trimmed) ? string.Empty : $" ({Truncate(trimmed, 40)})")}"),
         };
+    }
+
+    private static string DescribeDataMatrix(ZplCommand c)
+    {
+        string summary = $"Data Matrix ({OrientationName(c.Arg(0))}, module {NonEmpty(c.Arg(1), "default")} dots, quality {NonEmpty(c.Arg(2), "200")}";
+        string escape = c.Arg(6);
+        if (!string.IsNullOrEmpty(escape))
+        {
+            summary += $", escape '{escape}'";
+        }
+
+        string aspect = c.Arg(7);
+        if (aspect == "2")
+        {
+            summary += ", rectangular";
+        }
+
+        return summary + ")";
     }
 
     private static string DescribeCodePage(string value) => value switch

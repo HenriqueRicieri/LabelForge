@@ -251,19 +251,10 @@ public sealed class ElementBoundsCalculator : IElementVisitor
         // codeword, so sixteen digits cost eight and fit a symbol that holds eight; taking
         // the character count instead picked a symbol two sizes too big and drew the
         // outline four modules wider than the ink on every numeric code.
-        int codewords = 0;
-        for (int i = 0; i < element.Data.Length; i++)
-        {
-            bool pair = i + 1 < element.Data.Length &&
-                        char.IsAsciiDigit(element.Data[i]) &&
-                        char.IsAsciiDigit(element.Data[i + 1]);
-            if (pair)
-            {
-                i++;
-            }
-
-            codewords++;
-        }
+        string raw = element.IsGs1
+            ? Zpl.Gs1Payload.NormalizeDataMatrix(element.Data)
+            : element.Data;
+        int codewords = CountDataMatrixCodewords(raw, element.IsGs1);
 
         int modules = 52;
         foreach ((int m, int capacity) in sizes)
@@ -277,6 +268,36 @@ public sealed class ElementBoundsCalculator : IElementVisitor
 
         int side = modules * Math.Max(element.ModuleSizeDots, 1);
         _result = new DotRect(0, 0, side, side);
+    }
+
+    private static int CountDataMatrixCodewords(string data, bool isGs1)
+    {
+        int codewords = 0;
+        for (int i = 0; i < data.Length; i++)
+        {
+            if (isGs1 && data[i] == Zpl.Gs1Payload.DataMatrixEscape && i + 1 < data.Length)
+            {
+                char next = data[i + 1];
+                if (next is '1' or Zpl.Gs1Payload.DataMatrixEscape)
+                {
+                    codewords++;
+                    i++;
+                    continue;
+                }
+            }
+
+            bool pair = i + 1 < data.Length &&
+                        char.IsAsciiDigit(data[i]) &&
+                        char.IsAsciiDigit(data[i + 1]);
+            if (pair)
+            {
+                i++;
+            }
+
+            codewords++;
+        }
+
+        return codewords;
     }
 
     public void Visit(Pdf417Element element)

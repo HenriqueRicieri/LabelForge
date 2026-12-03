@@ -49,10 +49,29 @@ public static class DynamicField
     /// out several across it is the column count, because every column of a row is a
     /// separate label and they have to number consecutively rather than in lockstep.</param>
     public static FieldEncoding Encode(
-        string text, LabelDocument document, int copyIndex, DateTime now, int counterStride = 1)
+        string text, LabelDocument document, int copyIndex, DateTime now, int counterStride = 1) =>
+        Encode(
+            text,
+            document,
+            copyIndex,
+            now,
+            counterStride,
+            static (value, markers, encoding) => ZplEncoding.FieldData(value, markers, encoding));
+
+    /// <summary>Variant of <see cref="Encode(string, LabelDocument, int, DateTime, int)"/>
+    /// using a custom field-data emitter (for example GS1 DataMatrix where ^FH_ would
+    /// collide with ^BX's '_' escape).</summary>
+    public static FieldEncoding Encode(
+        string text,
+        LabelDocument document,
+        int copyIndex,
+        DateTime now,
+        int counterStride,
+        Func<string, MarkerSyntax, TextEncodingMode, string> fieldDataEncoder)
     {
         ArgumentNullException.ThrowIfNull(text);
         ArgumentNullException.ThrowIfNull(document);
+        ArgumentNullException.ThrowIfNull(fieldDataEncoder);
 
         // Nothing to resolve: the overwhelmingly common field, kept on the cheap path
         // and byte-identical to what the generator emitted before variables existed.
@@ -60,7 +79,7 @@ public static class DynamicField
             !text.Contains(document.Markers.Open, StringComparison.Ordinal))
         {
             return new FieldEncoding(
-                ZplEncoding.FieldData(text, document.Markers, document.TextEncoding), false, false, false, NoWarnings);
+                fieldDataEncoder(text, document.Markers, document.TextEncoding), false, false, false, NoWarnings);
         }
 
         List<TemplateSegment> segments = TemplateScanner.Scan(text, document.Markers).ToList();
@@ -71,7 +90,7 @@ public static class DynamicField
             return new FieldEncoding(serialized, true, false, false, warnings);
         }
 
-        return Expand(segments, document, copyIndex, now, warnings);
+        return Expand(segments, document, copyIndex, now, warnings, fieldDataEncoder);
     }
 
     /// <summary>
@@ -158,7 +177,8 @@ public static class DynamicField
         LabelDocument document,
         int copyIndex,
         DateTime now,
-        List<string> warnings)
+        List<string> warnings,
+        Func<string, MarkerSyntax, TextEncodingMode, string> fieldDataEncoder)
     {
         bool wantsPrinterClock = segments.Any(s => IsPrinterClock(s, document));
 
@@ -179,7 +199,7 @@ public static class DynamicField
         if (!wantsPrinterClock)
         {
             return new FieldEncoding(
-                ZplEncoding.FieldData(software, document.Markers, document.TextEncoding),
+                fieldDataEncoder(software, document.Markers, document.TextEncoding),
                 UsesPrinterCounter: false,
                 UsesPrinterClock: false,
                 UsesSoftwareCounter: UsesSoftwareCounter(segments, document),
@@ -192,7 +212,7 @@ public static class DynamicField
             warnings.Add(message);
         }
 
-        string data = ZplEncoding.FieldData(withClock, document.Markers, document.TextEncoding);
+        string data = fieldDataEncoder(withClock, document.Markers, document.TextEncoding);
         return new FieldEncoding(
             clockUsed ? $"^FC{ZplClockFormat.Indicator}{data}" : data,
             UsesPrinterCounter: false,

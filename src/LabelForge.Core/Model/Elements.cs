@@ -152,6 +152,15 @@ public sealed class DataMatrixElement : Element
     /// <summary>Module (cell) size in dots, 1-20.</summary>
     public int ModuleSizeDots { get; set; } = 4;
 
+    /// <summary>
+    /// True when this symbol encodes a GS1 DataMatrix payload with a leading FNC1 and
+    /// explicit ^BX escape character (g=_). Written only when on so existing .lfl files
+    /// serialize unchanged.
+    /// </summary>
+    [System.Text.Json.Serialization.JsonIgnore(
+        Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    public bool IsGs1 { get; set; }
+
     public override void Accept(IElementVisitor visitor) => visitor.Visit(this);
 }
 

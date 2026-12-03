@@ -731,13 +731,45 @@ public sealed class DataMatrixPropertiesViewModel : ElementPropertiesViewModel
     public string Data
     {
         get => _dm.Data;
-        set => Edit(_dm.Data, value ?? string.Empty, v => _dm.Data = v);
+        set
+        {
+            Edit(_dm.Data, value ?? string.Empty, v => _dm.Data = v);
+            NotifyGs1Changed();
+        }
     }
 
     public decimal ModuleSize
     {
         get => _dm.ModuleSizeDots;
         set => Edit(_dm.ModuleSizeDots, Math.Clamp((int)value, 1, 20), v => _dm.ModuleSizeDots = v);
+    }
+
+    public bool IsGs1
+    {
+        get => _dm.IsGs1;
+        set
+        {
+            Edit(_dm.IsGs1, value, v => _dm.IsGs1 = v);
+            NotifyGs1Changed();
+        }
+    }
+
+    public string Gs1Breakdown => IsGs1
+        ? string.Join(" ", Core.Zpl.Gs1Payload.ReadDataMatrix(_dm.Data, Core.Zpl.Gs1Payload.DataMatrixEscape, Document.Markers)
+            .Fields.Select(f => $"({f.Code}){f.Value}"))
+        : string.Empty;
+
+    public string Gs1Warning => IsGs1
+        ? string.Join(" ", Core.Zpl.Gs1Payload.ReadDataMatrix(_dm.Data, Core.Zpl.Gs1Payload.DataMatrixEscape, Document.Markers).Problems)
+        : string.Empty;
+
+    public bool HasGs1Warning => Gs1Warning.Length > 0;
+
+    private void NotifyGs1Changed()
+    {
+        OnPropertyChanged(nameof(Gs1Breakdown));
+        OnPropertyChanged(nameof(Gs1Warning));
+        OnPropertyChanged(nameof(HasGs1Warning));
     }
 }
 
