@@ -557,7 +557,15 @@
                                     </CheckBox>
                                     <TextBlock Text="If status is unavailable, check the printer yourself before turning this off."
                                                FontSize="11" Opacity="0.7" TextWrapping="Wrap" />
-                                    <Button Content="Check status" Command="{Binding NetworkPrinter.CheckStatusCommand}"
+                                    <Grid ColumnDefinitions="*,*" ColumnSpacing="6">
+                                        <Button Grid.Column="0" Content="Check status" Command="{Binding NetworkPrinter.CheckStatusCommand}"
+                                                HorizontalAlignment="Stretch" />
+                                        <Button Grid.Column="1" Content="Identify (~HI)" Command="{Binding NetworkPrinter.IdentifyPrinterCommand}"
+                                                HorizontalAlignment="Stretch"
+                                                ToolTip.Tip="Query model, firmware version and dpi via Zebra ~HI" />
+                                    </Grid>
+                                    <Button Content="Save as printer profile" Command="{Binding SaveIdentifiedPrinterCommand}"
+                                            IsVisible="{Binding NetworkPrinter.HasIdentifiedPrinter}"
                                             HorizontalAlignment="Stretch" />
                                     <Button Content="Send via network" Command="{Binding PrintCommand}"
                                             IsEnabled="{Binding !NetworkPrinter.IsBusy}" HorizontalAlignment="Stretch" />

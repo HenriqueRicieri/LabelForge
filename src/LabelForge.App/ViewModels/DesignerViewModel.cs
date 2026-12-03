@@ -1045,9 +1045,116 @@ public partial class DesignerViewModel : ViewModelBase
         return true;
     }
 
+    private readonly Core.Printers.UserPrinterStore _userPrinterStore;
+
     public NetworkPrinterViewModel NetworkPrinter { get; } = new();
 
-    public IReadOnlyList<Core.Printers.PrinterProfile> Printers => Core.Printers.PrinterCatalog.All;
+    public ObservableCollection<Core.Printers.PrinterProfile> Printers { get; } = [];
+
+    public ObservableCollection<UserPrinterEntryViewModel> UserPrinters { get; } = [];
+
+    public bool HasUserPrinters => UserPrinters.Count > 0;
+
+    [ObservableProperty]
+    public partial string NewPrinterName { get; set; } = string.Empty;
+
+    [ObservableProperty]
+    public partial DensityOption? NewPrinterDensity { get; set; }
+
+    [ObservableProperty]
+    public partial decimal NewPrinterHeadWidthCm { get; set; } = 10.4m;
+
+    [ObservableProperty]
+    public partial string NewPrinterFirmware { get; set; } = string.Empty;
+
+    [ObservableProperty]
+    public partial bool NewPrinterOlderThan14 { get; set; }
+
+    [RelayCommand]
+    private void SaveIdentifiedPrinter()
+    {
+        if (NetworkPrinter.LastIdentified is not { } id)
+        {
+            return;
+        }
+
+        Core.Printers.PrinterProfile profile = id.ToProfile();
+        Core.Printers.UserPrinterResult result = _userPrinterStore.Add(profile);
+        RefreshPrinters(result.Entries, selectId: profile.Id);
+        Notify(result.Error ?? $"Saved printer profile '{profile.ModelName}' ({profile.Firmware}).");
+    }
+
+    [RelayCommand]
+    private void SaveUserPrinter()
+    {
+        string name = NewPrinterName.Trim();
+        if (name.Length == 0)
+        {
+            Notify("Enter a printer name first.");
+            return;
+        }
+
+        DensityOption density = NewPrinterDensity ?? Densities[0];
+        double headWidthMm = Math.Clamp((double)(NewPrinterHeadWidthCm * 10m), 20, 300);
+        string? firmware = string.IsNullOrWhiteSpace(NewPrinterFirmware) ? null : NewPrinterFirmware.Trim();
+        Core.Printers.FirmwareGeneration fallback = firmware is not null
+            ? Core.Printers.FirmwareGeneration.Unknown
+            : NewPrinterOlderThan14
+                ? Core.Printers.FirmwareGeneration.LegacyPre14
+                : Core.Printers.FirmwareGeneration.Modern14OrLater;
+        string slug = string.Concat(name.Where(char.IsLetterOrDigit)).ToLowerInvariant();
+        if (slug.Length == 0) slug = "printer";
+        var profile = new Core.Printers.PrinterProfile(
+            Id: $"user-{slug}-{density.Dpmm}",
+            ModelName: name,
+            Dpi: density.Dpmm switch { 8 => 203, 12 => 300, 24 => 600, _ => density.Dpmm * 25 },
+            Dpmm: density.Dpmm,
+            MaxPrintWidthMm: headWidthMm,
+            Firmware: firmware,
+            FirmwareFallback: fallback,
+            IsUserDefined: true);
+
+        Core.Printers.UserPrinterResult result = _userPrinterStore.Add(profile);
+        NewPrinterName = string.Empty;
+        NewPrinterFirmware = string.Empty;
+        NewPrinterOlderThan14 = false;
+        RefreshPrinters(result.Entries, selectId: profile.Id);
+        Notify(result.Error ?? $"Saved printer profile '{profile.ModelName}'.");
+    }
+
+    private void RemoveUserPrinter(Core.Printers.PrinterProfile profile)
+    {
+        Core.Printers.UserPrinterResult result = _userPrinterStore.Remove(profile.Id);
+        RefreshPrinters(result.Entries);
+        Notify(result.Error ?? $"Removed printer profile '{profile.ModelName}'.");
+    }
+
+    private void RefreshPrinters(IReadOnlyList<Core.Printers.PrinterProfile> saved, string? selectId = null)
+    {
+        string? currentId = selectId ?? SelectedPrinter?.Id;
+        UserPrinters.Clear();
+        foreach (Core.Printers.PrinterProfile entry in saved)
+        {
+            UserPrinters.Add(new UserPrinterEntryViewModel(entry, RemoveUserPrinter));
+        }
+
+        OnPropertyChanged(nameof(HasUserPrinters));
+
+        Printers.Clear();
+        Printers.Add(Core.Printers.PrinterProfile.Any);
+        foreach (Core.Printers.PrinterProfile entry in saved)
+        {
+            Printers.Add(entry);
+        }
+
+        foreach (Core.Printers.PrinterProfile builtIn in Core.Printers.PrinterCatalog.All.Skip(1))
+        {
+            Printers.Add(builtIn);
+        }
+
+        SelectedPrinter = Printers.FirstOrDefault(p => string.Equals(p.Id, currentId, StringComparison.OrdinalIgnoreCase))
+            ?? Core.Printers.PrinterProfile.Any;
+    }
 
     /// <summary>Printer queues installed in Windows (USB path); empty elsewhere.</summary>
     public IReadOnlyList<string> WindowsPrinters { get; } = LoadWindowsPrinters();
@@ -1097,10 +1204,13 @@ public partial class DesignerViewModel : ViewModelBase
         Services.IElementClipboard? clipboard = null,
         string? recentFilesPath = null,
         Services.IAppUpdates? updates = null,
-        CrashLogStore? crashLogs = null)
+        CrashLogStore? crashLogs = null,
+        Core.Printers.UserPrinterStore? userPrinterStore = null)
     {
         Updates = updates ?? new Services.VelopackAppUpdates();
         CrashLogs = crashLogs ?? CrashLogStore.Default;
+        _userPrinterStore = userPrinterStore ?? new Core.Printers.UserPrinterStore();
+        NewPrinterDensity = Densities[0];
         _clipboard = clipboard;
         _recentFilesPath = recentFilesPath;
         RecentFiles = new(Services.RecentFilesStore.Load(recentFilesPath));
@@ -1123,7 +1233,7 @@ public partial class DesignerViewModel : ViewModelBase
         _restoring = true;
         Document = new LabelDocument { WidthMm = 100, HeightMm = 60, Dpmm = 8 };
         SelectedDensity = Densities[0];
-        SelectedPrinter = Core.Printers.PrinterProfile.Any;
+        RefreshPrinters(_userPrinterStore.Load(), selectId: Core.Printers.PrinterProfile.Any.Id);
         _restoring = false;
 
         RecordUndo();

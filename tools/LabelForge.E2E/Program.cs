@@ -80,7 +80,8 @@ var vm = new MainViewModel(
     () => new LabelForge.Core.Rendering.BinaryKitsRenderer(),
     new LabelForge.Core.Settings.UserSettingsStore(settingsPath),
     recentFilesPath: Path.Combine(scratchRoot, "e2e-recent-files.json"),
-    crashLogs: new LabelForge.Core.Io.CrashLogStore(Path.Combine(scratchRoot, "e2e-logs")));
+    crashLogs: new LabelForge.Core.Io.CrashLogStore(Path.Combine(scratchRoot, "e2e-logs")),
+    userPrinterStore: new LabelForge.Core.Printers.UserPrinterStore(Path.Combine(scratchRoot, "e2e-user-printers.json")));
 var window = new MainWindow { DataContext = vm };
 window.Show();
 

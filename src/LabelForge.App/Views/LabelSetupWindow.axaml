@@ -108,7 +108,48 @@
                         <TextBlock Text="Printer profile" />
                         <ComboBox Name="PrinterInput" ItemsSource="{Binding Printers}"
                                   SelectedItem="{Binding SelectedPrinter}" HorizontalAlignment="Stretch"
-                                  ToolTip.Tip="Selecting a printer adopts its density and checks the label against the print head." />
+                                  ToolTip.Tip="Selecting a printer adopts its density and checks the label against the print head and firmware." />
+                        <Button Content="My printers..." HorizontalAlignment="Left"
+                                ToolTip.Tip="Save a printer profile with firmware version (for Windows queues or local printers)">
+                            <Button.Flyout>
+                                <Flyout Placement="Bottom">
+                                    <StackPanel Spacing="6" Width="270">
+                                        <TextBlock Text="Save printer profile" FontWeight="SemiBold" FontSize="12" />
+                                        <TextBlock Text="Model / name" FontSize="12" Opacity="0.8" />
+                                        <TextBox Text="{Binding NewPrinterName}" PlaceholderText="Zebra GK420d (Expedition)" />
+                                        <TextBlock Text="Density" FontSize="12" Opacity="0.8" />
+                                        <ComboBox ItemsSource="{Binding Densities}" SelectedItem="{Binding NewPrinterDensity}" HorizontalAlignment="Stretch" />
+                                        <TextBlock Text="Print head width (cm)" FontSize="12" Opacity="0.8" />
+                                        <NumericUpDown Value="{Binding NewPrinterHeadWidthCm}" Minimum="2" Maximum="30" Increment="0.1" FormatString="0.###" />
+                                        <TextBlock Text="Firmware version (optional)" FontSize="12" Opacity="0.8" />
+                                        <TextBox Text="{Binding NewPrinterFirmware}" PlaceholderText="e.g. V56.11.4 or V75.20.21Z" />
+                                        <CheckBox Content="Older than firmware x.14 (if exact version unknown)" FontSize="11"
+                                                  IsChecked="{Binding NewPrinterOlderThan14}" />
+                                        <Button Content="Save printer" HorizontalAlignment="Stretch"
+                                                Command="{Binding SaveUserPrinterCommand}" />
+
+                                        <Rectangle Height="1" Fill="{DynamicResource AppSeparator}" Margin="0,6" />
+                                        <TextBlock Text="Saved printers" FontWeight="SemiBold" FontSize="12" />
+                                        <TextBlock Text="No custom printers saved yet."
+                                                   IsVisible="{Binding !HasUserPrinters}"
+                                                   FontSize="11" Opacity="0.6" TextWrapping="Wrap" />
+                                        <ItemsControl ItemsSource="{Binding UserPrinters}">
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate DataType="vm:UserPrinterEntryViewModel">
+                                                    <DockPanel Margin="0,2">
+                                                        <Button DockPanel.Dock="Right" Content="Remove"
+                                                                FontSize="11" Padding="6,2"
+                                                                Command="{Binding RemoveCommand}" />
+                                                        <TextBlock Text="{Binding Display}" VerticalAlignment="Center"
+                                                                   FontSize="11" TextWrapping="Wrap" Margin="0,0,6,0" />
+                                                    </DockPanel>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                    </StackPanel>
+                                </Flyout>
+                            </Button.Flyout>
+                        </Button>
                         <TextBlock Text="{Binding PrinterWarning}" Foreground="#D97706" />
                     </StackPanel>
                 </WrapPanel>

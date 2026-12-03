@@ -393,6 +393,8 @@ public static class LabelChecks
                 [],
                 message));
         }
+
+        findings.AddRange(FirmwareRules.CheckDocument(document, printer));
     }
 
     private static Guid[] FindElementsUsingMarker(LabelDocument document, string markerName)

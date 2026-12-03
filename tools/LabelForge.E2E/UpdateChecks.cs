@@ -64,7 +64,8 @@ internal static class UpdateChecks
             new LabelForge.Core.Settings.UserSettingsStore(Path.Combine(dir, "settings.json")),
             recentFilesPath: Path.Combine(dir, "recent.json"),
             updates: fake,
-            crashLogs: crashLogs);
+            crashLogs: crashLogs,
+            userPrinterStore: new LabelForge.Core.Printers.UserPrinterStore(Path.Combine(dir, "printers.json")));
         var window = new MainWindow { DataContext = vm, Width = 1200, Height = 760 };
         window.Show();
         Pump(300);

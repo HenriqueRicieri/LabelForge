@@ -6,7 +6,15 @@ namespace LabelForge.Core.Printers;
 /// A Zebra printer model at a specific density. Drives label-setup defaults and
 /// design-time validation (warn, never block, when a design exceeds the head).
 /// </summary>
-public sealed record PrinterProfile(string Id, string ModelName, int Dpi, int Dpmm, double MaxPrintWidthMm)
+public sealed record PrinterProfile(
+    string Id,
+    string ModelName,
+    int Dpi,
+    int Dpmm,
+    double MaxPrintWidthMm,
+    string? Firmware = null,
+    FirmwareGeneration FirmwareFallback = FirmwareGeneration.Unknown,
+    bool IsUserDefined = false)
 {
     /// <summary>Sentinel meaning "no specific printer": no density push, no validation.</summary>
     public static PrinterProfile Any { get; } = new("any", "Any printer", 0, 0, 0);
@@ -14,6 +22,17 @@ public sealed record PrinterProfile(string Id, string ModelName, int Dpi, int Dp
     public bool IsAny => Dpmm == 0;
 
     public int MaxPrintWidthDots => IsAny ? 0 : Units.MmToDots(MaxPrintWidthMm, Dpmm);
+
+    /// <summary>Short human-readable firmware suffix, or empty when unknown.</summary>
+    public string FirmwareLabel =>
+        !string.IsNullOrWhiteSpace(Firmware)
+            ? Firmware.Trim()
+            : FirmwareFallback switch
+            {
+                FirmwareGeneration.LegacyPre14 => "pre-x.14",
+                FirmwareGeneration.Modern14OrLater => "x.14+",
+                _ => string.Empty,
+            };
 
     /// <summary>Design-time warnings for a document targeted at this printer.</summary>
     public IReadOnlyList<string> Validate(LabelDocument document)
@@ -42,10 +61,24 @@ public sealed record PrinterProfile(string Id, string ModelName, int Dpi, int Dp
                 : FormattableString.Invariant($"Label width {webMm / 10:0.###} cm exceeds the print head ({MaxPrintWidthMm / 10:0.###} cm)"));
         }
 
+        foreach (var finding in FirmwareRules.CheckDocument(document, this))
+        {
+            warnings.Add(finding.Message);
+        }
+
         return warnings;
     }
 
-    public override string ToString() => IsAny ? ModelName : $"{ModelName} ({Dpi} dpi)";
+    public override string ToString()
+    {
+        if (IsAny)
+        {
+            return ModelName;
+        }
+
+        string details = FirmwareLabel.Length > 0 ? $"{Dpi} dpi, {FirmwareLabel}" : $"{Dpi} dpi";
+        return IsUserDefined ? $"{ModelName} ({details}) - my printer" : $"{ModelName} ({details})";
+    }
 }
 
 /// <summary>Starter catalog of common Zebra printers; extended over time.</summary>

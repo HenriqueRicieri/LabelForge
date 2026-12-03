@@ -20,12 +20,50 @@ public partial class NetworkPrinterViewModel : ViewModelBase
 
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(CheckStatusCommand))]
+    [NotifyCanExecuteChangedFor(nameof(IdentifyPrinterCommand))]
     public partial bool IsBusy { get; private set; }
 
     [ObservableProperty]
     public partial string StatusText { get; set; } = string.Empty;
 
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasIdentifiedPrinter))]
+    public partial PrinterIdentity? LastIdentified { get; private set; }
+
+    public bool HasIdentifiedPrinter => LastIdentified is not null;
+
     private bool CanCheckStatus() => !IsBusy;
+
+    [RelayCommand(CanExecute = nameof(CanCheckStatus))]
+    private async Task IdentifyPrinterAsync()
+    {
+        if (IsBusy || !HasAddress())
+        {
+            return;
+        }
+
+        string host = Host.Trim();
+        int port = (int)Port;
+        string endpoint = $"{host}:{port}";
+        IsBusy = true;
+        LastIdentified = null;
+        StatusText = $"Identifying {endpoint} (~HI)...";
+        try
+        {
+            PrinterIdentity identity = await RawNetworkPrinter.QueryIdentityAsync(host, port);
+            LastIdentified = identity;
+            string extras = string.IsNullOrWhiteSpace(identity.Options) ? string.Empty : $", {identity.Options}";
+            StatusText = $"{endpoint}: {identity.Model}, firmware {identity.Firmware}, {identity.Dpi} dpi ({identity.Memory}{extras}).";
+        }
+        catch (Exception ex)
+        {
+            StatusText = $"{endpoint}: could not identify printer. {ex.Message}";
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
 
     [RelayCommand(CanExecute = nameof(CanCheckStatus))]
     private async Task CheckStatusAsync()

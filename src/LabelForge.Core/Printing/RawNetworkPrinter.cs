@@ -30,6 +30,17 @@ public static class RawNetworkPrinter
         return await ReadStatusAsync(client.GetStream(), cancellationToken, statusTimeout).ConfigureAwait(false);
     }
 
+    /// <summary>Sends Zebra's <c>~HI</c> (Host Identification) query over TCP 9100 and
+    /// parses the model, firmware version, printhead density and memory.</summary>
+    public static async Task<PrinterIdentity> QueryIdentityAsync(
+        string host, int port, CancellationToken cancellationToken = default,
+        TimeSpan? connectTimeout = null, TimeSpan? statusTimeout = null)
+    {
+        Validate(host, port);
+        using TcpClient client = await ConnectAsync(host, port, cancellationToken, connectTimeout).ConfigureAwait(false);
+        return await ReadIdentityAsync(client.GetStream(), cancellationToken, statusTimeout).ConfigureAwait(false);
+    }
+
     public static async Task<NetworkPrintResult> SendWithStatusAsync(
         string host, int port, string zpl, CancellationToken cancellationToken = default,
         TimeSpan? connectTimeout = null, TimeSpan? statusTimeout = null)
@@ -151,6 +162,54 @@ public static class RawNetworkPrinter
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
         {
             throw new TimeoutException("No complete printer status response arrived in time. The printer may be offline, in an error state, or may not support ~HS.");
+        }
+    }
+
+    private static async Task<PrinterIdentity> ReadIdentityAsync(
+        NetworkStream stream, CancellationToken cancellationToken, TimeSpan? statusTimeout)
+    {
+        using var cts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        cts.CancelAfter(statusTimeout ?? DefaultStatusTimeout);
+        try
+        {
+            await stream.WriteAsync("~HI"u8.ToArray(), cts.Token).ConfigureAwait(false);
+            byte[] reply = new byte[MaximumStatusBytes];
+            int length = 0;
+            while (length < reply.Length)
+            {
+                int read = await stream.ReadAsync(reply.AsMemory(length), cts.Token).ConfigureAwait(false);
+                if (read == 0)
+                {
+                    break;
+                }
+
+                length += read;
+                bool sawTerminator = false;
+                for (int i = 0; i < length; i++)
+                {
+                    if (reply[i] == 3 || reply[i] == '\n')
+                    {
+                        sawTerminator = true;
+                        break;
+                    }
+                }
+
+                if (sawTerminator)
+                {
+                    break;
+                }
+            }
+
+            if (length == 0)
+            {
+                throw new IOException("The printer closed the connection before returning a ~HI identification reply.");
+            }
+
+            return PrinterIdentity.Parse(Encoding.ASCII.GetString(reply, 0, length));
+        }
+        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+        {
+            throw new TimeoutException("No printer identification response arrived in time. The printer may be offline or may not support ~HI.");
         }
     }
 

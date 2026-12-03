@@ -31,10 +31,11 @@ public partial class MainViewModel : ViewModelBase
         Services.IElementClipboard? clipboard = null,
         string? recentFilesPath = null,
         Services.IAppUpdates? updates = null,
-        CrashLogStore? crashLogs = null)
+        CrashLogStore? crashLogs = null,
+        LabelForge.Core.Printers.UserPrinterStore? userPrinterStore = null)
     {
         Designer = new DesignerViewModel(
-            userMediaStore, fieldCatalogStore, recoveryStore, userSettingsStore, clipboard, recentFilesPath, updates, crashLogs);
+            userMediaStore, fieldCatalogStore, recoveryStore, userSettingsStore, clipboard, recentFilesPath, updates, crashLogs, userPrinterStore);
         Viewer = new ViewerViewModel(comparisonRenderer);
 
         Designer.PropertyChanged += (_, e) =>
