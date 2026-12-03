@@ -2,6 +2,10 @@
 
 namespace LabelForge.Core.Model;
 
+/// <summary>One named test-data preset stored in a .lfl for previewing edge cases
+/// (such as long text or heavy accents) without modifying saved template markers.</summary>
+public sealed record SampleScenario(string Name, Dictionary<string, string> Values);
+
 /// <summary>
 /// The label being designed: physical size in millimeters, a target print density,
 /// and the ordered elements placed on it. This is the single source of truth; the
@@ -114,6 +118,7 @@ public sealed class LabelDocument
     private IDictionary<string, string> _sampleValues = new Dictionary<string, string>();
     private IDictionary<string, VariableDefinition> _variables =
         new Dictionary<string, VariableDefinition>();
+    private List<SampleScenario>? _sampleScenarios;
     private IList<int> _verticalGuides = new List<int>();
     private IList<int> _horizontalGuides = new List<int>();
 
@@ -159,6 +164,19 @@ public sealed class LabelDocument
         init => _variables = value;
     }
 
+    /// <summary>Named preview test-data presets (for example "Default", "Long text",
+    /// "Accents") stored in the .lfl. Omitted from JSON when empty so existing files stay
+    /// byte-identical.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IList<SampleScenario>? SampleScenarios
+    {
+        get => _sampleScenarios is { Count: > 0 } ? _sampleScenarios : null;
+        init => _sampleScenarios = value is { Count: > 0 } ? new List<SampleScenario>(value) : null;
+    }
+
+    public List<SampleScenario> GetOrCreateSampleScenarios() =>
+        _sampleScenarios ??= [];
+
     /// <summary>
     /// Design grid pitch in millimeters; 0 turns it off, which is how the print settings
     /// say the same thing.
@@ -192,6 +210,9 @@ public sealed class LabelDocument
         copy._elements = new List<Element>(_elements);
         copy._sampleValues = new Dictionary<string, string>(_sampleValues);
         copy._variables = new Dictionary<string, VariableDefinition>(_variables);
+        copy._sampleScenarios = _sampleScenarios is null
+            ? null
+            : _sampleScenarios.Select(s => new SampleScenario(s.Name, new Dictionary<string, string>(s.Values))).ToList();
         copy._verticalGuides = new List<int>(_verticalGuides);
         copy._horizontalGuides = new List<int>(_horizontalGuides);
         return copy;

@@ -1665,6 +1665,7 @@ public partial class DesignerViewModel : ViewModelBase
         OutlineFindText = string.Empty;
         NotifyPrintSettingsChanged();
         RefreshVariables();
+        RefreshSampleScenarios();
         RefreshOutline();
         UpdatePrinterWarning();
         _history.Clear();
@@ -2980,7 +2981,7 @@ public partial class DesignerViewModel : ViewModelBase
     [RelayCommand]
     private void VerifyBarcodes()
     {
-        Core.Checks.BarcodeDecodeReport report = Core.Checks.BarcodeDecodeCheck.Run(Document, _renderer);
+        Core.Checks.BarcodeDecodeReport report = Core.Checks.BarcodeDecodeCheck.Run(Document, _renderer, ActiveCsvValues);
         BarcodeDecodeItems.Clear();
         foreach (Core.Checks.BarcodeDecodeItem item in report.Items)
         {
@@ -3327,6 +3328,7 @@ public partial class DesignerViewModel : ViewModelBase
         _lastCoalesceKey = null;
         NotifyPrintSettingsChanged();
         RefreshVariables();
+        RefreshSampleScenarios();
         RefreshOutline();
         UpdatePrinterWarning();
         ScheduleRender();
@@ -3435,6 +3437,7 @@ public partial class DesignerViewModel : ViewModelBase
 
     private void RefreshVariables()
     {
+        RefreshSampleScenarios();
         IReadOnlyList<string> names = TemplateVariables.Discover(Document);
         bool unchanged = ReferenceEquals(_variablesDocument, Document)
             && names.Count == Variables.Count
@@ -3597,7 +3600,11 @@ public partial class DesignerViewModel : ViewModelBase
     /// <param name="RenderedFrom">What the bitmap currently on screen was rendered from,
     /// for the cache check. Only the UI thread writes it, so a pass compares against the
     /// value it was given.</param>
-    private sealed record RenderRequest(LabelDocument Document, DateTime Now, string? RenderedFrom);
+    private sealed record RenderRequest(
+        LabelDocument Document,
+        DateTime Now,
+        string? RenderedFrom,
+        IReadOnlyDictionary<string, string>? CsvPreviewValues = null);
 
     /// <summary>What one render pass produced. <c>Result</c> and <c>Drawn</c> are null
     /// when the cache said the picture on screen is already the answer.</summary>
@@ -3660,7 +3667,20 @@ public partial class DesignerViewModel : ViewModelBase
         // With this label's own delimiters, since a system that writes {{NAME}} is as
         // welcome as the default.
         previewZpl = new TemplateSubstitutor(document.Markers).Substitute(
-            previewZpl, inner => VariableValues.ForPreview(document, inner, now));
+            previewZpl,
+            inner =>
+            {
+                if (request.CsvPreviewValues is { } csv)
+                {
+                    string name = document.Markers.NameOf(inner);
+                    if (csv.TryGetValue(name, out string? supplied) && supplied is not null)
+                    {
+                        return supplied;
+                    }
+                }
+
+                return VariableValues.ForPreview(document, inner, now);
+            });
 
         // Everything the drawn bitmap depends on. A clock variable makes this differ
         // whenever its formatted value does, which is exactly when the picture would
@@ -3728,7 +3748,7 @@ public partial class DesignerViewModel : ViewModelBase
             // deleted or reordered meanwhile cannot break its enumeration on the pool
             // thread. Identity below is still checked against the live document.
             RenderPass? pass = await _renderQueue.RequestAsync(
-                new RenderRequest(document.ShallowCopy(), DateTime.Now, _renderedFrom), cts.Token);
+                new RenderRequest(document.ShallowCopy(), DateTime.Now, _renderedFrom, ActiveCsvValues), cts.Token);
 
             // Null means this request never ran: something newer replaced it while it
             // waited its turn, or the document it was for has been swapped out. There is

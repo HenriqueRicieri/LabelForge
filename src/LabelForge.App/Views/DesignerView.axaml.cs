@@ -405,6 +405,39 @@ public partial class DesignerView : UserControl
         }
     }
 
+    private async void OnLoadCsvClick(object? sender, RoutedEventArgs e)
+    {
+        if (ViewModel is not { } vm || TopLevel.GetTopLevel(this) is not { } topLevel)
+        {
+            return;
+        }
+
+        var files = await topLevel.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
+        {
+            Title = "Load CSV data for preview",
+            AllowMultiple = false,
+            FileTypeFilter =
+            [
+                new FilePickerFileType("CSV files") { Patterns = ["*.csv", "*.txt"] },
+                FilePickerFileTypes.All,
+            ],
+        });
+
+        string? path = files.FirstOrDefault()?.TryGetLocalPath();
+        if (!string.IsNullOrEmpty(path))
+        {
+            vm.LoadCsvFile(path);
+        }
+    }
+
+    private void OnCsvIssueRowClick(object? sender, RoutedEventArgs e)
+    {
+        if (sender is Button { Tag: CsvIssueRowViewModel row } && ViewModel is { } vm)
+        {
+            vm.JumpToCsvRecord(row.RecordIndex);
+        }
+    }
+
     private void OnScrollBarChanged()
     {
         if (!_syncingScroll)

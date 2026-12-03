@@ -1179,6 +1179,72 @@
                     </StackPanel>
 
                                 <TextBlock Text="This label has no variables." IsVisible="{Binding !HasVariables}" TextWrapping="Wrap" Opacity="0.65" />
+
+                                <Expander Header="Test-data scenarios" IsExpanded="False" Margin="0,6,0,0" Padding="6" HorizontalAlignment="Stretch">
+                                    <StackPanel Spacing="6">
+                                        <TextBlock Text="Save named sample sets in this .lfl to test long text, accents, or edge cases without changing template markers."
+                                                   TextWrapping="Wrap" FontSize="11" Opacity="0.65" />
+                                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="4">
+                                            <TextBox Grid.Column="0" Text="{Binding NewScenarioName}" PlaceholderText="Scenario name (e.g. Long text)" />
+                                            <Button Grid.Column="1" Content="Save" Command="{Binding SaveSampleScenarioCommand}" Padding="8,4" FontSize="12" />
+                                        </Grid>
+                                        <StackPanel IsVisible="{Binding HasSampleScenarios}" Spacing="4">
+                                            <ComboBox ItemsSource="{Binding SampleScenarioNames}"
+                                                      SelectedItem="{Binding SelectedSampleScenarioName}"
+                                                      HorizontalAlignment="Stretch" />
+                                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                                <Button Content="Apply" Command="{Binding ApplySampleScenarioCommand}" Padding="10,4" FontSize="12" />
+                                                <Button Content="Delete" Command="{Binding DeleteSampleScenarioCommand}" Padding="8,4" FontSize="12" />
+                                            </StackPanel>
+                                        </StackPanel>
+                                    </StackPanel>
+                                </Expander>
+
+                                <Expander Header="CSV record preview" IsExpanded="False" Margin="0,4,0,0" Padding="6" HorizontalAlignment="Stretch">
+                                    <StackPanel Spacing="6">
+                                        <TextBlock Text="Preview rows from a CSV file and check every row for overflow, barcode errors, or CP850 issues."
+                                                   TextWrapping="Wrap" FontSize="11" Opacity="0.65" />
+                                        <StackPanel Orientation="Horizontal" Spacing="6">
+                                            <Button Content="Load CSV..." Click="OnLoadCsvClick" Padding="10,4" FontSize="12" />
+                                            <Button Content="Clear" Command="{Binding ClearCsvCommand}" IsVisible="{Binding HasCsvLoaded}" Padding="8,4" FontSize="12" />
+                                        </StackPanel>
+                                        <StackPanel IsVisible="{Binding HasCsvLoaded}" Spacing="6">
+                                            <TextBlock Text="{Binding CsvSourceName}" FontSize="11" Opacity="0.7" TextTrimming="CharacterEllipsis" />
+                                            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="6">
+                                                <Button Grid.Column="0" Content="Prev" Command="{Binding PreviousCsvRecordCommand}"
+                                                        IsEnabled="{Binding CanPreviousCsvRecord}" Padding="8,3" FontSize="12" />
+                                                <TextBlock Grid.Column="1" Text="{Binding CsvRecordLabel}"
+                                                           HorizontalAlignment="Center" VerticalAlignment="Center" FontSize="12" FontWeight="SemiBold" />
+                                                <Button Grid.Column="2" Content="Next" Command="{Binding NextCsvRecordCommand}"
+                                                        IsEnabled="{Binding CanNextCsvRecord}" Padding="8,3" FontSize="12" />
+                                            </Grid>
+                                            <Button Content="Check all rows" Command="{Binding CheckAllCsvRowsCommand}"
+                                                    HorizontalAlignment="Left" Padding="10,4" FontSize="12" />
+                                            <TextBlock Text="{Binding CsvCheckSummary}" IsVisible="{Binding HasCsvCheckSummary}"
+                                                       TextWrapping="Wrap" FontSize="11" FontWeight="SemiBold" />
+                                            <ItemsControl ItemsSource="{Binding CsvIssueRows}">
+                                                <ItemsControl.ItemTemplate>
+                                                    <DataTemplate x:DataType="vm:CsvIssueRowViewModel">
+                                                        <Button Click="OnCsvIssueRowClick" Tag="{Binding}"
+                                                                HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
+                                                                Padding="6,4" Margin="0,0,0,4">
+                                                            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="6">
+                                                                <Border Grid.Column="0" Background="{Binding BadgeBackground}"
+                                                                        CornerRadius="3" Padding="4,1" VerticalAlignment="Top">
+                                                                    <TextBlock Text="{Binding SeverityBadge}" Foreground="White" FontSize="10" FontWeight="SemiBold" />
+                                                                </Border>
+                                                                <StackPanel Grid.Column="1" Spacing="1">
+                                                                    <TextBlock Text="{Binding Header}" FontWeight="SemiBold" FontSize="11" />
+                                                                    <TextBlock Text="{Binding Summary}" TextWrapping="Wrap" FontSize="11" Opacity="0.8" />
+                                                                </StackPanel>
+                                                            </Grid>
+                                                        </Button>
+                                                    </DataTemplate>
+                                                </ItemsControl.ItemTemplate>
+                                            </ItemsControl>
+                                        </StackPanel>
+                                    </StackPanel>
+                                </Expander>
                             </StackPanel>
                         </ScrollViewer>
                     </TabItem>

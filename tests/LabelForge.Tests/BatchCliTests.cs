@@ -156,6 +156,55 @@ public sealed class BatchCliTests : IDisposable
         Assert.Equal(CliExitCode.PrinterError, printerFail);
     }
 
+    [Fact]
+    public void SampleScenarios_RoundTripInLflAndValidateAllRowsFlagsBadRecords()
+    {
+        var doc = new LabelDocument
+        {
+            WidthMm = 80,
+            HeightMm = 40,
+            Dpmm = 8,
+            TextEncoding = TextEncodingMode.Legacy850,
+        };
+        doc.Elements.Add(new TextElement { Name = "Title", X = 20, Y = 20, Text = "##PRODUCT##", FontHeightDots = 30 });
+        doc.Elements.Add(new BarcodeElement
+        {
+            Name = "EAN",
+            X = 20, Y = 80,
+            Symbology = BarcodeSymbology.Ean13,
+            Data = "##EAN##",
+            HeightDots = 70, ModuleWidthDots = 2,
+        });
+
+        doc.GetOrCreateSampleScenarios().Add(new SampleScenario("Default", new Dictionary<string, string>
+        {
+            ["PRODUCT"] = "Milk",
+            ["EAN"] = "789123456789",
+        }));
+        doc.GetOrCreateSampleScenarios().Add(new SampleScenario("Accents", new Dictionary<string, string>
+        {
+            ["PRODUCT"] = "Pao de Queijo",
+            ["EAN"] = "789123456789",
+        }));
+
+        string json = LabelDocumentJson.Serialize(doc);
+        LabelDocument reloaded = LabelDocumentJson.Deserialize(json);
+        Assert.NotNull(reloaded.SampleScenarios);
+        Assert.Equal(2, reloaded.SampleScenarios.Count);
+        Assert.Equal("Accents", reloaded.SampleScenarios[1].Name);
+
+        // Row 1 valid; Row 2 has euro sign (unencodable in Legacy CP850); Row 3 has invalid EAN.
+        CsvTable table = CsvTable.Parse("PRODUCT,EAN\nOK,789123456789\nPrice \u20AC10,789123456789\nBadCode,ABC\n");
+        IReadOnlyList<CsvRowResult> results = CsvBatchEngine.ValidateAllRows(reloaded, table);
+
+        Assert.Equal(3, results.Count);
+        Assert.False(results[0].HasErrors);
+        Assert.True(results[1].HasErrors);
+        Assert.Contains(results[1].Findings, f => f.Code == LabelForge.Core.Checks.FindingCodes.EncodingUnencodable);
+        Assert.True(results[2].HasErrors);
+        Assert.Contains(results[2].Findings, f => f.Code == LabelForge.Core.Checks.FindingCodes.BarcodeData);
+    }
+
     private string WriteSampleTemplateLfl()
     {
         var doc = new LabelDocument { WidthMm = 100, HeightMm = 60, Dpmm = 8 };
