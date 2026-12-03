@@ -37,11 +37,16 @@ public partial class App : Application
             if (StartupFile.FromArguments(desktop.Args) is { } file)
             {
                 main.OpenStartupFile(file);
+                window.Opened += (_, _) => _ = main.Designer.CheckForUpdatesSilentlyAsync();
             }
             else
             {
                 // Nothing was handed to the app, so offer the start screen once it is up.
-                window.Opened += async (_, _) => await window.ShowStartScreenAtLaunchAsync();
+                window.Opened += async (_, _) =>
+                {
+                    _ = main.Designer.CheckForUpdatesSilentlyAsync();
+                    await window.ShowStartScreenAtLaunchAsync();
+                };
             }
 
             // Ending the session removes its crash snapshot, which is the only thing that

@@ -29,6 +29,19 @@ public sealed record UserSettings
     /// file handed to it, no work to recover). On by default; the screen itself has the
     /// box that turns it off.</summary>
     public bool ShowStartScreen { get; init; } = true;
+
+    /// <summary>Silently check GitHub Releases at most once every 24 hours on launch.
+    /// Never blocks startup and fails silently when offline. Opt-out in Help menu.</summary>
+    public bool CheckForUpdatesOnStartup { get; init; } = true;
+
+    /// <summary>UTC timestamp of the last automatic startup update check.</summary>
+    public DateTimeOffset? LastUpdateCheckUtc { get; init; }
+
+    /// <summary>True when a silent startup update check is enabled and at least 24 hours
+    /// have elapsed since the previous check.</summary>
+    public bool ShouldCheckForUpdatesAtStartup(DateTimeOffset nowUtc) =>
+        CheckForUpdatesOnStartup &&
+        (LastUpdateCheckUtc is null || nowUtc - LastUpdateCheckUtc.Value >= TimeSpan.FromHours(24));
 }
 
 /// <summary>

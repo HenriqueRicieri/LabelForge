@@ -2409,6 +2409,65 @@ public partial class DesignerViewModel : ViewModelBase
         }
     }
 
+    public bool CheckForUpdatesOnStartup
+    {
+        get => _settings.CheckForUpdatesOnStartup;
+        set
+        {
+            if (_settings.CheckForUpdatesOnStartup == value)
+            {
+                return;
+            }
+
+            _settings = _settings with { CheckForUpdatesOnStartup = value };
+            OnPropertyChanged();
+            if (_settingsStore.Save(_settings) is { } error)
+            {
+                Notify($"Could not save the setting: {error}");
+            }
+        }
+    }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasUpdateAvailable))]
+    public partial string UpdateAvailableMessage { get; set; } = string.Empty;
+
+    public bool HasUpdateAvailable => !string.IsNullOrEmpty(UpdateAvailableMessage);
+
+    /// <summary>
+    /// Runs a silent, non-blocking update check on launch at most once per 24 hours when
+    /// installed via Setup and enabled in settings. Network failures are swallowed silently.
+    /// </summary>
+    public async Task<bool> CheckForUpdatesSilentlyAsync(
+        DateTimeOffset? nowUtc = null,
+        CancellationToken cancellationToken = default)
+    {
+        DateTimeOffset now = nowUtc ?? DateTimeOffset.UtcNow;
+        if (!Updates.IsInstalled || !_settings.ShouldCheckForUpdatesAtStartup(now))
+        {
+            return false;
+        }
+
+        _settings = _settings with { LastUpdateCheckUtc = now };
+        _settingsStore.Save(_settings);
+
+        try
+        {
+            Services.AppUpdate? update = await Updates.CheckAsync(cancellationToken);
+            if (update is not null)
+            {
+                UpdateAvailableMessage = $"Version {update.Version} is available";
+                return true;
+            }
+        }
+        catch (Exception)
+        {
+            // Offline or GitHub unreachable: silent by design.
+        }
+
+        return false;
+    }
+
     /// <summary>
     /// What a gesture snaps to. Each on by default: a designer that does not snap is the
     /// surprise, and Alt is still the momentary way out of all three without touching a

@@ -535,6 +535,8 @@
                         <MenuItem Name="OpenLogsMenu" Header="Open _Logs Folder" Click="OnOpenLogsFolder" />
                         <Separator />
                         <MenuItem Name="CheckUpdatesMenu" Header="Check for _Updates..." Click="OnCheckForUpdates" />
+                        <MenuItem Name="StartupUpdateCheckMenu" Header="Check for updates on _startup"
+                                  ToggleType="CheckBox" IsChecked="{Binding CheckForUpdatesOnStartup, Mode=TwoWay}" />
                         <MenuItem Name="AboutMenu" Header="_About LabelForge" Click="OnShowAbout" />
                     </MenuItem>
                 </Menu>
@@ -1335,13 +1337,17 @@
         </Expander>
 
         <Border Grid.Row="1" Background="{DynamicResource AppPanelBackground}" Padding="12,4">
-            <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="6">
+            <Grid ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="6">
                 <TextBlock Text="{Binding WorkspaceStatus}" TextTrimming="CharacterEllipsis"
                            VerticalAlignment="Center" FontSize="12" ToolTip.Tip="{Binding WorkspaceStatus}" />
-                <Button Name="PreflightStatusButton" Grid.Column="1" Content="{Binding PreflightSummary}"
+                <Button Name="UpdateAvailableButton" Grid.Column="1" Content="{Binding UpdateAvailableMessage}"
+                        IsVisible="{Binding HasUpdateAvailable}"
+                        Click="OnCheckForUpdates" Padding="8,2" FontSize="12"
+                        ToolTip.Tip="Click to review and install the available update" />
+                <Button Name="PreflightStatusButton" Grid.Column="2" Content="{Binding PreflightSummary}"
                         Click="OnOpenPreflight" Padding="8,2" FontSize="12"
                         ToolTip.Tip="Open Preflight checks in the inspector" />
-                <Button Grid.Column="2" Content="Details" IsVisible="{Binding HasWorkspaceMessages}" Padding="8,2">
+                <Button Grid.Column="3" Content="Details" IsVisible="{Binding HasWorkspaceMessages}" Padding="8,2">
                     <Button.Flyout>
                         <Flyout Placement="Top">
                             <ScrollViewer MaxHeight="220" Width="360" HorizontalScrollBarVisibility="Disabled">
