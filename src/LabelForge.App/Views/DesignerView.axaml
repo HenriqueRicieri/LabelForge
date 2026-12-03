@@ -199,6 +199,29 @@
                                  FilterMode="None" MinimumPrefixLength="0"
                                  AttachedToVisualTree="OnFieldBoxAttached"
                                  HorizontalAlignment="Stretch" />
+                <TextBlock Text="{Binding DigitalLinkBreakdown}" IsVisible="{Binding IsDigitalLink}"
+                           Opacity="0.6" TextWrapping="Wrap" FontSize="12" Margin="0,2,0,0"
+                           ToolTip.Tip="GS1 Digital Link application identifiers decoded from this QR URI" />
+                <TextBlock Text="{Binding DigitalLinkWarning}" IsVisible="{Binding HasDigitalLinkWarning}"
+                           Foreground="#D97706" TextWrapping="Wrap" FontSize="12" Margin="0,2,0,0" />
+                <Expander Header="GS1 Digital Link builder" Margin="0,4,0,2" Padding="6" HorizontalAlignment="Stretch">
+                    <StackPanel Spacing="4">
+                        <TextBlock Classes="propLabel" Text="Domain" />
+                        <TextBox Text="{Binding DigitalLinkDomain}" PlaceholderText="id.gs1.org" />
+                        <TextBlock Classes="propLabel" Text="GTIN (01)" />
+                        <TextBox Text="{Binding DigitalLinkGtin}" PlaceholderText="09506000134352" />
+                        <TextBlock Classes="propLabel" Text="Batch / lot (10)" />
+                        <TextBox Text="{Binding DigitalLinkLot}" PlaceholderText="Optional" />
+                        <TextBlock Classes="propLabel" Text="Serial (21)" />
+                        <TextBox Text="{Binding DigitalLinkSerial}" PlaceholderText="Optional" />
+                        <TextBlock Classes="propLabel" Text="Expiry YYMMDD (17)" />
+                        <TextBox Text="{Binding DigitalLinkExpiry}" PlaceholderText="Optional" />
+                        <TextBlock Classes="propLabel" Text="Extra AIs" />
+                        <TextBox Text="{Binding DigitalLinkExtraAis}" PlaceholderText="(3102)001234" />
+                        <Button Content="Build Digital Link URI" Command="{Binding ApplyDigitalLinkCommand}"
+                                HorizontalAlignment="Left" Margin="0,4,0,0" FontSize="12" />
+                    </StackPanel>
+                </Expander>
                 <TextBlock Classes="propLabel" Text="Magnification (1-10)" />
                 <NumericUpDown Value="{Binding Magnification}" Minimum="1" Maximum="10"
                                Increment="1" FormatString="0" />

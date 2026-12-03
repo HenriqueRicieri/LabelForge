@@ -218,6 +218,23 @@ public static class LabelChecks
                     $"GS1 DataMatrix '{ElementDisplayName(dm)}': {problem}"));
             }
         }
+
+        foreach (QrCodeElement qr in document.Elements
+                     .OfType<QrCodeElement>()
+                     .Where(q => q.IsVisible && Gs1DigitalLink.TryParse(q.Data, out _, document.Markers)))
+        {
+            if (Gs1DigitalLink.TryParse(qr.Data, out Gs1DigitalLinkReading? dl, document.Markers) && dl is not null)
+            {
+                foreach (string problem in dl.Problems)
+                {
+                    findings.Add(new LabelFinding(
+                        FindingCodes.Gs1Structure,
+                        FindingSeverity.Warning,
+                        [qr.Id],
+                        $"GS1 Digital Link QR '{ElementDisplayName(qr)}': {problem}"));
+                }
+            }
+        }
     }
 
     private static void CollectQuietZoneFindings(LabelDocument document, List<LabelFinding> findings)

@@ -689,12 +689,22 @@ public sealed partial class BarcodePropertiesViewModel : ElementPropertiesViewMo
     }
 }
 
-public sealed class QrPropertiesViewModel : ElementPropertiesViewModel
+public sealed partial class QrPropertiesViewModel : ElementPropertiesViewModel
 {
     private readonly QrCodeElement _qr;
+    private string _dlDomain = Core.Zpl.Gs1DigitalLink.DefaultDomain;
+    private string _dlGtin = string.Empty;
+    private string _dlLot = string.Empty;
+    private string _dlSerial = string.Empty;
+    private string _dlExpiry = string.Empty;
+    private string _dlExtraAis = string.Empty;
 
     public QrPropertiesViewModel(QrCodeElement element, LabelDocument document, Action<string> edited)
-        : base(element, document, edited) => _qr = element;
+        : base(element, document, edited)
+    {
+        _qr = element;
+        SyncBuilderFromData();
+    }
 
     public override string TypeName => "QR Code";
 
@@ -703,7 +713,12 @@ public sealed class QrPropertiesViewModel : ElementPropertiesViewModel
     public string Data
     {
         get => _qr.Data;
-        set => Edit(_qr.Data, value ?? string.Empty, v => _qr.Data = v);
+        set
+        {
+            Edit(_qr.Data, value ?? string.Empty, v => _qr.Data = v);
+            SyncBuilderFromData();
+            NotifyDigitalLinkChanged();
+        }
     }
 
     public decimal Magnification
@@ -716,6 +731,137 @@ public sealed class QrPropertiesViewModel : ElementPropertiesViewModel
     {
         get => _qr.ErrorCorrection;
         set => Edit(_qr.ErrorCorrection, value, v => _qr.ErrorCorrection = v);
+    }
+
+    public bool IsDigitalLink =>
+        Core.Zpl.Gs1DigitalLink.TryParse(_qr.Data, out _, Document.Markers);
+
+    public string DigitalLinkBreakdown =>
+        Core.Zpl.Gs1DigitalLink.TryParse(_qr.Data, out Core.Zpl.Gs1DigitalLinkReading? dl, Document.Markers) && dl is not null
+            ? string.Join(" ", dl.Fields.Select(f => $"({f.Code}){f.Value}"))
+            : string.Empty;
+
+    public string DigitalLinkWarning =>
+        Core.Zpl.Gs1DigitalLink.TryParse(_qr.Data, out Core.Zpl.Gs1DigitalLinkReading? dl, Document.Markers) && dl is not null
+            ? string.Join(" ", dl.Problems)
+            : string.Empty;
+
+    public bool HasDigitalLinkWarning => DigitalLinkWarning.Length > 0;
+
+    public string DigitalLinkDomain
+    {
+        get => _dlDomain;
+        set => SetProperty(ref _dlDomain, value ?? string.Empty);
+    }
+
+    public string DigitalLinkGtin
+    {
+        get => _dlGtin;
+        set => SetProperty(ref _dlGtin, value ?? string.Empty);
+    }
+
+    public string DigitalLinkLot
+    {
+        get => _dlLot;
+        set => SetProperty(ref _dlLot, value ?? string.Empty);
+    }
+
+    public string DigitalLinkSerial
+    {
+        get => _dlSerial;
+        set => SetProperty(ref _dlSerial, value ?? string.Empty);
+    }
+
+    public string DigitalLinkExpiry
+    {
+        get => _dlExpiry;
+        set => SetProperty(ref _dlExpiry, value ?? string.Empty);
+    }
+
+    public string DigitalLinkExtraAis
+    {
+        get => _dlExtraAis;
+        set => SetProperty(ref _dlExtraAis, value ?? string.Empty);
+    }
+
+    [RelayCommand]
+    private void ApplyDigitalLink()
+    {
+        var fields = new List<Core.Zpl.Gs1Field>();
+        if (!string.IsNullOrWhiteSpace(_dlGtin))
+        {
+            fields.Add(new Core.Zpl.Gs1Field("01", _dlGtin.Trim()));
+        }
+
+        if (!string.IsNullOrWhiteSpace(_dlLot))
+        {
+            fields.Add(new Core.Zpl.Gs1Field("10", _dlLot.Trim()));
+        }
+
+        if (!string.IsNullOrWhiteSpace(_dlSerial))
+        {
+            fields.Add(new Core.Zpl.Gs1Field("21", _dlSerial.Trim()));
+        }
+
+        if (!string.IsNullOrWhiteSpace(_dlExpiry))
+        {
+            fields.Add(new Core.Zpl.Gs1Field("17", _dlExpiry.Trim()));
+        }
+
+        if (!string.IsNullOrWhiteSpace(_dlExtraAis) &&
+            Core.Zpl.Gs1Payload.TryParseBracketed(_dlExtraAis, out IReadOnlyList<Core.Zpl.Gs1Field> extra))
+        {
+            fields.AddRange(extra);
+        }
+
+        if (!fields.Any(f => Core.Zpl.Gs1DigitalLink.IsPrimaryKey(f.Code)))
+        {
+            return;
+        }
+
+        string uri = Core.Zpl.Gs1DigitalLink.Build(fields, _dlDomain, Document.Markers);
+        Edit(_qr.Data, uri, v => _qr.Data = v);
+        OnPropertyChanged(nameof(Data));
+        NotifyDigitalLinkChanged();
+    }
+
+    private void SyncBuilderFromData()
+    {
+        if (!Core.Zpl.Gs1DigitalLink.TryParse(_qr.Data, out Core.Zpl.Gs1DigitalLinkReading? dl, Document.Markers) || dl is null)
+        {
+            return;
+        }
+
+        string domain = dl.BaseUrl;
+        if (domain.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
+        {
+            domain = domain["https://".Length..];
+        }
+
+        _dlDomain = domain;
+        _dlGtin = dl.Fields.FirstOrDefault(f => f.Code == "01")?.Value ?? string.Empty;
+        _dlLot = dl.Fields.FirstOrDefault(f => f.Code == "10")?.Value ?? string.Empty;
+        _dlSerial = dl.Fields.FirstOrDefault(f => f.Code == "21")?.Value ?? string.Empty;
+        _dlExpiry = dl.Fields.FirstOrDefault(f => f.Code == "17")?.Value ?? string.Empty;
+        var extra = dl.Fields.Where(f => f.Code is not ("01" or "10" or "21" or "17")).ToList();
+        _dlExtraAis = extra.Count > 0
+            ? string.Concat(extra.Select(f => $"({f.Code}){f.Value}"))
+            : string.Empty;
+
+        OnPropertyChanged(nameof(DigitalLinkDomain));
+        OnPropertyChanged(nameof(DigitalLinkGtin));
+        OnPropertyChanged(nameof(DigitalLinkLot));
+        OnPropertyChanged(nameof(DigitalLinkSerial));
+        OnPropertyChanged(nameof(DigitalLinkExpiry));
+        OnPropertyChanged(nameof(DigitalLinkExtraAis));
+    }
+
+    private void NotifyDigitalLinkChanged()
+    {
+        OnPropertyChanged(nameof(IsDigitalLink));
+        OnPropertyChanged(nameof(DigitalLinkBreakdown));
+        OnPropertyChanged(nameof(DigitalLinkWarning));
+        OnPropertyChanged(nameof(HasDigitalLinkWarning));
     }
 }
 
