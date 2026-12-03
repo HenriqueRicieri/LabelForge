@@ -1,10 +1,10 @@
 # Project status
 
-Updated 2026-12-03. Milestones 1 (`v0.4.0`), 2 (`v0.5.0`) and 3 (`v0.6.0` GS1 DataMatrix,
-GS1 Digital Link QR, generated 541-AI GS1 catalog, rectangular Data Matrix, offline barcode
-bitmap decode check, shared CSV engine + headless CLI, Designer CSV record browser, silent
-daily update checks, draft test print stamp, local print log and `^GB` Grid/Table helper)
-are implemented on `main` and verified by 1,571 unit tests and headless Avalonia E2E checks.
+Updated 2026-12-03. Milestones 1 (`v0.4.0`), 2 (`v0.5.0`), 3 (`v0.6.0`) and 4 (`v0.7.0`
+machine `.lfl` JSON Schema, atomic `DocumentOps`, offline `LabelForge.Mcp` stdio server
+bundled in the Windows package, `Help > Connect an AI assistant...`, and deterministic
+`tools/LabelForge.Evals` suite) are implemented on `main` and verified by 1,581 unit tests,
+20/20 deterministic evals, and headless Avalonia E2E checks.
 Latest installed release candidate baseline:
 [`a774020`](https://github.com/HenriqueRicieri/LabelForge/commit/a77402064a824c0f1a15ef56c08deb0debbdde99)
 (2026-10-25).
@@ -47,8 +47,8 @@ live in the [validation record](RELEASE-VALIDATION.md).
 
 ## Git and distribution
 
-- Default branch `main`; tags `v0.2.0`, `v0.3.0`, `v0.5.0` and `v0.6.0` exist. Automated Windows releases publish `Setup.exe`, `Portable.zip`, Velopack feed files and `SHA256SUMS.txt` on GitHub Releases via `.github/workflows/release.yml`.
-- `scripts/pack-windows.ps1` builds self-contained win-x64 Velopack packages pinned to the .NET 10.0.13 runtime, with runtime/font/native notice verification before packing.
+- Default branch `main`; tags `v0.2.0`, `v0.3.0`, `v0.5.0`, `v0.6.0` and `v0.7.0` exist. Automated Windows releases publish `Setup.exe`, `Portable.zip`, Velopack feed files and `SHA256SUMS.txt` on GitHub Releases via `.github/workflows/release.yml`.
+- `scripts/pack-windows.ps1` builds self-contained win-x64 Velopack packages pinned to the .NET 10.0.13 runtime (including companion `LabelForge.Mcp.exe`), with runtime/font/native notice verification before packing.
 - User data lives in `%LocalAppData%/LabelForge.UserData`, outside the installation directory.
 - The latest local unsigned `0.4.0` candidate from `a774020` passed archive/notice verification, an in-place Setup repair over the previous local install, a byte comparison of all 264 installed files and an installed-app smoke test (`.lfl` association launch, ZPL export, Save As, offline viewer, clean close).
 

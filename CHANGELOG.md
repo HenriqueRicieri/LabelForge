@@ -2,6 +2,31 @@
 
 User-visible changes on `main` since `v0.3.0`, updated through 2026-12-03.
 
+## 0.7.0 (2026-12-03)
+
+### Offline MCP server, machine schema and deterministic AI evals
+
+- Added `LabelSchema` (`src/LabelForge.Core/Io/LabelSchema.cs`) generating a Draft 2020-12
+  JSON Schema for `.lfl` envelopes and all ten `Element` subtypes with explicit unit
+  descriptions (dots, mm, dpmm), plus `ValidateDocumentJson`.
+- Added `DocumentOps` (`src/LabelForge.Core/Editing/DocumentOps.cs`) for atomic
+  all-or-nothing document edits (`add`, `update`, `remove`, `move`, `resize`, `rotate`,
+  `align`, `distribute`, `group`, `ungroup`, `set_label`, `set_sample`) enforcing locked
+  element rules.
+- Added the transport-agnostic `src/LabelForge.Ai` tool library (14 offline tools returning
+  rendered PNG evidence capped at 1600 px with optional numbered element outlines, plus
+  structured `LabelChecks` / `ZplChecks` / `BarcodeDecodeCheck` findings, `--root` path
+  confinement, a 2 MB ZPL input cap, and no printing, Labelary upload, or file deletion
+  tools).
+- Added the zero-dependency offline stdio MCP server `src/LabelForge.Mcp` (JSON-RPC 2.0,
+  3 ZPL/preview guide resources, and 4 workflow prompts) and bundled `LabelForge.Mcp.exe`
+  alongside `LabelForge.App.exe` in the Windows installer and portable archive.
+- Added `Help > Connect an AI assistant...` in the Designer showing copyable Claude Desktop
+  JSON and Claude Code CLI registration snippets without editing user configuration files.
+- Added the deterministic C# eval harness `tools/LabelForge.Evals` grading 20 synthetic and
+  adversarial tasks purely against `LabelForge.Core` (20/20 baseline recorded in
+  `docs/evals/README.md`) and wired it into CI.
+
 ## 0.6.0 (2026-12-03)
 
 ### 2D GS1 (Sunrise 2027) and barcode decode QA

@@ -17,7 +17,8 @@ Working desktop application under active development. The visual designer, offli
 printing (TCP 9100 and Windows spooler), and ZPL/PNG/PDF export paths are implemented and covered
 by over 1,500 automated tests plus a headless Avalonia E2E harness across nine CI jobs.
 
-Windows packaging via Velopack is automated via GitHub Releases (latest release `v0.6.0`).
+Windows packaging via Velopack is automated via GitHub Releases (latest release `v0.7.0`,
+including the companion `LabelForge.Mcp.exe` offline MCP server).
 Physical printer output remains unverified because hardware is unavailable locally. See
 [Project status](docs/STATUS.md) for verification details, [Feature reference](docs/FEATURES.md)
 for the complete capability breakdown, [Release validation](docs/RELEASE-VALIDATION.md)
@@ -106,7 +107,9 @@ Exit codes: `0` ok, `1` bad arguments, `2` bad input file, `3` CSV or data valid
 ### Offline MCP server (AI assistants)
 
 `src/LabelForge.Mcp` is a headless, offline Model Context Protocol (MCP) server over stdio
-wrapping `LabelForge.Ai` and `LabelForge.Core` with zero network calls and no API keys required:
+wrapping `LabelForge.Ai` and `LabelForge.Core` with zero network calls and no API keys required.
+Windows releases bundle `LabelForge.Mcp.exe` alongside `LabelForge.App.exe`, or you can run it
+from source:
 
 ```powershell
 dotnet run --project src/LabelForge.Mcp -c Release -- --root C:\path\to\labels
