@@ -37,14 +37,14 @@ Ordered by practical value for designing, debugging, validating and shipping Zeb
 - **Compare two labels (done):** compare two files or captures offline with side-by-side and three-color overlay views, pixel-diff counts, whitespace-insensitive ZPL diff, and best-effort marker-to-value comparison between a template and a filled capture.
 - **Designer-to-Viewer workflow polish (done):** one-click `Open in Viewer` and `Edit in Designer`, ZPL line highlighting for selected elements, clickable Viewer diagnostics jumping to source lines, deterministic ZPL command hover explanations, and a compact quick-action strip in the Designer.
 
-### Milestone 3: `v0.6.0` (2D GS1 Sunrise 2027, barcode decode QA and batch CLI)
+### Milestone 3: `v0.6.0` (2D GS1 Sunrise 2027, barcode decode QA and batch CLI, implemented on `main`)
 
-- **GS1 DataMatrix:** reuse `Gs1Payload` and `Gs1Catalog` on Data Matrix (`^BX`) with explicit FNC1 escape declaration (`g` parameter), panel toggle and import round-trip.
-- **GS1 Digital Link QR:** builder and read-back on QR elements producing validated `https://id.gs1.org/...` URIs (primary key ordering, GTIN check digits, editable domain).
-- **Generated GS1 AI catalog and rectangular Data Matrix:** generate `Gs1Catalog` from GS1's published syntax dictionary via `scripts/` (recording specification version and date/pair rules) and add Square / Rectangular (`^BX` parameter `a`) with classic ECC 200 footprint math.
-- **Offline barcode decode check:** verify rendered label bitmaps with an offline decoder (`ZXing.Net` + SkiaSharp) to catch clipping or overlap and display the exact decoded payload (including GS1 FNC1/GS separators and Digital Link URLs).
-- **Headless CLI and Designer CSV record preview:** shared Core CSV validation engine powering `LabelForge.exe print` / `export` with script-friendly exit codes, plus a Designer record browser and named test-data scenarios (`Record 1 / N` and `Check all rows`).
-- **Operational polish:** silent daily startup update check (once `v0.4.0` is published), per-job `Test print` draft stamp, size-capped local print log with open/reprint, and a quick `Grid / Table` (`^GB`) layout helper.
+- **GS1 DataMatrix (done):** reuse `Gs1Payload` and `Gs1Catalog` on Data Matrix (`^BX`) with explicit FNC1 escape declaration (`g` parameter), panel toggle and import round-trip.
+- **GS1 Digital Link QR (done):** builder and read-back on QR elements producing validated `https://id.gs1.org/...` URIs (primary key ordering, GTIN check digits, editable domain).
+- **Generated GS1 AI catalog and rectangular Data Matrix (done):** generate `Gs1Catalog` from GS1's published syntax dictionary via `scripts/` (recording specification version and date/pair rules) and add Square / Rectangular (`^BX` parameter `a`) with classic ECC 200 footprint math.
+- **Offline barcode decode check (done):** verify rendered label bitmaps with an offline decoder (`ZXing.Net` + SkiaSharp) to catch clipping or overlap and display the exact decoded payload (including GS1 FNC1/GS separators and Digital Link URLs).
+- **Headless CLI and Designer CSV record preview (done):** shared Core CSV validation engine powering `LabelForge.App print` / `export` with script-friendly exit codes, plus a Designer record browser and named test-data scenarios (`Record 1 / N` and `Check all rows`).
+- **Operational polish (done):** silent daily startup update check, per-job `Test print` draft stamp, size-capped local print log with open/reprint, and a quick `Grid / Table` (`^GB`) layout helper.
 
 ### Milestone 4: `v0.7.0` (Headless MCP server and deterministic evals)
 
