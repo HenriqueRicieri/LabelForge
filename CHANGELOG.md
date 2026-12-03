@@ -1,10 +1,29 @@
 # Changelog
 
-User-visible changes on `main` since `v0.3.0`, updated through `a774020`
-(2026-10-25). The current candidate targets `0.4.0`; these changes have
-not yet been published as a release.
+User-visible changes on `main` since `v0.3.0`, updated through 2026-12-02.
+The current candidate targets `0.4.0`; these changes have not yet been
+published as a release.
 
 ## Unreleased
+
+### Polish, diagnostics and release automation
+
+- The ZPL viewer now classifies renderer diagnostics so commands already handled by
+  LabelForge (`^PW`, `^LL`, `^CI`, `^LH`, `^MC`) and non-visual printer controls
+  (`^PQ`, `^MD`, `^PR`, `^MM`, `^MN`, `^LT`) no longer appear as unsupported, while
+  preview-unrendered commands (`^PM`, `^PO`, `^MU`) and genuinely unsupported commands
+  stay reported clearly with a detailed tooltip.
+- Standardized decimal separators across numeric inputs, grid menus and status readouts
+  (dot decimals matching the English UI and rulers, with thousands grouping disabled on
+  inputs so a stray comma cannot multiply a dimension by ten).
+- Added outward screen-space clearance to the selection frame and resize handles so
+  bottom handles no longer obscure barcode interpretation digits.
+- Added local rotating crash logs under `%LocalAppData%/LabelForge.UserData/logs`
+  (recording runtime metadata and stack traces only, never label data) plus
+  `Help > Copy Diagnostic Info` and `Help > Open Logs Folder`.
+- Added `.github/workflows/release.yml` to build, verify notices, package the Windows
+  installer and portable archive, generate `SHA256SUMS.txt` and publish GitHub Releases
+  automatically on `v*` tags.
 
 ### Editing and workspace
 
