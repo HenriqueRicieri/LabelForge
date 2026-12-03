@@ -243,6 +243,55 @@ public partial class ViewerView : UserControl
         }
     }
 
+    private async void OnSaveCapturedJob(object? sender, RoutedEventArgs e)
+    {
+        if (sender is not Button { Tag: LabelForge.Core.Printing.CapturedPrintJob job })
+        {
+            return;
+        }
+
+        TopLevel? top = TopLevel.GetTopLevel(this);
+        if (top is null)
+        {
+            return;
+        }
+
+        IStorageFile? file = await top.StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
+        {
+            Title = "Save captured ZPL job",
+            SuggestedFileName = $"capture-{job.Id}.zpl",
+            DefaultExtension = "zpl",
+            FileTypeChoices =
+            [
+                new FilePickerFileType("ZPL files") { Patterns = ["*.zpl", "*.txt", "*.prn"] },
+                FilePickerFileTypes.All,
+            ],
+        });
+
+        if (file is null)
+        {
+            return;
+        }
+
+        try
+        {
+            await using System.IO.Stream stream = await file.OpenWriteAsync();
+            await stream.WriteAsync(job.RawBytes);
+            await stream.FlushAsync();
+            if (ViewModel is { } vm)
+            {
+                vm.VirtualPrinter.StatusText = $"Saved {job.ByteCount} raw bytes to {file.Name}.";
+            }
+        }
+        catch (Exception ex)
+        {
+            if (ViewModel is { } vm)
+            {
+                vm.VirtualPrinter.StatusText = $"Could not save capture: {ex.Message}";
+            }
+        }
+    }
+
     private void OnKeyDown(object? sender, KeyEventArgs e)
     {
         // The handler sits on the window; ignore shortcuts while another tab is active.

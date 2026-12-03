@@ -145,6 +145,67 @@
                               MinWidth="100" Margin="0,0,10,4"
                               ToolTip.Tip="This file has several labels; pick one" />
 
+                    <Button Name="VirtualPrinterButton" Content="{Binding VirtualPrinter.ToolbarButtonText}"
+                            Margin="0,0,8,4"
+                            ToolTip.Tip="Listen locally on TCP 9100 to capture ZPL jobs sent by print services or a Windows RAW queue">
+                        <Button.Flyout>
+                            <Flyout Placement="Bottom">
+                                <ScrollViewer MaxHeight="520" HorizontalScrollBarVisibility="Disabled">
+                                    <StackPanel Spacing="6" Width="330">
+                                        <TextBlock Text="Virtual Zebra printer (TCP 9100)" FontWeight="SemiBold" />
+                                        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
+                                            <TextBlock Grid.Column="0" Text="Port" VerticalAlignment="Center" FontSize="12" />
+                                            <NumericUpDown Grid.Column="1" Value="{Binding VirtualPrinter.Port}"
+                                                           IsEnabled="{Binding !VirtualPrinter.IsListening}"
+                                                           Minimum="1" Maximum="65535" Increment="1" FormatString="0" />
+                                            <Button Grid.Column="2" Content="{Binding VirtualPrinter.ToggleButtonText}"
+                                                    Command="{Binding VirtualPrinter.ToggleListeningCommand}" />
+                                        </Grid>
+                                        <CheckBox Content="Allow LAN connections (requires firewall rule)"
+                                                  IsChecked="{Binding VirtualPrinter.AllowLan}"
+                                                  IsEnabled="{Binding !VirtualPrinter.IsListening}"
+                                                  FontSize="12" />
+                                        <TextBlock Text="{Binding VirtualPrinter.StatusText}"
+                                                   TextWrapping="Wrap" FontSize="12" Opacity="0.85" />
+                                        <TextBlock Text="Windows queue tip: add a Standard TCP/IP port to 127.0.0.1:9100 using Generic / Text Only or ZDesigner in RAW mode."
+                                                   TextWrapping="Wrap" FontSize="11" Opacity="0.65" />
+
+                                        <Rectangle Height="1" Fill="{DynamicResource AppSeparator}" Margin="0,4" />
+                                        <DockPanel>
+                                            <Button DockPanel.Dock="Right" Content="Clear" Padding="8,2" FontSize="11"
+                                                    IsVisible="{Binding VirtualPrinter.HasCaptures}"
+                                                    Command="{Binding VirtualPrinter.ClearCapturesCommand}" />
+                                            <TextBlock Text="Captured jobs (local only)" FontWeight="SemiBold" FontSize="12" VerticalAlignment="Center" />
+                                        </DockPanel>
+                                        <TextBlock Text="No jobs captured yet. Start listening and send a ZPL job to port 9100."
+                                                   IsVisible="{Binding !VirtualPrinter.HasCaptures}"
+                                                   TextWrapping="Wrap" FontSize="11" Opacity="0.65" />
+                                        <ItemsControl ItemsSource="{Binding VirtualPrinter.Captures}">
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate x:DataType="vm:CapturedJobItemViewModel">
+                                                    <Border BorderBrush="{DynamicResource AppSeparator}" BorderThickness="1"
+                                                            CornerRadius="3" Padding="6" Margin="0,0,0,6">
+                                                        <StackPanel Spacing="4">
+                                                            <TextBlock Text="{Binding Summary}" FontSize="11" FontWeight="SemiBold" />
+                                                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                                                <Button Content="Open" Padding="8,2" FontSize="11"
+                                                                        Command="{Binding OpenCommand}" />
+                                                                <Button Content="Import" Padding="8,2" FontSize="11"
+                                                                        Command="{Binding ImportCommand}" />
+                                                                <Button Content="Save .zpl..." Padding="8,2" FontSize="11"
+                                                                        Tag="{Binding Job}" Click="OnSaveCapturedJob" />
+                                                            </StackPanel>
+                                                        </StackPanel>
+                                                    </Border>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                    </StackPanel>
+                                </ScrollViewer>
+                            </Flyout>
+                        </Button.Flyout>
+                    </Button>
+
                     <!-- Compare mode is a button with a flyout, not a toggle, and that is
                          deliberate: a live comparison would put the label on the wire on
                          every keystroke. Each press is one send the user asked for, with

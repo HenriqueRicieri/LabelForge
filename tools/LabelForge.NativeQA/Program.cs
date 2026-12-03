@@ -63,7 +63,8 @@ internal sealed class NativeQaApp : LabelForge.App.App
             new ElementClipboard(() => _window.Clipboard),
             Path.Combine(_session, "recent.json"),
             crashLogs: new CrashLogStore(Path.Combine(_session, "logs")),
-            userPrinterStore: new LabelForge.Core.Printers.UserPrinterStore(Path.Combine(_session, "printers.json")));
+            userPrinterStore: new LabelForge.Core.Printers.UserPrinterStore(Path.Combine(_session, "printers.json")),
+            virtualPrinterStore: new LabelForge.Core.Printing.VirtualPrinterStore(Path.Combine(_session, "virtual-printer")));
         _window.DataContext = _main;
         desktop.MainWindow = _window;
         desktop.ShutdownMode = ShutdownMode.OnMainWindowClose;

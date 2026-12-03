@@ -81,7 +81,8 @@ var vm = new MainViewModel(
     new LabelForge.Core.Settings.UserSettingsStore(settingsPath),
     recentFilesPath: Path.Combine(scratchRoot, "e2e-recent-files.json"),
     crashLogs: new LabelForge.Core.Io.CrashLogStore(Path.Combine(scratchRoot, "e2e-logs")),
-    userPrinterStore: new LabelForge.Core.Printers.UserPrinterStore(Path.Combine(scratchRoot, "e2e-user-printers.json")));
+    userPrinterStore: new LabelForge.Core.Printers.UserPrinterStore(Path.Combine(scratchRoot, "e2e-user-printers.json")),
+    virtualPrinterStore: new LabelForge.Core.Printing.VirtualPrinterStore(Path.Combine(scratchRoot, "e2e-virtual-printer")));
 var window = new MainWindow { DataContext = vm };
 window.Show();
 
@@ -382,6 +383,23 @@ if (args.FirstOrDefault() == "viewer-size")
     Pump(700);
     Check("unsupported and preview-unrendered commands are reported separately",
         viewer.InfoText, "1 unsupported: ^RFW,H · Not drawn in preview: ^PMY");
+
+    // Virtual printer loopback capture check (I13).
+    viewer.VirtualPrinter.Start(port: 0, allowLan: false);
+    int vpPort = viewer.VirtualPrinter.BoundPort;
+    Check("virtual printer listens on loopback", viewer.VirtualPrinter.IsListening && vpPort > 0, true);
+    const string capturedZpl = "^XA^PW800^LL480^FO40,40^A0N,30,30^FDVirtual Capture^FS^XZ";
+    var vpSend = LabelForge.Core.Printing.RawNetworkPrinter.SendWithStatusAsync("127.0.0.1", vpPort, capturedZpl).GetAwaiter().GetResult();
+    Check("virtual printer answers ~HS and accepts job", vpSend.Delivery, LabelForge.Core.Printing.PrintDelivery.Sent);
+    Pump(400);
+    Check("virtual printer records captured job", viewer.VirtualPrinter.Captures.Count >= 1, true);
+    if (viewer.VirtualPrinter.Captures.Count > 0)
+    {
+        viewer.VirtualPrinter.Captures[0].OpenCommand.Execute(null);
+        Pump(400);
+        Check("opening a captured job loads its exact ZPL", viewer.ZplText, capturedZpl);
+    }
+    viewer.VirtualPrinter.Stop();
 
     Console.WriteLine($"{graded} viewer size checks graded, {disagreed.Count} disagreed");
     vm.Designer.ShutDown();

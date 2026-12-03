@@ -32,11 +32,17 @@ public partial class MainViewModel : ViewModelBase
         string? recentFilesPath = null,
         Services.IAppUpdates? updates = null,
         CrashLogStore? crashLogs = null,
-        LabelForge.Core.Printers.UserPrinterStore? userPrinterStore = null)
+        LabelForge.Core.Printers.UserPrinterStore? userPrinterStore = null,
+        LabelForge.Core.Printing.VirtualPrinterStore? virtualPrinterStore = null)
     {
         Designer = new DesignerViewModel(
             userMediaStore, fieldCatalogStore, recoveryStore, userSettingsStore, clipboard, recentFilesPath, updates, crashLogs, userPrinterStore);
-        Viewer = new ViewerViewModel(comparisonRenderer);
+        Viewer = new ViewerViewModel(comparisonRenderer, virtualPrinterStore);
+        Viewer.ImportIntoDesignerRequested += (zpl, name) =>
+        {
+            Designer.ImportZplDocument(zpl, name);
+            SelectedTab = DesignerTab;
+        };
 
         Designer.PropertyChanged += (_, e) =>
         {

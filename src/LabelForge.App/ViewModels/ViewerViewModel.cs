@@ -100,6 +100,23 @@ public partial class ViewerViewModel : ViewModelBase
 
     public NetworkPrinterViewModel NetworkPrinter { get; } = new();
 
+    public VirtualPrinterViewModel VirtualPrinter { get; }
+
+    /// <summary>Raised when the user asks to import raw ZPL (from the editor or a virtual
+    /// printer capture) into the visual Designer.</summary>
+    public event Action<string, string>? ImportIntoDesignerRequested;
+
+    /// <summary>Loads a job captured by the virtual printer using the exact same byte
+    /// decoder as file open, so encoding mismatches surface instead of being hidden.</summary>
+    public void LoadCapturedJob(LabelForge.Core.Printing.CapturedPrintJob job)
+    {
+        ArgumentNullException.ThrowIfNull(job);
+        LoadZplRead(job.Decode());
+        DocumentName = $"capture-{job.Id}.zpl";
+    }
+
+    public void ShutDown() => VirtualPrinter.Dispose();
+
     /// <summary>Sends what the preview shows: the current ZPL with sample data substituted.</summary>
     [RelayCommand]
     private async Task PrintAsync()
@@ -120,9 +137,15 @@ public partial class ViewerViewModel : ViewModelBase
     /// and more urgently: the default one sends the label to a third party over the
     /// internet, so a harness run must be able to answer itself instead. Null uses
     /// Labelary, which is the only thing a real user ever wants.</param>
-    public ViewerViewModel(Func<IZplRenderer>? comparisonRenderer = null)
+    public ViewerViewModel(
+        Func<IZplRenderer>? comparisonRenderer = null,
+        LabelForge.Core.Printing.VirtualPrinterStore? virtualPrinterStore = null)
     {
         _comparisonRenderer = comparisonRenderer ?? (() => new LabelaryRenderer());
+        VirtualPrinter = new VirtualPrinterViewModel(
+            virtualPrinterStore,
+            openInViewer: LoadCapturedJob,
+            importToDesigner: job => ImportIntoDesignerRequested?.Invoke(job.Decode().Text, $"capture-{job.Id}.zpl"));
         SelectedDensity = Densities[0];
         ScheduleRender();
     }
