@@ -220,9 +220,10 @@ public static class BarcodeDecodeCheck
             return string.Equals(trimmedExpected, trimmedActual, StringComparison.Ordinal);
         }
 
-        // GS1 DataMatrix: real Zebra firmware turns _1 into FNC1/GS (0x1D, AIM "]d2"),
-        // whereas BinaryKits encodes literal "_1" text into the preview bitmap. Accept
-        // either the true FNC1-decoded GS1 string or BinaryKits' literal escaped payload.
+        // GS1 DataMatrix: real Zebra firmware turns every _1 into FNC1/GS (0x1D, AIM "]d2"),
+        // whereas BinaryKits converts only the leading _1 into FNC1 and leaves mid-payload
+        // _1 separators literal in the preview bitmap. Accept true firmware output as well
+        // as BinaryKits' partial-FNC1 preview output.
         if (element is DataMatrixElement { IsGs1: true })
         {
             string trimmedActual = actual;
@@ -239,6 +240,14 @@ public static class BarcodeDecodeCheck
 
             string zplEscaped = Gs1Payload.NormalizeDataMatrix(rawData);
             if (string.Equals(zplEscaped, actual, StringComparison.Ordinal))
+            {
+                return true;
+            }
+
+            string binaryKitsPartial = zplEscaped.StartsWith(Gs1Payload.DataMatrixFnc1, StringComparison.Ordinal)
+                ? zplEscaped[Gs1Payload.DataMatrixFnc1.Length..]
+                : zplEscaped;
+            if (string.Equals(binaryKitsPartial, trimmedActual, StringComparison.Ordinal))
             {
                 return true;
             }

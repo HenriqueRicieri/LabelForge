@@ -52,7 +52,7 @@ public static class McpCatalog
             - **White ellipse (`^GE ...,W`)**: Printers erase underneath; offline preview draws nothing for white `^GE` (white `^GB` works).
             - **1-dot diagonal (`^GD` thickness 1)**: Printers draw it; offline preview requires thickness >= 2 to be visible.
             - **Interleaved 2 of 5 check digit (`^B2` e=Y)**: Printers append the Mod 10 digit; offline preview ignores `e=Y`.
-            - **Rectangular Data Matrix (`^BX a=2`) and GS1 `_1` FNC1**: Printers encode rectangular symbols (firmware x.16.5+) and true FNC1; offline preview renders square Data Matrix and treats `_1` literally.
+            - **Rectangular Data Matrix (`^BX a=2`) and GS1 `_1` FNC1**: Printers encode rectangular symbols (firmware x.16.5+) and convert every `_1` to FNC1; offline preview renders square Data Matrix and converts only the leading `_1` (leaving mid-payload `_1` separators literal in the preview bitmap).
             - **Offline barcode decode check (`verify_barcodes`)**: Confirms digital bitmap readability and payload structure, not thermal print contrast or ISO/ANSI print grade.
             """),
         new(

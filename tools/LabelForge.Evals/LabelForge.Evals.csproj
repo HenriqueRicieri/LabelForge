@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\LabelForge.Core\LabelForge.Core.csproj" />
+    <ProjectReference Include="..\..\src\LabelForge.Ai\LabelForge.Ai.csproj" />
+    <ProjectReference Include="..\..\src\LabelForge.Mcp\LabelForge.Mcp.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="tasks.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+</Project>

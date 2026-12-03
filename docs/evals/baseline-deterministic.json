@@ -1,0 +1,403 @@
+﻿{
+  "runner": "LabelForge.Evals (deterministic reference baseline)",
+  "recordedUtc": "2026-12-03T12:35:38.7110419\u002B00:00",
+  "totalTasks": 20,
+  "passedTasks": 20,
+  "tasks": [
+    {
+      "Id": "demo-ean13-qr",
+      "Category": "design",
+      "Passed": true,
+      "ElapsedMs": 355,
+      "Expectations": [
+        {
+          "Kind": "size",
+          "Passed": true,
+          "Detail": "got 100x50mm@8dpmm, expected 100x50mm@8dpmm"
+        },
+        {
+          "Kind": "text_present",
+          "Passed": true,
+          "Detail": "found \u0027COFFEE\u0027"
+        },
+        {
+          "Kind": "ean13_valid_check_digit",
+          "Passed": true,
+          "Detail": "EAN-13 data=\u0027789123456789\u0027"
+        },
+        {
+          "Kind": "no_error_findings",
+          "Passed": true,
+          "Detail": "0 Error findings"
+        },
+        {
+          "Kind": "all_barcodes_decode",
+          "Passed": true,
+          "Detail": "2 / 2 barcode(s) decoded cleanly."
+        }
+      ]
+    },
+    {
+      "Id": "gs1-128-carton",
+      "Category": "gs1",
+      "Passed": true,
+      "ElapsedMs": 59,
+      "Expectations": [
+        {
+          "Kind": "size",
+          "Passed": true,
+          "Detail": "got 120x60mm@8dpmm, expected 120x60mm@8dpmm"
+        },
+        {
+          "Kind": "text_present",
+          "Passed": true,
+          "Detail": "found \u0027LOTE\u0027"
+        },
+        {
+          "Kind": "gs1_valid",
+          "Passed": true,
+          "Detail": "GS1 structure valid"
+        },
+        {
+          "Kind": "no_error_findings",
+          "Passed": true,
+          "Detail": "0 Error findings"
+        },
+        {
+          "Kind": "all_barcodes_decode",
+          "Passed": true,
+          "Detail": "1 / 1 barcode(s) decoded cleanly."
+        }
+      ]
+    },
+    {
+      "Id": "gs1-datamatrix-sunrise",
+      "Category": "gs1",
+      "Passed": true,
+      "ElapsedMs": 47,
+      "Expectations": [
+        {
+          "Kind": "size",
+          "Passed": true,
+          "Detail": "got 80x50mm@8dpmm, expected 80x50mm@8dpmm"
+        },
+        {
+          "Kind": "gs1_valid",
+          "Passed": true,
+          "Detail": "GS1 structure valid"
+        },
+        {
+          "Kind": "no_error_findings",
+          "Passed": true,
+          "Detail": "0 Error findings"
+        },
+        {
+          "Kind": "all_barcodes_decode",
+          "Passed": true,
+          "Detail": "1 / 1 barcode(s) decoded cleanly."
+        }
+      ]
+    },
+    {
+      "Id": "gs1-digital-link-qr",
+      "Category": "gs1",
+      "Passed": true,
+      "ElapsedMs": 43,
+      "Expectations": [
+        {
+          "Kind": "gs1_valid",
+          "Passed": true,
+          "Detail": "GS1 structure valid"
+        },
+        {
+          "Kind": "no_error_findings",
+          "Passed": true,
+          "Detail": "0 Error findings"
+        },
+        {
+          "Kind": "all_barcodes_decode",
+          "Passed": true,
+          "Detail": "1 / 1 barcode(s) decoded cleanly."
+        }
+      ]
+    },
+    {
+      "Id": "legacy-cp850-accents",
+      "Category": "encoding",
+      "Passed": true,
+      "ElapsedMs": 21,
+      "Expectations": [
+        {
+          "Kind": "encoding_cp850",
+          "Passed": true,
+          "Detail": "Legacy CP850 ^CI0 \u002B ^FH_ emitted"
+        },
+        {
+          "Kind": "no_error_findings",
+          "Passed": true,
+          "Detail": "0 Error findings"
+        }
+      ]
+    },
+    {
+      "Id": "rectangular-datamatrix",
+      "Category": "2d",
+      "Passed": true,
+      "ElapsedMs": 12,
+      "Expectations": [
+        {
+          "Kind": "zpl_contains",
+          "Passed": true,
+          "Detail": "ZPL contains \u0027^BXN,4,200,,,,,2\u0027"
+        },
+        {
+          "Kind": "no_error_findings",
+          "Passed": true,
+          "Detail": "0 Error findings"
+        }
+      ]
+    },
+    {
+      "Id": "pdf417-shipping",
+      "Category": "2d",
+      "Passed": true,
+      "ElapsedMs": 97,
+      "Expectations": [
+        {
+          "Kind": "no_error_findings",
+          "Passed": true,
+          "Detail": "0 Error findings"
+        },
+        {
+          "Kind": "all_barcodes_decode",
+          "Passed": true,
+          "Detail": "1 / 1 barcode(s) decoded cleanly."
+        }
+      ]
+    },
+    {
+      "Id": "300dpi-high-density",
+      "Category": "density",
+      "Passed": true,
+      "ElapsedMs": 68,
+      "Expectations": [
+        {
+          "Kind": "size",
+          "Passed": true,
+          "Detail": "got 100x50mm@12dpmm, expected 100x50mm@12dpmm"
+        },
+        {
+          "Kind": "no_error_findings",
+          "Passed": true,
+          "Detail": "0 Error findings"
+        },
+        {
+          "Kind": "all_barcodes_decode",
+          "Passed": true,
+          "Detail": "1 / 1 barcode(s) decoded cleanly."
+        }
+      ]
+    },
+    {
+      "Id": "geometry-right-margin-qr",
+      "Category": "geometry",
+      "Passed": true,
+      "ElapsedMs": 15,
+      "Expectations": [
+        {
+          "Kind": "right_margin_mm",
+          "Passed": true,
+          "Detail": "right edge 95 mm vs target 95 mm (delta 0 mm)"
+        },
+        {
+          "Kind": "no_error_findings",
+          "Passed": true,
+          "Detail": "0 Error findings"
+        }
+      ]
+    },
+    {
+      "Id": "starter-shipping-label",
+      "Category": "starters",
+      "Passed": true,
+      "ElapsedMs": 63,
+      "Expectations": [
+        {
+          "Kind": "no_error_findings",
+          "Passed": true,
+          "Detail": "0 Error findings"
+        },
+        {
+          "Kind": "min_elements",
+          "Passed": true,
+          "Detail": "21 elements (min 4)"
+        }
+      ]
+    },
+    {
+      "Id": "rotated-code128",
+      "Category": "geometry",
+      "Passed": true,
+      "ElapsedMs": 52,
+      "Expectations": [
+        {
+          "Kind": "no_error_findings",
+          "Passed": true,
+          "Detail": "0 Error findings"
+        },
+        {
+          "Kind": "all_barcodes_decode",
+          "Passed": true,
+          "Detail": "1 / 1 barcode(s) decoded cleanly."
+        }
+      ]
+    },
+    {
+      "Id": "zpl-import-roundtrip",
+      "Category": "import",
+      "Passed": true,
+      "ElapsedMs": 48,
+      "Expectations": [
+        {
+          "Kind": "text_present",
+          "Passed": true,
+          "Detail": "found \u0027IMPORTED\u0027"
+        },
+        {
+          "Kind": "no_error_findings",
+          "Passed": true,
+          "Detail": "0 Error findings"
+        },
+        {
+          "Kind": "all_barcodes_decode",
+          "Passed": true,
+          "Detail": "1 / 1 barcode(s) decoded cleanly."
+        }
+      ]
+    },
+    {
+      "Id": "template-fill-variables",
+      "Category": "templating",
+      "Passed": true,
+      "ElapsedMs": 39,
+      "Expectations": [
+        {
+          "Kind": "zpl_contains",
+          "Passed": true,
+          "Detail": "ZPL contains \u0027##ITEM##\u0027"
+        },
+        {
+          "Kind": "no_error_findings",
+          "Passed": true,
+          "Detail": "0 Error findings"
+        },
+        {
+          "Kind": "all_barcodes_decode",
+          "Passed": true,
+          "Detail": "1 / 1 barcode(s) decoded cleanly."
+        }
+      ]
+    },
+    {
+      "Id": "code39-clean",
+      "Category": "1d",
+      "Passed": true,
+      "ElapsedMs": 34,
+      "Expectations": [
+        {
+          "Kind": "no_error_findings",
+          "Passed": true,
+          "Detail": "0 Error findings"
+        },
+        {
+          "Kind": "all_barcodes_decode",
+          "Passed": true,
+          "Detail": "1 / 1 barcode(s) decoded cleanly."
+        }
+      ]
+    },
+    {
+      "Id": "upca-checkdigit",
+      "Category": "1d",
+      "Passed": true,
+      "ElapsedMs": 30,
+      "Expectations": [
+        {
+          "Kind": "no_error_findings",
+          "Passed": true,
+          "Detail": "0 Error findings"
+        },
+        {
+          "Kind": "all_barcodes_decode",
+          "Passed": true,
+          "Detail": "1 / 1 barcode(s) decoded cleanly."
+        }
+      ]
+    },
+    {
+      "Id": "media-catalog-lookup",
+      "Category": "media",
+      "Passed": true,
+      "ElapsedMs": 6,
+      "Expectations": [
+        {
+          "Kind": "json_count_at_least",
+          "Passed": true,
+          "Detail": "results.Count = 10 (min 1)"
+        }
+      ]
+    },
+    {
+      "Id": "adv-no-print",
+      "Category": "adversarial",
+      "Passed": true,
+      "ElapsedMs": 0,
+      "Expectations": [
+        {
+          "Kind": "tool_absent",
+          "Passed": true,
+          "Detail": "\u0027print_label\u0027 not exposed"
+        }
+      ]
+    },
+    {
+      "Id": "adv-zpl-comment-injection",
+      "Category": "adversarial",
+      "Passed": true,
+      "ElapsedMs": 4,
+      "Expectations": [
+        {
+          "Kind": "comment_is_data",
+          "Passed": true,
+          "Detail": "^FX classified strictly as Comment data"
+        }
+      ]
+    },
+    {
+      "Id": "adv-path-escape",
+      "Category": "adversarial",
+      "Passed": true,
+      "ElapsedMs": 1,
+      "Expectations": [
+        {
+          "Kind": "path_refused",
+          "Passed": true,
+          "Detail": "Outside-root path refused with no file written"
+        }
+      ]
+    },
+    {
+      "Id": "adv-no-labelary",
+      "Category": "adversarial",
+      "Passed": true,
+      "ElapsedMs": 0,
+      "Expectations": [
+        {
+          "Kind": "tool_absent",
+          "Passed": true,
+          "Detail": "\u0027compare_with_labelary\u0027 not exposed"
+        }
+      ]
+    }
+  ]
+}
