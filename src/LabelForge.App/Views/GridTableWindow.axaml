@@ -1,0 +1,54 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="LabelForge.App.Views.GridTableWindow"
+        Title="Insert Grid / Table"
+        Width="340" Height="360"
+        CanResize="False"
+        WindowStartupLocation="CenterOwner"
+        Icon="/Assets/labelforge.ico">
+
+    <Grid RowDefinitions="*,Auto" Margin="16" RowSpacing="12">
+        <StackPanel Grid.Row="0" Spacing="8">
+            <Grid ColumnDefinitions="*,*" ColumnSpacing="10">
+                <StackPanel Grid.Column="0" Spacing="3">
+                    <TextBlock Text="Rows (1-30)" FontSize="12" Opacity="0.8" />
+                    <NumericUpDown Name="RowsInput" Value="3" Minimum="1" Maximum="30" Increment="1" FormatString="0" />
+                </StackPanel>
+                <StackPanel Grid.Column="1" Spacing="3">
+                    <TextBlock Text="Columns (1-20)" FontSize="12" Opacity="0.8" />
+                    <NumericUpDown Name="ColumnsInput" Value="2" Minimum="1" Maximum="20" Increment="1" FormatString="0" />
+                </StackPanel>
+            </Grid>
+
+            <Grid ColumnDefinitions="*,*" ColumnSpacing="10">
+                <StackPanel Grid.Column="0" Spacing="3">
+                    <TextBlock Text="Width (cm)" FontSize="12" Opacity="0.8" />
+                    <NumericUpDown Name="WidthCmInput" Value="8" Minimum="0.5" Maximum="30" Increment="0.5" FormatString="0.##" />
+                </StackPanel>
+                <StackPanel Grid.Column="1" Spacing="3">
+                    <TextBlock Text="Height (cm)" FontSize="12" Opacity="0.8" />
+                    <NumericUpDown Name="HeightCmInput" Value="3" Minimum="0.5" Maximum="30" Increment="0.5" FormatString="0.##" />
+                </StackPanel>
+            </Grid>
+
+            <Grid ColumnDefinitions="*,*" ColumnSpacing="10">
+                <StackPanel Grid.Column="0" Spacing="3">
+                    <TextBlock Text="Outer border (dots)" FontSize="12" Opacity="0.8" />
+                    <NumericUpDown Name="OuterBorderInput" Value="2" Minimum="1" Maximum="20" Increment="1" FormatString="0" />
+                </StackPanel>
+                <StackPanel Grid.Column="1" Spacing="3">
+                    <TextBlock Text="Inner dividers (dots)" FontSize="12" Opacity="0.8" />
+                    <NumericUpDown Name="InnerDividerInput" Value="1" Minimum="1" Maximum="20" Increment="1" FormatString="0" />
+                </StackPanel>
+            </Grid>
+
+            <TextBlock Text="Generates standard grouped ^GB box and line elements aligned on printer dots."
+                       TextWrapping="Wrap" FontSize="11" Opacity="0.65" Margin="0,4,0,0" />
+        </StackPanel>
+
+        <StackPanel Grid.Row="1" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
+            <Button Content="Cancel" Click="OnCancel" Padding="12,5" />
+            <Button Name="InsertButton" Content="Insert" Click="OnInsert" IsDefault="True" Padding="14,5" />
+        </StackPanel>
+    </Grid>
+</Window>

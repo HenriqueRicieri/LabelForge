@@ -1963,6 +1963,31 @@ public partial class DesignerViewModel : ViewModelBase
     private static Task SendToWindowsPrinterAsync(string name, string zpl) =>
         Task.Run(() => Core.Printing.WindowsRawPrinter.Send(name, zpl));
 
+    /// <summary>Inserts a grouped ^GB table centered on the current label.</summary>
+    public void InsertGridTable(
+        int rows, int columns, double widthMm, double heightMm, int outerBorderDots, int innerDividerDots)
+    {
+        int widthDots = Units.MmToDots(Math.Max(widthMm, 2.0), Document.Dpmm);
+        int heightDots = Units.MmToDots(Math.Max(heightMm, 2.0), Document.Dpmm);
+        int x = Math.Max(0, (Document.WidthDots - widthDots) / 2);
+        int y = Math.Max(0, (Document.HeightDots - heightDots) / 2);
+        int nextZ = Document.Elements.Count == 0 ? 0 : Document.Elements.Max(e => e.ZOrder) + 1;
+
+        IReadOnlyList<Element> built = GridTableBuilder.Build(
+            new GridTableSpec(rows, columns, widthDots, heightDots, outerBorderDots, innerDividerDots, x, y),
+            nextZ);
+
+        foreach (Element element in built)
+        {
+            Document.Elements.Add(element);
+        }
+
+        Selection.SetMany(built);
+        RecordUndo();
+        ScheduleRender();
+        Notify($"Inserted {rows}x{columns} grid ({built.Count} ^GB elements).");
+    }
+
     /// <summary>Called by the view when the canvas edits the model (drag, resize, nudge).</summary>
     public void NotifyDocumentEdited()
     {

@@ -527,6 +527,7 @@
                         <MenuItem Header="_Data Matrix" Command="{Binding AddDataMatrixCommand}" />
                         <MenuItem Header="_PDF417" Command="{Binding AddPdf417Command}" />
                         <MenuItem Header="_Image..." Click="OnAddImage" />
+                        <MenuItem Name="InsertGridTableMenu" Header="Grid / _Table..." Click="OnInsertGridTable" />
                         <Separator />
                         <MenuItem Header="_Graphics from a ZPL file..." Click="OnImportGraphics" />
                     </MenuItem>

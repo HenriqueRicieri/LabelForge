@@ -449,6 +449,27 @@ public partial class DesignerView : UserControl
         await window.ShowDialog(owner);
     }
 
+    private async void OnInsertGridTable(object? sender, RoutedEventArgs e)
+    {
+        if (ViewModel is not { } vm || TopLevel.GetTopLevel(this) is not Window owner)
+        {
+            return;
+        }
+
+        var dialog = new GridTableWindow(vm.Document.WidthMm * 0.8, vm.Document.HeightMm * 0.5);
+        GridTableDialogResult? result = await dialog.ShowDialog<GridTableDialogResult?>(owner);
+        if (result is not null)
+        {
+            vm.InsertGridTable(
+                result.Rows,
+                result.Columns,
+                result.WidthMm,
+                result.HeightMm,
+                result.OuterBorderDots,
+                result.InnerDividerDots);
+        }
+    }
+
     private void OnScrollBarChanged()
     {
         if (!_syncingScroll)
