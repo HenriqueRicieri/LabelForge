@@ -60,7 +60,7 @@ public static class DynamicField
             !text.Contains(document.Markers.Open, StringComparison.Ordinal))
         {
             return new FieldEncoding(
-                ZplEncoding.FieldData(text, document.Markers), false, false, false, NoWarnings);
+                ZplEncoding.FieldData(text, document.Markers, document.TextEncoding), false, false, false, NoWarnings);
         }
 
         List<TemplateSegment> segments = TemplateScanner.Scan(text, document.Markers).ToList();
@@ -179,7 +179,7 @@ public static class DynamicField
         if (!wantsPrinterClock)
         {
             return new FieldEncoding(
-                ZplEncoding.FieldData(software, document.Markers),
+                ZplEncoding.FieldData(software, document.Markers, document.TextEncoding),
                 UsesPrinterCounter: false,
                 UsesPrinterClock: false,
                 UsesSoftwareCounter: UsesSoftwareCounter(segments, document),
@@ -192,7 +192,7 @@ public static class DynamicField
             warnings.Add(message);
         }
 
-        string data = ZplEncoding.FieldData(withClock, document.Markers);
+        string data = ZplEncoding.FieldData(withClock, document.Markers, document.TextEncoding);
         return new FieldEncoding(
             clockUsed ? $"^FC{ZplClockFormat.Indicator}{data}" : data,
             UsesPrinterCounter: false,

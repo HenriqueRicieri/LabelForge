@@ -127,7 +127,7 @@ public sealed class ZplGenerator : IElementVisitor
         _columns = includeOffLabel ? 1 : Math.Clamp(context.Columns, 1, AcrossLayout.MaxAcross);
         int printWidth = AcrossLayout.WebWidthDots(document, _columns);
         Line("^XA");
-        Line("^CI28");
+        Line(document.TextEncoding == TextEncodingMode.Legacy850 ? "^CI0" : "^CI28");
         Line($"^PW{viewport?.Width ?? printWidth + 2 * offsetDots}");
         Line($"^LL{viewport?.Height ?? document.HeightDots + 2 * offsetDots}");
         Line("^LH0,0");
@@ -378,7 +378,8 @@ public sealed class ZplGenerator : IElementVisitor
     {
         if (_preview || _document is null)
         {
-            return ZplEncoding.FieldData(text, _document?.Markers);
+            return ZplEncoding.FieldData(
+                text, _document?.Markers, _document?.TextEncoding ?? TextEncodingMode.Utf8);
         }
 
         // The column's own copy index, and the stride the printer advances by: on a web

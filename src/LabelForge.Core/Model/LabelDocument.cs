@@ -78,6 +78,12 @@ public sealed class LabelDocument
     /// <summary>Print density in dots per millimeter (8 = 203 dpi, 12 = 300, 24 = 600).</summary>
     public int Dpmm { get; set; } = 8;
 
+    /// <summary>Text encoding emitted in generated ZPL (^CI28 UTF-8 by default, or ^CI0 with
+    /// ^FH_ code page 850 escapes for pre-x.14 Zebra firmware). Omitted from .lfl JSON when
+    /// default so existing files stay byte-identical.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public TextEncodingMode TextEncoding { get; set; } = TextEncodingMode.Utf8;
+
     /// <summary>
     /// How many of this label sit side by side across the web; 1 is an ordinary roll.
     ///

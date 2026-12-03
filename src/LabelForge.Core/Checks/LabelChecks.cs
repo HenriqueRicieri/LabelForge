@@ -34,6 +34,7 @@ public static class LabelChecks
         CollectBarcodeFindings(document, findings);
         CollectGs1Findings(document, findings);
         CollectQuietZoneFindings(document, findings);
+        CollectEncodingFindings(document, findings);
         CollectUnknownFieldFindings(document, options.FieldCatalog, findings);
         CollectPlacementFindings(document, bounds, options.IncludeAdvisoryChecks, findings);
         if (options.IncludeAdvisoryChecks)
@@ -64,7 +65,8 @@ public static class LabelChecks
             .Where(f => f.Code is FindingCodes.BarcodeData
                 or FindingCodes.Gs1Structure
                 or FindingCodes.QuietZoneCrowded
-                or FindingCodes.QuietZoneOffLabel)
+                or FindingCodes.QuietZoneOffLabel
+                or FindingCodes.EncodingUnencodable)
             .Select(f => f.Message)
             .ToArray();
 
@@ -238,6 +240,45 @@ public static class LabelChecks
                     $"Quiet zone of '{name}' runs off the label: move it in so the blank "
                     + "margin fits on the stock."));
             }
+        }
+    }
+
+    private static void CollectEncodingFindings(LabelDocument document, List<LabelFinding> findings)
+    {
+        if (document.TextEncoding != TextEncodingMode.Legacy850)
+        {
+            return;
+        }
+
+        foreach (Element element in document.Elements.Where(e => e.IsVisible && !e.DoNotPrint))
+        {
+            string? content = element switch
+            {
+                TextElement t => t.Text,
+                BarcodeElement b => b.Data,
+                QrCodeElement q => q.Data,
+                DataMatrixElement dm => dm.Data,
+                Pdf417Element p => p.Data,
+                _ => null,
+            };
+
+            if (string.IsNullOrEmpty(content))
+            {
+                continue;
+            }
+
+            IReadOnlyList<char> badChars = ZplCodePage.FindUnencodableCp850(content, document.Markers);
+            if (badChars.Count == 0)
+            {
+                continue;
+            }
+
+            string listed = string.Join(", ", badChars.Take(6).Select(c => FormattableString.Invariant($"'{c}' (U+{(int)c:X4})")));
+            findings.Add(new LabelFinding(
+                FindingCodes.EncodingUnencodable,
+                FindingSeverity.Error,
+                [element.Id],
+                $"'{ElementDisplayName(element)}' has character(s) not available in Legacy CP850: {listed}."));
         }
     }
 

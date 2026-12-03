@@ -1047,6 +1047,33 @@ public partial class DesignerViewModel : ViewModelBase
 
     private readonly Core.Printers.UserPrinterStore _userPrinterStore;
 
+    public sealed record TextEncodingOption(TextEncodingMode Mode, string Label)
+    {
+        public override string ToString() => Label;
+    }
+
+    public IReadOnlyList<TextEncodingOption> TextEncodings { get; } =
+    [
+        new(TextEncodingMode.Utf8, "UTF-8 (^CI28, firmware x.14+)"),
+        new(TextEncodingMode.Legacy850, "Legacy CP850 (^CI0 + ^FH_, older printers)"),
+    ];
+
+    [ObservableProperty]
+    public partial TextEncodingOption? SelectedTextEncoding { get; set; }
+
+    partial void OnSelectedTextEncodingChanged(TextEncodingOption? value)
+    {
+        if (_restoring || value is null || Document.TextEncoding == value.Mode)
+        {
+            return;
+        }
+
+        Document.TextEncoding = value.Mode;
+        RecordUndo();
+        ScheduleRender();
+        RefreshFindings();
+    }
+
     public NetworkPrinterViewModel NetworkPrinter { get; } = new();
 
     public ObservableCollection<Core.Printers.PrinterProfile> Printers { get; } = [];
@@ -1233,6 +1260,7 @@ public partial class DesignerViewModel : ViewModelBase
         _restoring = true;
         Document = new LabelDocument { WidthMm = 100, HeightMm = 60, Dpmm = 8 };
         SelectedDensity = Densities[0];
+        SelectedTextEncoding = TextEncodings[0];
         RefreshPrinters(_userPrinterStore.Load(), selectId: Core.Printers.PrinterProfile.Any.Id);
         _restoring = false;
 
@@ -1602,6 +1630,7 @@ public partial class DesignerViewModel : ViewModelBase
             HeightMm = (decimal)document.HeightMm;
             SelectedMedia = null;
             SelectedDensity = Densities.FirstOrDefault(d => d.Dpmm == document.Dpmm) ?? Densities[0];
+            SelectedTextEncoding = TextEncodings.FirstOrDefault(e => e.Mode == document.TextEncoding) ?? TextEncodings[0];
             Selection.Clear();
         }
         finally
@@ -2894,8 +2923,13 @@ public partial class DesignerViewModel : ViewModelBase
     {
         if (!_restoring && value is { IsAny: false })
         {
-            // Adopting a printer pushes its density onto the label.
+            // Adopting a printer pushes its density onto the label, and switches to Legacy
+            // CP850 when the printer is known (or marked) to run pre-x.14 firmware.
             SelectedDensity = Densities.FirstOrDefault(d => d.Dpmm == value.Dpmm) ?? SelectedDensity;
+            if (Core.Printers.PrinterFirmwareVersion.RecommendsLegacy850(value))
+            {
+                SelectedTextEncoding = TextEncodings.First(e => e.Mode == TextEncodingMode.Legacy850);
+            }
         }
 
         UpdatePrinterWarning();
@@ -3213,6 +3247,7 @@ public partial class DesignerViewModel : ViewModelBase
             WidthMm = (decimal)document.WidthMm;
             HeightMm = (decimal)document.HeightMm;
             SelectedDensity = Densities.FirstOrDefault(d => d.Dpmm == document.Dpmm) ?? Densities[0];
+            SelectedTextEncoding = TextEncodings.FirstOrDefault(e => e.Mode == document.TextEncoding) ?? TextEncodings[0];
             Selection.SetMany(document.Elements.Where(e => selectedIds.Contains(e.Id)));
         }
         finally

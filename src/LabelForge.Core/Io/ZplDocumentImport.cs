@@ -181,6 +181,9 @@ public static class ZplDocumentImport
             /// <summary>Whether ^LR changed while the block was drawing, which is the one
             /// shape a single document-wide flag cannot express.</summary>
             public bool ReverseMixed { get; set; }
+
+            /// <summary>Explicit ^CI encoding declared in this block, if any.</summary>
+            public TextEncodingMode? DeclaredTextEncoding { get; set; }
         }
 
         private readonly List<BlockDraft> _blocks = [];
@@ -297,6 +300,12 @@ public static class ZplDocumentImport
             {
                 case "CI":
                     _internationalSet = command.Int(0);
+                    if (_current is not null)
+                    {
+                        _current.DeclaredTextEncoding = _internationalSet is >= 0 and <= 13
+                            ? TextEncodingMode.Legacy850
+                            : TextEncodingMode.Utf8;
+                    }
                     return;
 
                 case "PW":
@@ -645,6 +654,7 @@ public static class ZplDocumentImport
             }
 
             BlockDraft block = _blocks[index];
+            document.TextEncoding = block.DeclaredTextEncoding ?? TextEncodingMode.Utf8;
             document.Print.Copies = block.Print.Copies;
             document.Print.DarknessDelta = block.Print.DarknessDelta;
             document.Print.SpeedIps = block.Print.SpeedIps;

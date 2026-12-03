@@ -31,7 +31,10 @@ public static class ZplEncoding
     /// symmetric.
     /// </summary>
     /// <returns>Either "^FD{data}^FS" or "^FH_^FD{escaped}^FS".</returns>
-    public static string FieldData(string data, Model.MarkerSyntax? markers = null)
+    public static string FieldData(
+        string data,
+        Model.MarkerSyntax? markers = null,
+        Model.TextEncodingMode encoding = Model.TextEncodingMode.Utf8)
     {
         ArgumentNullException.ThrowIfNull(data);
         Model.MarkerSyntax syntax = markers ?? Model.MarkerSyntax.Default;
@@ -39,8 +42,9 @@ public static class ZplEncoding
         Templating.TemplateSegment[] segments =
             Templating.TemplateScanner.Scan(data, syntax).ToArray();
 
+        bool legacy850 = encoding == Model.TextEncodingMode.Legacy850;
         bool needsHex = segments.Any(
-            s => s.Kind == Templating.TemplateSegmentKind.Literal && NeedsHex(s.Text));
+            s => s.Kind == Templating.TemplateSegmentKind.Literal && NeedsHex(s.Text, legacy850));
 
         if (!needsHex)
         {
@@ -63,6 +67,10 @@ public static class ZplEncoding
                 {
                     sb.Append('_').Append(((int)c).ToString("X2"));
                 }
+                else if (legacy850 && c > 0x7F && ZplCodePage.TryEncodeCp850(c, out byte cp850Byte))
+                {
+                    sb.Append('_').Append(cp850Byte.ToString("X2"));
+                }
                 else
                 {
                     sb.Append(c);
@@ -74,11 +82,16 @@ public static class ZplEncoding
         return sb.ToString();
     }
 
-    private static bool NeedsHex(string text)
+    private static bool NeedsHex(string text, bool legacy850)
     {
         foreach (char c in text)
         {
             if (c is '^' or '~' or '_')
+            {
+                return true;
+            }
+
+            if (legacy850 && c > 0x7F && ZplCodePage.TryEncodeCp850(c, out _))
             {
                 return true;
             }

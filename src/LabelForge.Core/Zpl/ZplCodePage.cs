@@ -41,6 +41,73 @@ public static class ZplCodePage
     private static readonly Encoding Cp1252 =
         CodePagesEncodingProvider.Instance.GetEncoding(1252) ?? Encoding.Latin1;
 
+    /// <summary>Exact reverse map of code page 850 bytes 0x80-0xFF built directly from
+    /// <see cref="Cp850"/> so encoding and decoding are guaranteed symmetric and characters
+    /// absent from CP850 (such as the euro sign or curly quotes) never silently turn into '?'.</summary>
+    private static readonly Dictionary<char, byte> Cp850HighBytes = BuildHighByteMap(Cp850);
+
+    private static Dictionary<char, byte> BuildHighByteMap(Encoding encoding)
+    {
+        var map = new Dictionary<char, byte>(128);
+        byte[] single = new byte[1];
+        for (int b = 0x80; b <= 0xFF; b++)
+        {
+            single[0] = (byte)b;
+            string decoded = encoding.GetString(single);
+            if (decoded.Length == 1)
+            {
+                map.TryAdd(decoded[0], (byte)b);
+            }
+        }
+
+        return map;
+    }
+
+    /// <summary>Tries to map <paramref name="ch"/> to its exact single byte in Zebra code
+    /// page 850. Returns false for characters that have no CP850 representation.</summary>
+    public static bool TryEncodeCp850(char ch, out byte value)
+    {
+        if (ch <= 0x7F)
+        {
+            value = (byte)ch;
+            return true;
+        }
+
+        return Cp850HighBytes.TryGetValue(ch, out value);
+    }
+
+    /// <summary>Returns distinct literal characters in <paramref name="text"/> (outside
+    /// template markers) that cannot be represented in code page 850, in encounter order.</summary>
+    public static IReadOnlyList<char> FindUnencodableCp850(string text, Model.MarkerSyntax? markers = null)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+        if (text.Length == 0)
+        {
+            return [];
+        }
+
+        Model.MarkerSyntax syntax = markers ?? Model.MarkerSyntax.Default;
+        var invalid = new List<char>();
+        var seen = new HashSet<char>();
+        foreach (Templating.TemplateSegment segment in Templating.TemplateScanner.Scan(text, syntax))
+        {
+            if (segment.Kind != Templating.TemplateSegmentKind.Literal)
+            {
+                continue;
+            }
+
+            foreach (char c in segment.Text)
+            {
+                if (!TryEncodeCp850(c, out _) && seen.Add(c))
+                {
+                    invalid.Add(c);
+                }
+            }
+        }
+
+        return invalid;
+    }
+
     /// <summary>The encoding a ^CI parameter selects, falling back to the printer's
     /// default for the sets that share it and for the ones not modelled.</summary>
     public static Encoding For(int internationalSet) => internationalSet switch

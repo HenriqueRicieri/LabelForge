@@ -25,6 +25,26 @@ published as a release.
   installer and portable archive, generate `SHA256SUMS.txt` and publish GitHub Releases
   automatically on `v*` tags.
 
+### Preflight, printer firmware profiles and legacy CP850 encoding
+
+- Extracted label and raw-ZPL validation into `LabelForge.Core` (`LabelChecks` and
+  `ZplChecks`), adding deterministic small-text (`< 1.5 mm`) and die-cut edge proximity
+  (`< 1 mm`) advisory checks alongside barcode, GS1, quiet-zone, unknown-field, placement
+  and printer checks.
+- Added a unified **Preflight** tab in the Designer inspector and a Preflight summary
+  button in the status bar; clicking any finding selects and zooms to the affected
+  element(s) on the canvas.
+- Extended printer profiles with firmware version support, added **Identify (~HI)** next
+  to Check status in the network print panel, added **My printers...** in Label setup for
+  saving custom/Windows-queue profiles (with exact firmware or a pre-x.14 fallback), and
+  added a ZPL II Programming Guide-cited firmware rule table warning when a label uses
+  commands gated by newer firmware.
+- Added **Legacy CP850 (`^CI0` + `^FH_`)** text encoding in Label setup alongside UTF-8
+  (`^CI28`) so Portuguese accented text prints cleanly on older Zebra firmware (pre-x.14),
+  keeping template markers verbatim, auto-selecting Legacy CP850 when an older printer
+  profile is picked, flagging characters absent from CP850 as Preflight errors, and
+  displaying active printer profile and `CP850` in the Designer setup bar.
+
 ### Editing and workspace
 
 - Turning a field that sits wholly on the label keeps it on the label. A quarter turn

@@ -150,6 +150,10 @@
                                 </Flyout>
                             </Button.Flyout>
                         </Button>
+                        <TextBlock Text="Text encoding" />
+                        <ComboBox Name="TextEncodingInput" ItemsSource="{Binding TextEncodings}"
+                                  SelectedItem="{Binding SelectedTextEncoding}" HorizontalAlignment="Stretch"
+                                  ToolTip.Tip="UTF-8 (^CI28) needs firmware x.14+. Legacy CP850 (^CI0 + ^FH_) prints Portuguese accents on older Zebra hardware." />
                         <TextBlock Text="{Binding PrinterWarning}" Foreground="#D97706" />
                     </StackPanel>
                 </WrapPanel>

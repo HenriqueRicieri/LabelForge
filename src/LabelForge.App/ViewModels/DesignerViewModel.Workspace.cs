@@ -14,7 +14,9 @@ public partial class DesignerViewModel
     public string SetupSummary =>
         System.FormattableString.Invariant($"{WidthCm:0.###} x {HeightCm:0.###} cm  |  {SelectedDensity}")
         + (Document.IsContinuous ? "  |  Continuous" : "")
-        + (IsMultiAcross ? $"  |  {Document.LabelsAcross} across" : "");
+        + (IsMultiAcross ? $"  |  {Document.LabelsAcross} across" : "")
+        + (SelectedPrinter is { IsAny: false } p ? $"  |  {p.ModelName}" : "")
+        + (Document.TextEncoding == Core.Model.TextEncodingMode.Legacy850 ? "  |  CP850" : "");
 
     /// <summary>What the bar under the canvas reports, first one shown. A message a
     /// command just held (a failed save, an export) comes before the standing warnings,
@@ -72,7 +74,7 @@ public partial class DesignerViewModel
 
         if (e.PropertyName is nameof(Document) or nameof(WidthMm) or nameof(HeightMm)
             or nameof(SelectedDensity) or nameof(IsContinuous) or nameof(LabelsAcross)
-            or nameof(CanvasRevision))
+            or nameof(SelectedPrinter) or nameof(SelectedTextEncoding) or nameof(CanvasRevision))
         {
             base.OnPropertyChanged(new PropertyChangedEventArgs(nameof(SetupSummary)));
         }
