@@ -1,6 +1,48 @@
 # Changelog
 
-User-visible changes on `main` since `v0.3.0`, updated through 2026-12-02.
+User-visible changes on `main` since `v0.3.0`, updated through 2026-12-03.
+
+## 0.6.0 (2026-12-03)
+
+### 2D GS1 (Sunrise 2027) and barcode decode QA
+
+- Added **GS1 DataMatrix** support (`^BX` with explicit escape parameter `g=_` and leading
+  FNC1 `_1`), doubling literal underscores while keeping template markers verbatim, importing
+  both `_1` and legacy `~1` payloads, validating through `LabelChecks`, and exposing a GS1
+  toggle and AI breakdown in the Data Matrix properties panel.
+- Added **GS1 Digital Link QR** builder, read-back, and validation on QR elements
+  (editable domain defaulting to `id.gs1.org`, canonical Sunrise 2027 qualifier ordering,
+  GTIN/SSCC/GLN/GSIN Mod-10 check-digit validation, and template-marker preservation).
+- Generated the full **541-entry GS1 Application Identifier catalog** from the official GS1
+  Barcode Syntax Dictionary (`2026-01-27`, Apache-2.0) via `scripts/export_gs1_catalog.py`,
+  adding Mod-10 check-digit positions, `YYMMDD` / `YYMMD0` date checks, and mandatory /
+  mutually exclusive AI pair rules (`req=` / `ex=`).
+- Added **Rectangular Data Matrix** (`^BX` aspect ratio `a=2`) with classic ISO/IEC 16022
+  ECC 200 footprint sizes (8x18 through 16x48), `.lfl` and ZPL round-trip, and firmware
+  x.16.5+ warnings.
+- Added **Offline Barcode Decode Check** (`Verify barcodes (decode check)`) in the Preflight
+  panel backed by `ZXing.Net` and `SkiaSharp`: decodes each rendered barcode and 2D symbol
+  region from the label bitmap to catch clipping, overlap, and payload mismatches (clearly
+  noting digital bitmap scope versus thermal ANSI grading).
+
+### Batch CLI, CSV preview and operational polish
+
+- Added a shared Core CSV validation engine (`CsvBatchEngine`, supporting comma and
+  semicolon delimiters) and headless CLI (`LabelForge.App print` and `export` with `--data`,
+  `--copies`, `--output`, TCP 9100 or Windows RAW queue, pre-validating every row before
+  sending anything, and returning script-friendly exit codes 0-4).
+- Added a **CSV record preview** browser (`Record 1 / N` without modifying saved markers,
+  `Check all rows` with one-click jump to failing records) and `.lfl`-persisted named
+  **Test-data scenarios** in the Designer Data tab.
+- Added silent daily **startup update checks** (24-hour throttle, offline silent, opt-out
+  via `Help > Check for updates on startup`, non-modal status bar notice when installed).
+- Added a per-job **Test print** checkbox in the Print flyout that stamps a corner `TEST`
+  marker inside the printable area for that print job only (never saved or exported).
+- Added a local size-capped rotating **Print Log** (`print-log.jsonl` in `LabelForge.UserData`,
+  SHA-256 of exact sent bytes, opt-in ZPL retention off by default) covering Designer,
+  Viewer, and CLI printing, plus `File > Print Log...` with `Open` and `Reprint`.
+- Added `Insert > Grid / Table...` generating dot-aligned grouped `Box` and `Line` elements
+  with minimal `^GB` ZPL output.
 
 ## 0.5.0 (2026-12-02)
 
