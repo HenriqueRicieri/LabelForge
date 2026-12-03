@@ -30,10 +30,11 @@ public partial class MainViewModel : ViewModelBase
         LabelForge.Core.Settings.UserSettingsStore? userSettingsStore = null,
         Services.IElementClipboard? clipboard = null,
         string? recentFilesPath = null,
-        Services.IAppUpdates? updates = null)
+        Services.IAppUpdates? updates = null,
+        CrashLogStore? crashLogs = null)
     {
         Designer = new DesignerViewModel(
-            userMediaStore, fieldCatalogStore, recoveryStore, userSettingsStore, clipboard, recentFilesPath, updates);
+            userMediaStore, fieldCatalogStore, recoveryStore, userSettingsStore, clipboard, recentFilesPath, updates, crashLogs);
         Viewer = new ViewerViewModel(comparisonRenderer);
 
         Designer.PropertyChanged += (_, e) =>

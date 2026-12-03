@@ -951,6 +951,9 @@ public partial class DesignerViewModel : ViewModelBase
     /// reaches the real release feed.</summary>
     public Services.IAppUpdates Updates { get; }
 
+    /// <summary>Where crash logs live. Injected so the harness uses a scratch folder.</summary>
+    public CrashLogStore CrashLogs { get; }
+
     /// <summary>Path of the open .lfl file; null until first save.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(DocumentName))]
@@ -1093,9 +1096,11 @@ public partial class DesignerViewModel : ViewModelBase
         UserSettingsStore? userSettingsStore = null,
         Services.IElementClipboard? clipboard = null,
         string? recentFilesPath = null,
-        Services.IAppUpdates? updates = null)
+        Services.IAppUpdates? updates = null,
+        CrashLogStore? crashLogs = null)
     {
         Updates = updates ?? new Services.VelopackAppUpdates();
+        CrashLogs = crashLogs ?? CrashLogStore.Default;
         _clipboard = clipboard;
         _recentFilesPath = recentFilesPath;
         RecentFiles = new(Services.RecentFilesStore.Load(recentFilesPath));

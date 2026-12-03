@@ -5,6 +5,7 @@ using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
+using Avalonia.Input.Platform;
 using Avalonia.Interactivity;
 using Avalonia.Platform.Storage;
 using Avalonia.Threading;
@@ -1011,6 +1012,65 @@ public partial class DesignerView : UserControl
         if (TopLevel.GetTopLevel(this) is Window owner && ViewModel is { } vm)
         {
             await new AboutWindow(vm.Updates.CurrentVersion).ShowDialog(owner);
+        }
+    }
+
+    public string BuildDiagnosticInfo()
+    {
+        TopLevel? top = TopLevel.GetTopLevel(this);
+        DesignerViewModel? vm = ViewModel;
+        return DiagnosticInfo.Format(
+            appVersion: vm?.Updates.CurrentVersion ?? AppVersion.Display,
+            osDescription: System.Runtime.InteropServices.RuntimeInformation.OSDescription,
+            frameworkDescription: System.Runtime.InteropServices.RuntimeInformation.FrameworkDescription,
+            processArchitecture: System.Runtime.InteropServices.RuntimeInformation.ProcessArchitecture.ToString(),
+            renderScaling: top?.RenderScaling,
+            printerProfile: vm?.SelectedPrinter?.ToString(),
+            logsDirectory: vm?.CrashLogs.DirectoryPath ?? CrashLogStore.Default.DirectoryPath);
+    }
+
+    private async void OnCopyDiagnosticInfo(object? sender, RoutedEventArgs e)
+    {
+        if (ViewModel is not { } vm)
+        {
+            return;
+        }
+
+        if (TopLevel.GetTopLevel(this)?.Clipboard is not { } clipboard)
+        {
+            vm.StatusText = "Clipboard is unavailable.";
+            return;
+        }
+
+        try
+        {
+            await clipboard.SetTextAsync(BuildDiagnosticInfo());
+            vm.StatusText = "Diagnostic info copied to clipboard.";
+        }
+        catch (Exception ex)
+        {
+            vm.StatusText = $"Could not copy diagnostic info: {ex.Message}";
+        }
+    }
+
+    private async void OnOpenLogsFolder(object? sender, RoutedEventArgs e)
+    {
+        if (ViewModel is not { } vm)
+        {
+            return;
+        }
+
+        try
+        {
+            string dir = vm.CrashLogs.EnsureDirectory();
+            if (TopLevel.GetTopLevel(this)?.Launcher is { } launcher)
+            {
+                await launcher.LaunchDirectoryInfoAsync(new DirectoryInfo(dir));
+            }
+        }
+        catch (Exception ex)
+        {
+            vm.StatusText = $"Could not open logs folder: {ex.Message}";
         }
     }
 

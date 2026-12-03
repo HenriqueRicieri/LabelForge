@@ -79,7 +79,8 @@ var vm = new MainViewModel(
     new LabelForge.Core.Io.RecoveryStore(recoveryDir, "e2e"),
     () => new LabelForge.Core.Rendering.BinaryKitsRenderer(),
     new LabelForge.Core.Settings.UserSettingsStore(settingsPath),
-    recentFilesPath: Path.Combine(scratchRoot, "e2e-recent-files.json"));
+    recentFilesPath: Path.Combine(scratchRoot, "e2e-recent-files.json"),
+    crashLogs: new LabelForge.Core.Io.CrashLogStore(Path.Combine(scratchRoot, "e2e-logs")));
 var window = new MainWindow { DataContext = vm };
 window.Show();
 

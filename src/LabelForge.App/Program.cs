@@ -52,7 +52,24 @@ sealed class Program
         velopack.Run();
 
         UserDataPaths.MigrateLegacy();
+        RegisterCrashHandlers();
         BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);
+    }
+
+    private static void RegisterCrashHandlers()
+    {
+        AppDomain.CurrentDomain.UnhandledException += (_, args) =>
+        {
+            if (args.ExceptionObject is Exception exception)
+            {
+                CrashLogStore.Default.WriteException("AppDomain", exception, AppVersion.Display);
+            }
+        };
+
+        System.Threading.Tasks.TaskScheduler.UnobservedTaskException += (_, args) =>
+        {
+            CrashLogStore.Default.WriteException("TaskScheduler", args.Exception, AppVersion.Display);
+        };
     }
 
     /// <summary>Points .lfl at this copy of the app. Velopack keeps the installed

@@ -55,6 +55,7 @@ internal static class UpdateChecks
         Directory.CreateDirectory(dir);
         string recovery = Path.Combine(dir, "recovery");
         var fake = new FakeUpdates();
+        var crashLogs = new CrashLogStore(Path.Combine(dir, "logs"));
         var vm = new MainViewModel(
             new LabelForge.Core.Media.UserMediaStore(Path.Combine(dir, "media.json")),
             new LabelForge.Core.Fields.FieldCatalogStore(Path.Combine(dir, "fields.json")),
@@ -62,16 +63,27 @@ internal static class UpdateChecks
             () => new LabelForge.Core.Rendering.BinaryKitsRenderer(),
             new LabelForge.Core.Settings.UserSettingsStore(Path.Combine(dir, "settings.json")),
             recentFilesPath: Path.Combine(dir, "recent.json"),
-            updates: fake);
+            updates: fake,
+            crashLogs: crashLogs);
         var window = new MainWindow { DataContext = vm, Width = 1200, Height = 760 };
         window.Show();
         Pump(300);
         var view = window.GetVisualDescendants().OfType<DesignerView>().Single();
         DesignerViewModel d = vm.Designer;
 
-        check("updates: Help offers Check for Updates and About",
+        check("updates: Help offers Check for Updates, About, Copy Diagnostic Info and Open Logs Folder",
             window.GetLogicalDescendants().OfType<MenuItem>()
-                .Where(m => m.Name is "CheckUpdatesMenu" or "AboutMenu").Select(m => m.Name).Distinct().Count(), 2);
+                .Where(m => m.Name is "CheckUpdatesMenu" or "AboutMenu" or "CopyDiagnosticsMenu" or "OpenLogsMenu")
+                .Select(m => m.Name).Distinct().Count(), 4);
+
+        string diag = view.BuildDiagnosticInfo();
+        check("diagnostics: includes version, runtime and scratch logs directory",
+            diag.Contains("LabelForge: 0.4.0", StringComparison.Ordinal)
+            && diag.Contains("Runtime:", StringComparison.Ordinal)
+            && diag.Contains(crashLogs.DirectoryPath, StringComparison.Ordinal), true);
+        check("diagnostics: crash log store writes into scratch folder",
+            crashLogs.WriteException("Harness", new InvalidOperationException("check"), "0.4.0")
+            && File.Exists(crashLogs.ActiveLogPath), true);
 
         Task run = view.CheckForUpdatesAsync(window);
         Pump(300);

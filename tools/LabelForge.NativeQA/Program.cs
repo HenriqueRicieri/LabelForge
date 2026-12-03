@@ -61,7 +61,8 @@ internal sealed class NativeQaApp : LabelForge.App.App
             () => new LabelForge.Core.Rendering.BinaryKitsRenderer(),
             new LabelForge.Core.Settings.UserSettingsStore(Path.Combine(_session, "settings.json")),
             new ElementClipboard(() => _window.Clipboard),
-            Path.Combine(_session, "recent.json"));
+            Path.Combine(_session, "recent.json"),
+            crashLogs: new CrashLogStore(Path.Combine(_session, "logs")));
         _window.DataContext = _main;
         desktop.MainWindow = _window;
         desktop.ShutdownMode = ShutdownMode.OnMainWindowClose;

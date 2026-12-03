@@ -493,6 +493,9 @@
                     <MenuItem Header="_Help">
                         <MenuItem Header="_Keyboard and Mouse..." Click="OnShowShortcuts" />
                         <Separator />
+                        <MenuItem Name="CopyDiagnosticsMenu" Header="Copy _Diagnostic Info" Click="OnCopyDiagnosticInfo" />
+                        <MenuItem Name="OpenLogsMenu" Header="Open _Logs Folder" Click="OnOpenLogsFolder" />
+                        <Separator />
                         <MenuItem Name="CheckUpdatesMenu" Header="Check for _Updates..." Click="OnCheckForUpdates" />
                         <MenuItem Name="AboutMenu" Header="_About LabelForge" Click="OnShowAbout" />
                     </MenuItem>
