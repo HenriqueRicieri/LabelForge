@@ -22,6 +22,7 @@ if ([string]::IsNullOrWhiteSpace($Version)) {
 if ($Version -notmatch '^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$') {
     throw "Version must use x.y.z or x.y.z-prerelease format."
 }
+$mcpProjectPath = Join-Path $root "src\LabelForge.Mcp\LabelForge.Mcp.csproj"
 $publishDir = Join-Path $root "artifacts\publish\win-x64"
 $releaseDir = if ([string]::IsNullOrWhiteSpace($OutputDirectory)) {
     Join-Path $root "artifacts\releases"
@@ -31,10 +32,19 @@ $releaseDir = if ([string]::IsNullOrWhiteSpace($OutputDirectory)) {
     Join-Path $root $OutputDirectory
 }
 
+if (Test-Path -LiteralPath $publishDir) {
+    Remove-Item -LiteralPath $publishDir -Recurse -Force
+}
+
 Write-Host "Publishing self-contained win-x64 build..."
 dotnet publish $projectPath `
     -c Release -r win-x64 --self-contained true -p:Version=$Version -o $publishDir
 if ($LASTEXITCODE -ne 0) { throw "dotnet publish failed" }
+
+Write-Host "Publishing companion LabelForge.Mcp stdio server..."
+dotnet publish $mcpProjectPath `
+    -c Release -r win-x64 --self-contained true -p:Version=$Version -o $publishDir
+if ($LASTEXITCODE -ne 0) { throw "dotnet publish (LabelForge.Mcp) failed" }
 
 & (Join-Path $PSScriptRoot 'check-third-party-notices.ps1') -PublishDirectory $publishDir
 

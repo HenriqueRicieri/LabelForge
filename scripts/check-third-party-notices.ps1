@@ -35,6 +35,23 @@ foreach ($key in $reviewed.Keys) {
     if (-not $actual.ContainsKey($key)) { throw "Remove stale license inventory entry: $key" }
 }
 
+$mcpDepsPath = Join-Path $PublishDirectory 'LabelForge.Mcp.deps.json'
+if (Test-Path -LiteralPath $mcpDepsPath -PathType Leaf) {
+    $mcpDeps = Get-Content -LiteralPath $mcpDepsPath -Raw | ConvertFrom-Json
+    $mcpTargetName = $mcpDeps.runtimeTarget.name
+    if (-not $mcpTargetName.EndsWith('/' + $manifest.runtimeIdentifier)) {
+        throw "Unreviewed MCP runtime target: $mcpTargetName"
+    }
+    $mcpTarget = $mcpDeps.targets.PSObject.Properties[$mcpTargetName].Value
+    foreach ($entry in $mcpTarget.PSObject.Properties) {
+        $library = $mcpDeps.libraries.PSObject.Properties[$entry.Name].Value
+        if ($library.type -eq 'project') { continue }
+        if (-not $reviewed.ContainsKey($entry.Name)) {
+            throw "Review licenses for the published MCP dependency: $($entry.Name)"
+        }
+    }
+}
+
 $files = @{}
 foreach ($file in $manifest.files) {
     $files[$file.path] = $true

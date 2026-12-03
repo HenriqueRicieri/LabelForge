@@ -8,6 +8,11 @@
 
   <ItemGroup>
     <PackageReference Include="BinaryKits.Zpl.Viewer" Version="1.3.1" />
+    <!-- Align SkiaSharp and HarfBuzzSharp with Avalonia 12.1.0 so LabelForge.App and
+         LabelForge.Mcp share identical binaries and reviewed license entries in the
+         published installer directory. -->
+    <PackageReference Include="SkiaSharp" Version="3.119.4" />
+    <PackageReference Include="HarfBuzzSharp" Version="8.3.1.3" />
   </ItemGroup>
 
   <ItemGroup>

@@ -37,12 +37,22 @@ jobs:
       - name: Build benchmark
         run: dotnet build tools/LabelForge.Bench --configuration Release -warnaserror
 
+      - name: Run deterministic AI evals
+        shell: pwsh
+        run: |
+          dotnet build tools/LabelForge.Evals --configuration Release -warnaserror
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          dotnet run --project tools/LabelForge.Evals --no-build --configuration Release
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
       # The license gate that packaging runs, here too, so a dependency bump that brings
       # in an unreviewed package fails on the pull request rather than at release time.
       - name: Check third-party notices
         shell: pwsh
         run: |
           dotnet publish src/LabelForge.App -c Release -r win-x64 --self-contained true -o artifacts/publish/win-x64
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          dotnet publish src/LabelForge.Mcp -c Release -r win-x64 --self-contained true -o artifacts/publish/win-x64
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           ./scripts/check-third-party-notices.ps1 -PublishDirectory artifacts/publish/win-x64
 
