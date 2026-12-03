@@ -470,6 +470,17 @@ public partial class DesignerView : UserControl
         }
     }
 
+    private async void OnConnectAiAssistant(object? sender, RoutedEventArgs e)
+    {
+        if (TopLevel.GetTopLevel(this) is not Window owner)
+        {
+            return;
+        }
+
+        var dialog = new McpConnectWindow();
+        await dialog.ShowDialog(owner);
+    }
+
     private void OnScrollBarChanged()
     {
         if (!_syncingScroll)

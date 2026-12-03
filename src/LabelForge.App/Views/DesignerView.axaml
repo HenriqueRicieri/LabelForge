@@ -540,6 +540,8 @@
                         <MenuItem Name="CheckUpdatesMenu" Header="Check for _Updates..." Click="OnCheckForUpdates" />
                         <MenuItem Name="StartupUpdateCheckMenu" Header="Check for updates on _startup"
                                   ToggleType="CheckBox" IsChecked="{Binding CheckForUpdatesOnStartup, Mode=TwoWay}" />
+                        <Separator />
+                        <MenuItem Name="ConnectAiMenu" Header="Connect an _AI assistant..." Click="OnConnectAiAssistant" />
                         <MenuItem Name="AboutMenu" Header="_About LabelForge" Click="OnShowAbout" />
                     </MenuItem>
                 </Menu>

@@ -103,6 +103,25 @@ LabelForge.App.exe export label.lfl --data rows.csv --output batch.zpl
 
 Exit codes: `0` ok, `1` bad arguments, `2` bad input file, `3` CSV or data validation error (nothing sent), `4` printer unreachable or send error.
 
+### Offline MCP server (AI assistants)
+
+`src/LabelForge.Mcp` is a headless, offline Model Context Protocol (MCP) server over stdio
+wrapping `LabelForge.Ai` and `LabelForge.Core` with zero network calls and no API keys required:
+
+```powershell
+dotnet run --project src/LabelForge.Mcp -c Release -- --root C:\path\to\labels
+```
+
+It exposes 14 tools (`create_label`, `edit_label`, `render_zpl`, `check_zpl`, `annotate_zpl`,
+`zpl_to_label`, `label_to_zpl`, `verify_barcodes`, `fill_template`, `fill_from_csv`,
+`search_media`, `list_starters`, `get_schema`, `save_label`), 3 ZPL/preview guide resources,
+and 4 workflow prompts. File paths are strictly confined to `--root`, and printing is never
+exposed. In the desktop app, `Help > Connect an AI assistant...` provides ready-to-copy
+snippets for Claude Desktop and Claude Code.
+
+Deterministic C# eval results (20 synthetic and adversarial tasks graded purely by
+`LabelForge.Core`) are recorded in [docs/evals/README.md](docs/evals/README.md).
+
 ## Testing
 
 The suite covers unit behavior (unit conversion, `^FH` escaping, check digits, barcode validation,

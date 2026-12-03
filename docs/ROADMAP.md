@@ -46,11 +46,11 @@ Ordered by practical value for designing, debugging, validating and shipping Zeb
 - **Headless CLI and Designer CSV record preview (done):** shared Core CSV validation engine powering `LabelForge.App print` / `export` with script-friendly exit codes, plus a Designer record browser and named test-data scenarios (`Record 1 / N` and `Check all rows`).
 - **Operational polish (done):** silent daily startup update check, per-job `Test print` draft stamp, size-capped local print log with open/reprint, and a quick `Grid / Table` (`^GB`) layout helper.
 
-### Milestone 4: `v0.7.0` (Headless MCP server and deterministic evals)
+### Milestone 4: `v0.7.0` (Headless MCP server and deterministic evals, implemented on `main`)
 
-- **Machine schema and atomic document operations:** JSON Schema for `.lfl` documents and all-or-nothing validated edit operations in `LabelForge.Core`.
-- **Offline MCP server (`LabelForge.Mcp`):** stdio server wrapping the shared Core renderer, checks, importer and generator with no network calls or API keys required, shipped alongside the app and standalone.
-- **Deterministic eval harness:** C# evaluation suite grading synthetic and adversarial label tasks against `LabelForge.Core` checks and geometry.
+- **Machine schema and atomic document operations (done):** JSON Schema for `.lfl` documents (`LabelSchema`) and all-or-nothing validated edit operations (`DocumentOps`) in `LabelForge.Core`.
+- **Offline MCP server (`LabelForge.Mcp`) (done):** stdio server (`src/LabelForge.Ai` + `src/LabelForge.Mcp`) wrapping the shared Core renderer, checks, importer, generator, CSV batch validation, and offline barcode decode check with no network calls or API keys required, plus `Help > Connect an AI assistant...` in the desktop app.
+- **Deterministic eval harness (done):** C# evaluation suite (`tools/LabelForge.Evals`) grading 20 synthetic and adversarial label tasks against `LabelForge.Core` checks and geometry, with baseline results in [docs/evals/README.md](evals/README.md).
 
 ### Milestone 5: `v0.8.0+` (Renderer independence, code signing and optional extensions)
 
