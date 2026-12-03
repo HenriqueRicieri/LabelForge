@@ -811,7 +811,7 @@
                 </Grid>
                 <TabControl Name="InspectorTabs" Grid.Row="1" Padding="0">
                     <TabControl.Styles>
-                        <Style Selector="TabItem"><Setter Property="FontSize" Value="12" /><Setter Property="Padding" Value="10,8" /></Style>
+                        <Style Selector="TabItem"><Setter Property="FontSize" Value="12" /><Setter Property="Padding" Value="8,8" /></Style>
                     </TabControl.Styles>
                     <TabItem Header="Properties">
                         <ScrollViewer Name="PropertiesScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
@@ -1118,6 +1118,50 @@
                             </StackPanel>
                         </ScrollViewer>
                     </TabItem>
+                    <TabItem Name="PreflightTab" Header="Preflight">
+                        <ScrollViewer Name="PreflightScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                            <StackPanel Spacing="8" Margin="12">
+                                <TextBlock Text="{Binding PreflightSummary}" FontWeight="SemiBold" FontSize="12" />
+                                <TextBlock Text="No issues found. All preflight checks passed."
+                                           IsVisible="{Binding !HasFindings}" TextWrapping="Wrap" Opacity="0.65" />
+                                <ItemsControl Name="PreflightList" ItemsSource="{Binding PreflightItems}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate x:DataType="vm:PreflightItemViewModel">
+                                            <Button Click="OnPreflightItemClick"
+                                                    Tag="{Binding}"
+                                                    HorizontalAlignment="Stretch"
+                                                    HorizontalContentAlignment="Stretch"
+                                                    Padding="8,6"
+                                                    Margin="0,0,0,6"
+                                                    ToolTip.Tip="Select affected element on the canvas">
+                                                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
+                                                    <Border Grid.Column="0"
+                                                            Background="{Binding BadgeBackground}"
+                                                            CornerRadius="3"
+                                                            Padding="5,2"
+                                                            VerticalAlignment="Top">
+                                                        <TextBlock Text="{Binding SeverityBadge}"
+                                                                   Foreground="White"
+                                                                   FontSize="10"
+                                                                   FontWeight="SemiBold" />
+                                                    </Border>
+                                                    <StackPanel Grid.Column="1" Spacing="2">
+                                                        <TextBlock Text="{Binding Message}"
+                                                                   TextWrapping="Wrap"
+                                                                   FontSize="12" />
+                                                        <TextBlock Text="{Binding Code}"
+                                                                   FontFamily="Consolas,Menlo,Monospace"
+                                                                   FontSize="10"
+                                                                   Opacity="0.6" />
+                                                    </StackPanel>
+                                                </Grid>
+                                            </Button>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </StackPanel>
+                        </ScrollViewer>
+                    </TabItem>
                 </TabControl>
             </Grid>
         </Border>
@@ -1131,10 +1175,13 @@
         </Expander>
 
         <Border Grid.Row="1" Background="{DynamicResource AppPanelBackground}" Padding="12,4">
-            <Grid ColumnDefinitions="*,Auto">
+            <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="6">
                 <TextBlock Text="{Binding WorkspaceStatus}" TextTrimming="CharacterEllipsis"
                            VerticalAlignment="Center" FontSize="12" ToolTip.Tip="{Binding WorkspaceStatus}" />
-                <Button Grid.Column="1" Content="Details" IsVisible="{Binding HasWorkspaceMessages}" Padding="8,2">
+                <Button Name="PreflightStatusButton" Grid.Column="1" Content="{Binding PreflightSummary}"
+                        Click="OnOpenPreflight" Padding="8,2" FontSize="12"
+                        ToolTip.Tip="Open Preflight checks in the inspector" />
+                <Button Grid.Column="2" Content="Details" IsVisible="{Binding HasWorkspaceMessages}" Padding="8,2">
                     <Button.Flyout>
                         <Flyout Placement="Top">
                             <ScrollViewer MaxHeight="220" Width="360" HorizontalScrollBarVisibility="Disabled">

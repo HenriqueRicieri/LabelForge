@@ -2794,6 +2794,9 @@ public partial class DesignerViewModel : ViewModelBase
     /// <summary>Structured Preflight findings produced by <see cref="Core.Checks.LabelChecks"/>.</summary>
     public ObservableCollection<Core.Checks.LabelFinding> Findings { get; } = [];
 
+    /// <summary>View rows for the Designer's Preflight tab.</summary>
+    public ObservableCollection<PreflightItemViewModel> PreflightItems { get; } = [];
+
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasFindings))]
     [NotifyPropertyChangedFor(nameof(PreflightSummary))]
@@ -2842,6 +2845,7 @@ public partial class DesignerViewModel : ViewModelBase
             new Core.Checks.LabelCheckOptions(SelectedFieldCatalog, SelectedPrinter, IncludeAdvisoryChecks: true));
 
         Findings.Clear();
+        PreflightItems.Clear();
         int errors = 0;
         int warnings = 0;
         int infos = 0;
@@ -2849,6 +2853,7 @@ public partial class DesignerViewModel : ViewModelBase
                      .OrderByDescending(f => f.Severity))
         {
             Findings.Add(finding);
+            PreflightItems.Add(new PreflightItemViewModel(finding));
             switch (finding.Severity)
             {
                 case Core.Checks.FindingSeverity.Error:
@@ -2874,6 +2879,27 @@ public partial class DesignerViewModel : ViewModelBase
                     or Core.Checks.FindingCodes.PrinterHeadWidth
                     or Core.Checks.FindingCodes.PrinterFirmware)
                 .Select(f => f.Message));
+    }
+
+    /// <summary>Selects the document elements referenced by a Preflight finding so the
+    /// canvas can focus them.</summary>
+    public bool SelectFindingElements(Core.Checks.LabelFinding finding)
+    {
+        ArgumentNullException.ThrowIfNull(finding);
+        if (finding.ElementIds.Count == 0)
+        {
+            return false;
+        }
+
+        var idSet = finding.ElementIds.ToHashSet();
+        Element[] matched = Document.Elements.Where(e => idSet.Contains(e.Id)).ToArray();
+        if (matched.Length == 0)
+        {
+            return false;
+        }
+
+        Selection.SetMany(matched);
+        return true;
     }
 
     private void UpdatePrinterWarning() => RefreshFindings();

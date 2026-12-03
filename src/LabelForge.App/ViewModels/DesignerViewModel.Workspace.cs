@@ -12,7 +12,7 @@ public partial class DesignerViewModel
     [ObservableProperty] private bool _showPrinterDotGrid = true;
 
     public string SetupSummary =>
-        $"{WidthCm:0.###} x {HeightCm:0.###} cm  |  {SelectedDensity}"
+        System.FormattableString.Invariant($"{WidthCm:0.###} x {HeightCm:0.###} cm  |  {SelectedDensity}")
         + (Document.IsContinuous ? "  |  Continuous" : "")
         + (IsMultiAcross ? $"  |  {Document.LabelsAcross} across" : "");
 

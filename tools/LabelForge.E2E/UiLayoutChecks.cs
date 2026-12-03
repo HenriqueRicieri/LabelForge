@@ -1317,6 +1317,54 @@ internal static class UiLayoutChecks
                 Check("keyboard help documents quick field navigation",
                     shortcutEntries.Any(entry => entry.Keys == "Ctrl + Enter") &&
                     shortcutEntries.Any(entry => entry.Keys == "Ctrl + Shift + Enter"));
+
+                // Preflight panel (J6): clickable findings select affected elements.
+                window.Width = 1200;
+                window.Height = 760;
+                d.NewDocumentCommand.Execute(null);
+                var badBarcode = new BarcodeElement
+                {
+                    Name = "BadEAN",
+                    X = 120,
+                    Y = 100,
+                    Symbology = BarcodeSymbology.Ean13,
+                    Data = "ABC",
+                    HeightDots = 80,
+                };
+                var finePrint = new TextElement
+                {
+                    Name = "FinePrint",
+                    X = 120,
+                    Y = 40,
+                    Text = "tiny",
+                    FontHeightDots = 8,
+                };
+                d.Document.Elements.Add(badBarcode);
+                d.Document.Elements.Add(finePrint);
+                d.NotifyDocumentEdited();
+                Pump(400);
+                var preflightBtn = view.FindControl<Button>("PreflightStatusButton")!;
+                view.FindControl<Button>("HideInspectorButton")!.RaiseEvent(
+                    new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+                Pump(100);
+                preflightBtn.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+                Pump(200);
+                Check("Preflight status button opens Preflight tab",
+                    inspector.IsVisible && inspectorTabs.SelectedIndex == 3);
+                Check("Preflight counts barcode error and small-text info",
+                    d.ErrorFindingCount >= 1 && d.InfoFindingCount >= 1 && d.PreflightSummary.Contains("error"));
+                var barcodeRow = view.FindControl<ItemsControl>("PreflightList")!
+                    .GetVisualDescendants().OfType<Button>()
+                    .FirstOrDefault(b => b.Tag is PreflightItemViewModel item && item.Code == LabelForge.Core.Checks.FindingCodes.BarcodeData);
+                Check("Preflight lists the barcode.data finding", barcodeRow is not null);
+                if (barcodeRow is not null)
+                {
+                    d.Selection.Clear();
+                    barcodeRow.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+                    Pump(150);
+                    Check("clicking a Preflight finding selects the affected element",
+                        d.SelectedElement == badBarcode);
+                }
             }
         }
         d.ShutDown();

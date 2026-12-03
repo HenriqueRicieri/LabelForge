@@ -383,6 +383,23 @@ public partial class DesignerView : UserControl
 
     private void OnZoomFit(object? sender, RoutedEventArgs e) => Canvas.ResetView();
 
+    private void OnOpenPreflight(object? sender, RoutedEventArgs e)
+    {
+        RevealInspector();
+        InspectorTabs.SelectedIndex = 3;
+    }
+
+    private void OnPreflightItemClick(object? sender, RoutedEventArgs e)
+    {
+        if (sender is Button { Tag: PreflightItemViewModel item } && ViewModel is { } vm)
+        {
+            if (vm.SelectFindingElements(item.Finding))
+            {
+                Canvas.ZoomToSelection();
+            }
+        }
+    }
+
     private void OnScrollBarChanged()
     {
         if (!_syncingScroll)
