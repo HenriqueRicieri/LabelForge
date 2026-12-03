@@ -297,7 +297,7 @@ public partial class DesignerView : UserControl
             {
                 Header = value <= 0
                     ? "Off"
-                    : (value / 10).ToString("0.###", System.Globalization.CultureInfo.CurrentCulture) + " cm",
+                    : (value / 10).ToString("0.###", System.Globalization.CultureInfo.InvariantCulture) + " cm",
                 Icon = Check(Math.Abs(vm.GridPitchMm - value) < 0.001),
             };
             item.Click += (_, _) => vm.GridPitchMm = value;

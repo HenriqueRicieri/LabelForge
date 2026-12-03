@@ -156,6 +156,41 @@ if (args.FirstOrDefault() == "cm-units")
     vm.Designer.WidthCm = 5.08m;
     Check("designer label size accepts centimeters", vm.Designer.WidthCm, 5.08m);
     Check("designer keeps millimeters in the document", vm.Designer.Document.WidthMm, 50.8);
+
+    // Decimal formatting consistency under a comma-decimal OS locale (J2).
+    var previousCulture = System.Globalization.CultureInfo.CurrentCulture;
+    try
+    {
+        System.Globalization.CultureInfo.CurrentCulture = System.Globalization.CultureInfo.GetCultureInfo("pt-BR");
+        Pump(150);
+        var designerView = window.GetVisualDescendants().OfType<DesignerView>().Single();
+        var canvas = designerView.FindControl<LabelForge.App.Controls.DesignerCanvas>("Canvas")!;
+        vm.Designer.AddTextCommand.Execute(null);
+        Pump(100);
+        var placement = canvas.TranslatePoint(canvas.DotsToView(150, 140), window)!.Value;
+        window.MouseDown(placement, Avalonia.Input.MouseButton.Left);
+        window.MouseUp(placement, Avalonia.Input.MouseButton.Left);
+        Pump(200);
+        var posX = designerView.FindControl<NumericUpDown>("PositionXInput")!;
+        posX.SetCurrentValue(NumericUpDown.ValueProperty, 1.5m);
+        Pump(100);
+        string displayedX = posX.GetVisualDescendants().OfType<TextBox>().First().Text ?? string.Empty;
+        Check("NumericUpDown formats decimals with dot under pt-BR locale", displayedX, "1.5");
+        Check("NumericUpDown uses invariant decimal separator", posX.NumberFormat?.NumberDecimalSeparator, ".");
+        Check("NumericUpDown disallows thousands grouping",
+            (posX.ParsingNumberStyle & System.Globalization.NumberStyles.AllowThousands) == 0, true);
+        var gridMenu = designerView.FindControl<MenuItem>("GridMenu")!;
+        gridMenu.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(MenuItem.SubmenuOpenedEvent));
+        string[] gridHeaders = gridMenu.Items.OfType<MenuItem>()
+            .Select(item => item.Header?.ToString() ?? string.Empty).ToArray();
+        Check("Grid menu formats 0.25 cm with dot under pt-BR locale",
+            gridHeaders.Contains("0.25 cm") && !gridHeaders.Any(h => h.Contains(',')), true);
+    }
+    finally
+    {
+        System.Globalization.CultureInfo.CurrentCulture = previousCulture;
+    }
+
     Console.WriteLine($"{graded} centimeter checks graded, {disagreed.Count} disagreed");
     vm.Designer.ShutDown();
     window.Close();

@@ -1,5 +1,6 @@
 <Application xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:glob="using:System.Globalization"
              x:Class="LabelForge.App.App"
              xmlns:local="using:LabelForge.App"
              RequestedThemeVariant="Default">
@@ -127,8 +128,12 @@
         <Style Selector="ComboBox">
             <Setter Property="CornerRadius" Value="3" />
         </Style>
+        <!-- Keep all numeric inputs aligned with the English UI's dot-decimal readouts and
+             rulers, and disallow thousands grouping so a stray comma never turns 1,5 into 15. -->
         <Style Selector="NumericUpDown">
             <Setter Property="CornerRadius" Value="3" />
+            <Setter Property="NumberFormat" Value="{x:Static glob:NumberFormatInfo.InvariantInfo}" />
+            <Setter Property="ParsingNumberStyle" Value="AllowLeadingWhite,AllowTrailingWhite,AllowLeadingSign,AllowDecimalPoint" />
         </Style>
         <Style Selector="Expander">
             <Setter Property="CornerRadius" Value="3" />

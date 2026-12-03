@@ -2860,7 +2860,8 @@ public partial class DesignerViewModel : ViewModelBase
         ScheduleRender();
         string kind = value.IsUserDefined ? "my media" : "media";
         StatusText = value.Continuous
-            ? $"Applied {kind} {value.PartNumber}: continuous {value.WidthMm / 10:0.###} cm roll, the length now follows the content"
+            ? FormattableString.Invariant(
+                $"Applied {kind} {value.PartNumber}: continuous {value.WidthMm / 10:0.###} cm roll, the length now follows the content")
             : value.Across > 1
                 ? $"Applied {kind} {value.PartNumber} ({value.DisplaySizeCm}), {value.Across} across the web"
                 : $"Applied {kind} {value.PartNumber} ({value.DisplaySizeCm})";
