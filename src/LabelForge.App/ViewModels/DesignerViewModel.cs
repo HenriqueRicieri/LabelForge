@@ -2791,10 +2791,92 @@ public partial class DesignerViewModel : ViewModelBase
         UpdatePrinterWarning();
     }
 
-    private void UpdatePrinterWarning() =>
-        PrinterWarning = SelectedPrinter is { IsAny: false } printer
-            ? string.Join("; ", printer.Validate(Document))
-            : string.Empty;
+    /// <summary>Structured Preflight findings produced by <see cref="Core.Checks.LabelChecks"/>.</summary>
+    public ObservableCollection<Core.Checks.LabelFinding> Findings { get; } = [];
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasFindings))]
+    [NotifyPropertyChangedFor(nameof(PreflightSummary))]
+    public partial int ErrorFindingCount { get; set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasFindings))]
+    [NotifyPropertyChangedFor(nameof(PreflightSummary))]
+    public partial int WarningFindingCount { get; set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasFindings))]
+    [NotifyPropertyChangedFor(nameof(PreflightSummary))]
+    public partial int InfoFindingCount { get; set; }
+
+    public bool HasFindings => ErrorFindingCount + WarningFindingCount + InfoFindingCount > 0;
+
+    public string PreflightSummary
+    {
+        get
+        {
+            var parts = new List<string>(3);
+            if (ErrorFindingCount > 0)
+            {
+                parts.Add(ErrorFindingCount == 1 ? "1 error" : $"{ErrorFindingCount} errors");
+            }
+
+            if (WarningFindingCount > 0)
+            {
+                parts.Add(WarningFindingCount == 1 ? "1 warning" : $"{WarningFindingCount} warnings");
+            }
+
+            if (InfoFindingCount > 0)
+            {
+                parts.Add($"{InfoFindingCount} info");
+            }
+
+            return parts.Count > 0 ? string.Join(" · ", parts) : "Preflight OK";
+        }
+    }
+
+    private void RefreshFindings()
+    {
+        IReadOnlyList<Core.Checks.LabelFinding> all = Core.Checks.LabelChecks.Run(
+            Document,
+            new Core.Checks.LabelCheckOptions(SelectedFieldCatalog, SelectedPrinter, IncludeAdvisoryChecks: true));
+
+        Findings.Clear();
+        int errors = 0;
+        int warnings = 0;
+        int infos = 0;
+        foreach (Core.Checks.LabelFinding finding in all
+                     .OrderByDescending(f => f.Severity))
+        {
+            Findings.Add(finding);
+            switch (finding.Severity)
+            {
+                case Core.Checks.FindingSeverity.Error:
+                    errors++;
+                    break;
+                case Core.Checks.FindingSeverity.Warning:
+                    warnings++;
+                    break;
+                default:
+                    infos++;
+                    break;
+            }
+        }
+
+        ErrorFindingCount = errors;
+        WarningFindingCount = warnings;
+        InfoFindingCount = infos;
+        UpdateValidationWarning(all);
+        UnknownFieldWarning = Core.Checks.LabelChecks.FormatUnknownFieldSummary(Document, SelectedFieldCatalog);
+        PrinterWarning = string.Join(
+            "; ",
+            all.Where(f => f.Code is Core.Checks.FindingCodes.PrinterDensity
+                    or Core.Checks.FindingCodes.PrinterHeadWidth
+                    or Core.Checks.FindingCodes.PrinterFirmware)
+                .Select(f => f.Message));
+    }
+
+    private void UpdatePrinterWarning() => RefreshFindings();
 
     partial void OnWidthMmChanged(decimal value)
     {
@@ -3205,129 +3287,11 @@ public partial class DesignerViewModel : ViewModelBase
         OnPropertyChanged(nameof(HasRecentFiles));
     }
 
-    /// <summary>Every visible barcode whose data cannot be encoded, each described for
-    /// display ("Barcode 'Name': reason"). Empty when all barcodes are fine.</summary>
-    private List<string> CollectBarcodeProblems()
-    {
-        var problems = new List<string>();
-        foreach (BarcodeElement barcode in Document.Elements.OfType<BarcodeElement>().Where(b => b.IsVisible))
-        {
-            if (Core.Zpl.BarcodeValidator.Validate(barcode, Document.Markers) is { } warning)
-            {
-                string name = string.IsNullOrEmpty(barcode.Name) ? barcode.Symbology.ToString() : barcode.Name;
-                problems.Add($"Barcode '{name}': {warning}");
-            }
-        }
-
-        return problems;
-    }
-
-    /// <summary>
-    /// Symbols whose quiet zone is not clear: the blank margin a scanner needs to find
-    /// the symbol at all. Reported separately from encoding problems because it is a
-    /// different kind of failure. Un-encodable data produces no barcode; a crowded quiet
-    /// zone produces one that looks perfect and does not scan.
-    /// </summary>
-    private List<string> CollectQuietZoneProblems()
-    {
-        var problems = new List<string>();
-
-        // One line per symbol, not per intruder: three neighbours crowding one barcode is
-        // one thing to fix, and listing it three times would bury the other symbols.
-        foreach (var group in QuietZoneChecker.Check(Document).GroupBy(f => f.Code))
-        {
-            string name = DisplayName(group.Key);
-            string[] intruders = group
-                .Where(f => f.Intruder is not null)
-                .Select(f => DisplayName(f.Intruder!))
-                .Distinct()
-                .ToArray();
-
-            if (intruders.Length > 0)
-            {
-                problems.Add(
-                    $"Quiet zone of '{name}' is crowded by {string.Join(", ", intruders.Select(i => $"'{i}'"))}: "
-                    + "a scanner needs that margin blank to find the symbol.");
-            }
-
-            if (group.Any(f => f.Intruder is null))
-            {
-                problems.Add(
-                    $"Quiet zone of '{name}' runs off the label: move it in so the blank "
-                    + "margin fits on the stock.");
-            }
-        }
-
-        return problems;
-    }
-
-    /// <summary>
-    /// GS1 payloads whose structure will not read back as written.
-    ///
-    /// Kept apart from the encoding problems because it is a different failure. Data that
-    /// cannot be encoded produces no barcode; a payload missing a separator produces one
-    /// that scans perfectly and returns the wrong value, which is why it has to be said
-    /// out loud rather than left to whoever reads the label later.
-    /// </summary>
-    private List<string> CollectGs1Problems()
-    {
-        var problems = new List<string>();
-        foreach (BarcodeElement barcode in Document.Elements
-                     .OfType<BarcodeElement>()
-                     .Where(b => b.IsVisible &&
-                                 b.Symbology == BarcodeSymbology.Code128 &&
-                                 Core.Zpl.Gs1Payload.IsGs1(b.Data)))
-        {
-            foreach (string problem in Core.Zpl.Gs1Payload.Read(barcode.Data).Problems)
-            {
-                problems.Add($"GS1 barcode '{DisplayName(barcode)}': {problem}");
-            }
-        }
-
-        return problems;
-    }
-
-    /// <summary>
-    /// Markers this label uses that its field catalog does not list.
-    ///
-    /// The failure being caught is a quiet one: a marker the filling system does not
-    /// recognise is not rejected anywhere, it is simply left alone, so the label prints
-    /// the marker text itself. Nothing errors and the roll comes out wrong.
-    /// </summary>
-    private List<string> CollectUnknownFieldProblems()
-    {
-        IReadOnlyList<Core.Fields.UnknownField> unknown =
-            Core.Fields.UnknownFieldCheck.Check(Document, SelectedFieldCatalog);
-        if (unknown.Count == 0)
-        {
-            return [];
-        }
-
-        string catalog = $"'{SelectedFieldCatalog?.Name}'";
-        return
-        [
-            unknown.Count == 1
-                ? $"{Describe(unknown[0])} is not in {catalog}, so it will print as written instead of being filled in."
-                : $"{unknown.Count} markers are not in {catalog}, so they will print as written instead of being filled in: "
-                  + string.Join(", ", unknown.Select(Describe)),
-        ];
-
-        static string Describe(Core.Fields.UnknownField field) =>
-            field.Suggestion is null
-                ? $"'{field.Name}'"
-                : $"'{field.Name}' (did you mean {field.Suggestion}?)";
-    }
-
     /// <summary>Refreshes the document-wide validation summary shown near the canvas, so
     /// a barcode that will not encode or will not scan is visible even when it is not
     /// selected.</summary>
-    private void UpdateValidationWarning(IReadOnlyList<string> problems) =>
-        ValidationWarning = problems.Count switch
-        {
-            0 => string.Empty,
-            1 => problems[0],
-            _ => $"{problems.Count} things need attention: {string.Join("; ", problems)}",
-        };
+    private void UpdateValidationWarning(IReadOnlyList<Core.Checks.LabelFinding> findings) =>
+        ValidationWarning = Core.Checks.LabelChecks.FormatValidationSummary(findings);
 
     /// <summary>
     /// Puts a message on the status line and protects it from the render's size readout.
@@ -3596,15 +3560,13 @@ public partial class DesignerViewModel : ViewModelBase
             // reason, so those are collected even mid-gesture; the rest waits for the edit
             // to be finished.
             bool renderFailed = result is not null && (result.Errors.Count > 0 || !result.HasImage);
-            List<string> barcodeProblems = !live || renderFailed
-                ? CollectBarcodeProblems()
+            IReadOnlyList<Core.Checks.LabelFinding> barcodeFindings = !live || renderFailed
+                ? Core.Checks.LabelChecks.RunBarcodeDataOnly(Document)
                 : [];
 
             if (!live)
             {
-                UpdateValidationWarning(
-                    [.. barcodeProblems, .. CollectGs1Problems(), .. CollectQuietZoneProblems()]);
-                UnknownFieldWarning = string.Join(" ", CollectUnknownFieldProblems());
+                RefreshFindings();
             }
 
             // On a failed or empty render, lead with a specific diagnosis when a
@@ -3613,9 +3575,9 @@ public partial class DesignerViewModel : ViewModelBase
             var diagnosis = new List<string>(2);
             if (result is not null)
             {
-                if (renderFailed && barcodeProblems.Count > 0)
+                if (renderFailed && barcodeFindings.Count > 0)
                 {
-                    diagnosis.Add(barcodeProblems[0]);
+                    diagnosis.Add(barcodeFindings[0].Message);
                 }
 
                 if (result.Errors.Count > 0)
@@ -3647,70 +3609,12 @@ public partial class DesignerViewModel : ViewModelBase
         }
     }
 
-    /// <summary>One line summarizing elements off the label ("will not print"), elements
-    /// crossing its right/bottom edge ("will be clipped"), and elements deliberately kept
-    /// out of the print; empty when none. The deliberate ones are phrased as a statement
-    /// rather than a warning, because the user asked for them.</summary>
     private static string DescribePlacement(
-        IReadOnlyList<(Element Element, PlacementStatus Status)> offLabel)
-    {
-        var outside = offLabel.Where(t => t.Status == PlacementStatus.NotPrintable).ToList();
-        var clipped = offLabel.Where(t => t.Status == PlacementStatus.Clipped).ToList();
-        var suppressed = offLabel.Where(t => t.Status == PlacementStatus.Suppressed).ToList();
-
-        var parts = new List<string>(3);
-        if (outside.Count == 1)
-        {
-            parts.Add($"'{DisplayName(outside[0].Element)}' is outside the label and will not print");
-        }
-        else if (outside.Count > 1)
-        {
-            parts.Add($"{outside.Count} elements are outside the label and will not print");
-        }
-
-        if (clipped.Count == 1)
-        {
-            parts.Add($"'{DisplayName(clipped[0].Element)}' extends past the label edge and will be clipped");
-        }
-        else if (clipped.Count > 1)
-        {
-            parts.Add($"{clipped.Count} elements extend past the label edge and will be clipped");
-        }
-
-        if (suppressed.Count == 1)
-        {
-            parts.Add($"'{DisplayName(suppressed[0].Element)}' is set not to print");
-        }
-        else if (suppressed.Count > 1)
-        {
-            parts.Add($"{suppressed.Count} elements are set not to print");
-        }
-
-        return string.Join("; ", parts);
-    }
+        IReadOnlyList<(Element Element, PlacementStatus Status)> offLabel) =>
+        Core.Checks.LabelChecks.FormatPlacementSummary(offLabel);
 
     /// <summary>What an unnamed element is called, in the outline and in the placement
-    /// warnings alike. A white shape says so: it paints the stock clear, so it draws
-    /// nothing the eye can find, and the outline is where someone goes looking for it.</summary>
-    private static string DisplayName(Element element) =>
-        !string.IsNullOrEmpty(element.Name) ? element.Name : element switch
-        {
-            TextElement => "Text",
-            BarcodeElement => "Barcode",
-            QrCodeElement => "QR code",
-            DataMatrixElement => "Data Matrix",
-            Pdf417Element => "PDF417",
-            ImageElement => "Image",
-            LineElement { IsWhite: true } => "White line",
-            LineElement => "Line",
-            BoxElement { IsWhite: true } => "White box",
-            BoxElement => "Box",
-            EllipseElement { IsWhite: true } => "White ellipse",
-            EllipseElement e when e.WidthDots == e.HeightDots => "Circle",
-            EllipseElement => "Ellipse",
-            DiagonalLineElement { IsWhite: true } => "White diagonal",
-            DiagonalLineElement => "Diagonal line",
-            _ => "Element",
-        };
+    /// warnings alike.</summary>
+    private static string DisplayName(Element element) => Core.Checks.LabelChecks.ElementDisplayName(element);
 
 }
