@@ -20,6 +20,8 @@ public enum FindingSeverity
 public static class FindingCodes
 {
     public const string BarcodeData = "barcode.data";
+    public const string BarcodeDecodeFailed = "barcode.decode.failed";
+    public const string BarcodeDecodeMismatch = "barcode.decode.mismatch";
     public const string Gs1Structure = "gs1.structure";
     public const string QuietZoneCrowded = "quietzone.crowded";
     public const string QuietZoneOffLabel = "quietzone.offlabel";

@@ -2964,6 +2964,34 @@ public partial class DesignerViewModel : ViewModelBase
     /// <summary>View rows for the Designer's Preflight tab.</summary>
     public ObservableCollection<PreflightItemViewModel> PreflightItems { get; } = [];
 
+    /// <summary>Latest opt-in offline barcode bitmap decode results (cleared on edit).</summary>
+    public ObservableCollection<Core.Checks.BarcodeDecodeItem> BarcodeDecodeItems { get; } = [];
+
+    private IReadOnlyList<Core.Checks.LabelFinding> _decodeFindings = [];
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasBarcodeDecodeResults))]
+    public partial string BarcodeDecodeSummary { get; set; } = string.Empty;
+
+    public bool HasBarcodeDecodeResults => !string.IsNullOrEmpty(BarcodeDecodeSummary);
+
+    public string BarcodeDecodeScopeNote => Core.Checks.BarcodeDecodeCheck.ScopeNote;
+
+    [RelayCommand]
+    private void VerifyBarcodes()
+    {
+        Core.Checks.BarcodeDecodeReport report = Core.Checks.BarcodeDecodeCheck.Run(Document, _renderer);
+        BarcodeDecodeItems.Clear();
+        foreach (Core.Checks.BarcodeDecodeItem item in report.Items)
+        {
+            BarcodeDecodeItems.Add(item);
+        }
+
+        _decodeFindings = report.Findings;
+        BarcodeDecodeSummary = report.Summary;
+        RebuildFindingsList();
+    }
+
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasFindings))]
     [NotifyPropertyChangedFor(nameof(PreflightSummary))]
@@ -3007,9 +3035,24 @@ public partial class DesignerViewModel : ViewModelBase
 
     private void RefreshFindings()
     {
-        IReadOnlyList<Core.Checks.LabelFinding> all = Core.Checks.LabelChecks.Run(
+        if (_decodeFindings.Count > 0 || BarcodeDecodeItems.Count > 0 || !string.IsNullOrEmpty(BarcodeDecodeSummary))
+        {
+            _decodeFindings = [];
+            BarcodeDecodeItems.Clear();
+            BarcodeDecodeSummary = string.Empty;
+        }
+
+        RebuildFindingsList();
+    }
+
+    private void RebuildFindingsList()
+    {
+        IReadOnlyList<Core.Checks.LabelFinding> baseFindings = Core.Checks.LabelChecks.Run(
             Document,
             new Core.Checks.LabelCheckOptions(SelectedFieldCatalog, SelectedPrinter, IncludeAdvisoryChecks: true));
+        IReadOnlyList<Core.Checks.LabelFinding> all = _decodeFindings.Count == 0
+            ? baseFindings
+            : [.. baseFindings, .. _decodeFindings];
 
         Findings.Clear();
         PreflightItems.Clear();

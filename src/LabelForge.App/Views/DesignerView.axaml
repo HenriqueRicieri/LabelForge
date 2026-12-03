@@ -1,6 +1,7 @@
 ﻿<UserControl xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="using:LabelForge.App.ViewModels"
+        xmlns:checks="using:LabelForge.Core.Checks"
         xmlns:controls="using:LabelForge.App.Controls"
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
@@ -1185,6 +1186,36 @@
                         <ScrollViewer Name="PreflightScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                             <StackPanel Spacing="8" Margin="12">
                                 <TextBlock Text="{Binding PreflightSummary}" FontWeight="SemiBold" FontSize="12" />
+                                <StackPanel Spacing="4">
+                                    <Button Name="VerifyBarcodesButton"
+                                            Content="Verify barcodes (decode check)"
+                                            Command="{Binding VerifyBarcodesCommand}"
+                                            HorizontalAlignment="Left"
+                                            Padding="10,4"
+                                            FontSize="12" />
+                                    <TextBlock Text="{Binding BarcodeDecodeScopeNote}"
+                                               TextWrapping="Wrap"
+                                               FontSize="11"
+                                               Opacity="0.6" />
+                                    <TextBlock Text="{Binding BarcodeDecodeSummary}"
+                                               IsVisible="{Binding HasBarcodeDecodeResults}"
+                                               FontWeight="SemiBold"
+                                               FontSize="12"
+                                               Margin="0,2,0,0" />
+                                    <ItemsControl ItemsSource="{Binding BarcodeDecodeItems}"
+                                                  IsVisible="{Binding HasBarcodeDecodeResults}">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate x:DataType="checks:BarcodeDecodeItem">
+                                                <Border Padding="6,4" Margin="0,0,0,4" CornerRadius="3"
+                                                        BorderThickness="1" BorderBrush="{DynamicResource SystemControlForegroundBaseLowBrush}">
+                                                    <StackPanel Spacing="1">
+                                                        <TextBlock Text="{Binding Message}" TextWrapping="Wrap" FontSize="11" />
+                                                    </StackPanel>
+                                                </Border>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </StackPanel>
                                 <TextBlock Text="No issues found. All preflight checks passed."
                                            IsVisible="{Binding !HasFindings}" TextWrapping="Wrap" Opacity="0.65" />
                                 <ItemsControl Name="PreflightList" ItemsSource="{Binding PreflightItems}">
