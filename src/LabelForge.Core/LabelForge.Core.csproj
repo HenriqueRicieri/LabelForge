@@ -12,6 +12,7 @@
 
   <ItemGroup>
     <EmbeddedResource Include="Media\zebra-media-catalog.json" />
+    <EmbeddedResource Include="Zpl\gs1-ai-catalog.json" />
 
     <!-- The typeface the preview draws ZPL's scalable font 0 with. Embedded rather than
          left to the machine: see Rendering/PreviewFont. SIL OFL 1.1, notice in

@@ -104,6 +104,15 @@ notices for their native libraries.
   Copyright 2020 The Inter Project Authors. The upstream [OFL 1.1 text](licenses/Inter-OFL.txt)
   includes the 2016-2020 copyright notice and Inter name information.
 
+## Bundled reference data
+
+- GS1 Barcode Syntax Dictionary (release `2026-01-27`,
+  [gs1/gs1-syntax-dictionary](https://github.com/gs1/gs1-syntax-dictionary)) is used by
+  `scripts/export_gs1_catalog.py` to generate the embedded Application Identifier table
+  `src/LabelForge.Core/Zpl/gs1-ai-catalog.json`. Copyright (c) 2020-2021 BWIPP project,
+  Copyright (c) 2020-2021 Zint Project, Copyright (c) 2021-2025 GS1 AISBL; licensed under
+  [Apache-2.0](licenses/Apache-2.0.txt).
+
 ## ImageSharp 3.1.12
 
 LabelForge redistributes this version under Apache-2.0. It is pulled transitively

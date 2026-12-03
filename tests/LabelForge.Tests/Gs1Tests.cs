@@ -132,15 +132,49 @@ public sealed class Gs1Tests
         Assert.Contains(read.Problems, p => p.Contains("(01)", StringComparison.Ordinal));
     }
 
-    /// <summary>An identifier outside the working set is reported, not refused: the
-    /// standard runs to hundreds and a payload using one still prints.</summary>
+    /// <summary>An identifier outside the GS1 standard is reported, not refused:
+    /// private or future identifiers still read and still print.</summary>
     [Fact]
     public void Read_ReportsAnIdentifierItDoesNotKnow()
     {
-        Gs1Reading read = Gs1Payload.Read(">;>89912345");
+        // AI 89 is unallocated in the GS1 General Specifications (91-99 are company-internal).
+        Gs1Reading read = Gs1Payload.Read(">;>88912345");
 
         Assert.NotEmpty(read.Fields);
         Assert.Contains(read.Problems, p => p.Contains("not an identifier", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void Catalog_PinsGeneratedGs1SyntaxDictionaryRelease()
+    {
+        Assert.Equal("2026-01-27", Gs1Catalog.SourceRelease);
+        Assert.Contains("2026-01-27", Gs1Catalog.Specification, StringComparison.Ordinal);
+        Assert.True(Gs1Catalog.All.Count >= 500, $"Expected generated full AI table, got {Gs1Catalog.All.Count}");
+        Assert.NotNull(Gs1Catalog.Find("99"));
+        Assert.Null(Gs1Catalog.Find("89"));
+    }
+
+    [Fact]
+    public void Read_ValidatesCheckDigitDateAndPairAssociations()
+    {
+        // Bad GTIN check digit (should end in 5, not 9).
+        Gs1Reading badCheck = Gs1Payload.Read(">;>80107891234567899");
+        Assert.Contains(badCheck.Problems, p => p.Contains("check digit", StringComparison.OrdinalIgnoreCase));
+
+        // Expiry date (17) allows DD=00 (yymmd0), rejects month 13 and day 32.
+        Gs1Reading validMonthEnd = Gs1Payload.Read(">;>8010789123456789517260200");
+        Assert.Empty(validMonthEnd.Problems);
+
+        Gs1Reading badDate = Gs1Payload.Read(">;>8010789123456789517261301");
+        Assert.Contains(badDate.Problems, p => p.Contains("invalid date", StringComparison.OrdinalIgnoreCase));
+
+        // Mandatory association: (10) Batch/Lot requires (01)/(02)/(03)/(8006)/(8026).
+        Gs1Reading missingReq = Gs1Payload.Read(">;>810LOTE42");
+        Assert.Contains(missingReq.Problems, p => p.Contains("requires", StringComparison.OrdinalIgnoreCase));
+
+        // Mutual exclusion: (01) GTIN and (02) Contained GTIN cannot be combined.
+        Gs1Reading excluded = Gs1Payload.Read(">;>8010789123456789502078912345678953705");
+        Assert.Contains(excluded.Problems, p => p.Contains("cannot be combined", StringComparison.OrdinalIgnoreCase));
     }
 
     /// <summary>A template marker in place of a value is normal on a designed label and

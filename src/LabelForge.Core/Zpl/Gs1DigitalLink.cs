@@ -397,7 +397,19 @@ public static class Gs1DigitalLink
                         $"({field.Code}) check digit is invalid (expected {expected}, got {actual}).");
                 }
             }
+            else if (ai.CheckDigitIndex >= 1)
+            {
+                Gs1Catalog.ValidateFieldRules(ai, field.Value, problems);
+                continue;
+            }
+
+            if (ai.DateFormat is not null)
+            {
+                Gs1Catalog.ValidateFieldRules(ai, field.Value, problems);
+            }
         }
+
+        Gs1Catalog.ValidateAssociations(fields, problems);
     }
 
     private static bool IsAiCodeSyntax(string text) =>

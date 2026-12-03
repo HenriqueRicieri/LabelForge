@@ -498,14 +498,24 @@ public static class Gs1Payload
                     problems.Add(
                         $"({code}) should carry {fixedAi.Length} characters and carries {value.Length}.");
                 }
+                else if (ai is { IsVariableLength: true, ExactLength: > 0 } exactAi && value.Length != exactAi.ExactLength)
+                {
+                    problems.Add(
+                        $"({code}) should carry {exactAi.ExactLength} characters and carries {value.Length}.");
+                }
 
                 if (ai is { NumericOnly: true } && !value.All(char.IsAsciiDigit))
                 {
                     problems.Add($"({code}) should be digits only.");
                 }
+                else if (ai is not null)
+                {
+                    Gs1Catalog.ValidateFieldRules(ai, value, problems);
+                }
             }
         }
 
+        Gs1Catalog.ValidateAssociations(fields, problems);
         return new Gs1Reading(fields, problems);
     }
 
