@@ -15,9 +15,9 @@ dependency.
 
 Working desktop application under active development. The visual designer, offline ZPL viewer,
 printing (TCP 9100 and Windows spooler), and ZPL/PNG/PDF export paths are implemented and covered
-by over 1,400 automated tests plus a headless Avalonia E2E harness across nine CI jobs.
+by over 1,500 automated tests plus a headless Avalonia E2E harness across nine CI jobs.
 
-Windows packaging via Velopack is implemented (last tagged release `v0.3.0`, targeting `0.4.0`).
+Windows packaging via Velopack is automated via GitHub Releases (latest release `v0.5.0`).
 Physical printer output remains unverified because hardware is unavailable locally. See
 [Project status](docs/STATUS.md) for verification details, [Feature reference](docs/FEATURES.md)
 for the complete capability breakdown, [Release validation](docs/RELEASE-VALIDATION.md)

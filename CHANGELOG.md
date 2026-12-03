@@ -1,10 +1,8 @@
 # Changelog
 
 User-visible changes on `main` since `v0.3.0`, updated through 2026-12-02.
-The current candidate targets `0.4.0`; these changes have not yet been
-published as a release.
 
-## Unreleased
+## 0.5.0 (2026-12-02)
 
 ### Polish, diagnostics and release automation
 
