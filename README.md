@@ -148,6 +148,12 @@ Headless checks do not establish native display scaling or physical output.
 The optional private corpus adds local cases, so CI and local totals differ.
 See [Project status](docs/STATUS.md) for the dated verification baseline.
 
+## Security, privacy and code signing
+
+LabelForge runs offline by default with zero telemetry. See [SECURITY.md](SECURITY.md) for the
+vulnerability reporting process, privacy policy, and SignPath Foundation code signing policy, and
+[docs/CODE-SIGNING.md](docs/CODE-SIGNING.md) for release signing setup and verification commands.
+
 ## License
 
 Released under the MIT License. See LICENSE for the full text, and THIRD-PARTY-NOTICES.md for the

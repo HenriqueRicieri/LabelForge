@@ -78,7 +78,122 @@ jobs:
           $toolsDir = Join-Path $HOME '.dotnet/tools'
           $toolsDir | Out-File -FilePath $env:GITHUB_PATH -Append -Encoding utf8
 
-      - name: Pack Windows installer and portable archive
+      - name: Check SignPath code signing configuration
+        id: signpath
+        shell: pwsh
+        env:
+          SIGNPATH_ORG: ${{ secrets.SIGNPATH_ORGANIZATION_ID }}
+          SIGNPATH_TOKEN: ${{ secrets.SIGNPATH_API_TOKEN }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $enabled = (-not [string]::IsNullOrWhiteSpace($env:SIGNPATH_ORG)) -and (-not [string]::IsNullOrWhiteSpace($env:SIGNPATH_TOKEN))
+          $enabledStr = if ($enabled) { 'true' } else { 'false' }
+          "enabled=$enabledStr" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          if ($enabled) {
+            Write-Host "SignPath code signing is configured and will run for this release."
+          } else {
+            Write-Host "SignPath secrets not configured; packaging unsigned artifacts (see docs/CODE-SIGNING.md)."
+          }
+
+      - name: Publish Windows binaries (pre-signing)
+        if: steps.signpath.outputs.enabled == 'true'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          & ./scripts/pack-windows.ps1 -Version '${{ steps.version.outputs.value }}' -SkipPack
+          $stageDir = 'artifacts/sign-stage/binaries'
+          if (Test-Path -LiteralPath $stageDir) { Remove-Item -LiteralPath $stageDir -Recurse -Force }
+          New-Item -ItemType Directory -Path $stageDir -Force | Out-Null
+          Copy-Item -LiteralPath 'artifacts/publish/win-x64/LabelForge.App.exe' -Destination $stageDir
+          Copy-Item -LiteralPath 'artifacts/publish/win-x64/LabelForge.Mcp.exe' -Destination $stageDir
+
+      - name: Upload unsigned application binaries for SignPath
+        if: steps.signpath.outputs.enabled == 'true'
+        id: upload_unsigned_binaries
+        uses: actions/upload-artifact@v4
+        with:
+          name: unsigned-binaries-${{ steps.version.outputs.value }}
+          path: |
+            artifacts/sign-stage/binaries/LabelForge.App.exe
+            artifacts/sign-stage/binaries/LabelForge.Mcp.exe
+          retention-days: 1
+
+      - name: Sign application binaries via SignPath
+        if: steps.signpath.outputs.enabled == 'true'
+        uses: signpath/github-action-submit-signing-request@v3
+        with:
+          api-token: '${{ secrets.SIGNPATH_API_TOKEN }}'
+          organization-id: '${{ secrets.SIGNPATH_ORGANIZATION_ID }}'
+          project-slug: "${{ vars.SIGNPATH_PROJECT_SLUG || 'labelforge' }}"
+          signing-policy-slug: "${{ vars.SIGNPATH_SIGNING_POLICY_SLUG || 'release-signing' }}"
+          artifact-configuration-slug: "${{ vars.SIGNPATH_BINARIES_ARTIFACT_CONFIG || 'windows-binaries' }}"
+          github-artifact-id: '${{ steps.upload_unsigned_binaries.outputs.artifact-id }}'
+          wait-for-completion: true
+          output-artifact-directory: 'artifacts/signed-binaries'
+
+      - name: Apply and verify signed application binaries
+        if: steps.signpath.outputs.enabled == 'true'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $signedFiles = Get-ChildItem -LiteralPath 'artifacts/signed-binaries' -Recurse -File -Filter '*.exe'
+          foreach ($exeName in @('LabelForge.App.exe', 'LabelForge.Mcp.exe')) {
+            $match = $signedFiles | Where-Object { $_.Name -eq $exeName } | Select-Object -First 1
+            if (-not $match) { throw "Signed binary '$exeName' not found in artifacts/signed-binaries." }
+            $sig = Get-AuthenticodeSignature -FilePath $match.FullName
+            if ($sig.Status -ne 'Valid') { throw "Authenticode verification failed for $($match.Name): $($sig.Status) ($($sig.StatusMessage))" }
+            Copy-Item -LiteralPath $match.FullName -Destination (Join-Path 'artifacts/publish/win-x64' $exeName) -Force
+            Write-Host "Verified signed binary: $exeName ($($sig.SignerCertificate.Subject))"
+          }
+
+      - name: Pack Windows installer and portable archive (signed binaries)
+        if: steps.signpath.outputs.enabled == 'true'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $outDir = 'artifacts/release-out'
+          if (Test-Path -LiteralPath $outDir) {
+            Remove-Item -LiteralPath $outDir -Recurse -Force
+          }
+          & ./scripts/pack-windows.ps1 -Version '${{ steps.version.outputs.value }}' -OutputDirectory $outDir -SkipPublish
+
+      - name: Upload unsigned installer for SignPath
+        if: steps.signpath.outputs.enabled == 'true'
+        id: upload_unsigned_installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: unsigned-installer-${{ steps.version.outputs.value }}
+          path: artifacts/release-out/LabelForge-win-Setup.exe
+          archive: false
+          retention-days: 1
+
+      - name: Sign Windows installer via SignPath
+        if: steps.signpath.outputs.enabled == 'true'
+        uses: signpath/github-action-submit-signing-request@v3
+        with:
+          api-token: '${{ secrets.SIGNPATH_API_TOKEN }}'
+          organization-id: '${{ secrets.SIGNPATH_ORGANIZATION_ID }}'
+          project-slug: "${{ vars.SIGNPATH_PROJECT_SLUG || 'labelforge' }}"
+          signing-policy-slug: "${{ vars.SIGNPATH_SIGNING_POLICY_SLUG || 'release-signing' }}"
+          artifact-configuration-slug: "${{ vars.SIGNPATH_INSTALLER_ARTIFACT_CONFIG || 'windows-installer' }}"
+          github-artifact-id: '${{ steps.upload_unsigned_installer.outputs.artifact-id }}'
+          wait-for-completion: true
+          output-artifact-directory: 'artifacts/signed-installer'
+
+      - name: Apply and verify signed installer
+        if: steps.signpath.outputs.enabled == 'true'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $signedSetup = Get-ChildItem -LiteralPath 'artifacts/signed-installer' -Recurse -File -Filter '*.exe' | Select-Object -First 1
+          if (-not $signedSetup) { throw "Signed installer not found in artifacts/signed-installer." }
+          $sig = Get-AuthenticodeSignature -FilePath $signedSetup.FullName
+          if ($sig.Status -ne 'Valid') { throw "Authenticode verification failed for $($signedSetup.Name): $($sig.Status) ($($sig.StatusMessage))" }
+          Copy-Item -LiteralPath $signedSetup.FullName -Destination 'artifacts/release-out/LabelForge-win-Setup.exe' -Force
+          Write-Host "Verified signed installer: LabelForge-win-Setup.exe ($($sig.SignerCertificate.Subject))"
+
+      - name: Pack Windows installer and portable archive (unsigned fallback)
+        if: steps.signpath.outputs.enabled != 'true'
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'

@@ -4,12 +4,18 @@
 #   dotnet tool install --global vpk --version 1.2.0
 #
 # Usage:
-#   powershell -ExecutionPolicy Bypass -File scripts\pack-windows.ps1 [-Version x.y.z] [-OutputDirectory path]
+#   powershell -ExecutionPolicy Bypass -File scripts\pack-windows.ps1 [-Version x.y.z] [-OutputDirectory path] [-SkipPack] [-SkipPublish]
 #
 # Output: artifacts\releases\LabelForge-win-Setup.exe (plus the update packages
 # Velopack uses for delta auto-updates once a distribution feed exists).
 
-param([string]$Version, [string]$OutputDirectory, [string]$VelopackDirectory)
+param(
+    [string]$Version,
+    [string]$OutputDirectory,
+    [string]$VelopackDirectory,
+    [switch]$SkipPack,
+    [switch]$SkipPublish
+)
 
 $ErrorActionPreference = "Stop"
 $root = Split-Path $PSScriptRoot -Parent
@@ -32,21 +38,36 @@ $releaseDir = if ([string]::IsNullOrWhiteSpace($OutputDirectory)) {
     Join-Path $root $OutputDirectory
 }
 
-if (Test-Path -LiteralPath $publishDir) {
-    Remove-Item -LiteralPath $publishDir -Recurse -Force
+if ($SkipPack -and $SkipPublish) {
+    throw "Cannot specify both -SkipPack and -SkipPublish."
 }
 
-Write-Host "Publishing self-contained win-x64 build..."
-dotnet publish $projectPath `
-    -c Release -r win-x64 --self-contained true -p:Version=$Version -o $publishDir
-if ($LASTEXITCODE -ne 0) { throw "dotnet publish failed" }
+if (-not $SkipPublish) {
+    if (Test-Path -LiteralPath $publishDir) {
+        Remove-Item -LiteralPath $publishDir -Recurse -Force
+    }
 
-Write-Host "Publishing companion LabelForge.Mcp stdio server..."
-dotnet publish $mcpProjectPath `
-    -c Release -r win-x64 --self-contained true -p:Version=$Version -o $publishDir
-if ($LASTEXITCODE -ne 0) { throw "dotnet publish (LabelForge.Mcp) failed" }
+    Write-Host "Publishing self-contained win-x64 build..."
+    dotnet publish $projectPath `
+        -c Release -r win-x64 --self-contained true -p:Version=$Version -o $publishDir
+    if ($LASTEXITCODE -ne 0) { throw "dotnet publish failed" }
+
+    Write-Host "Publishing companion LabelForge.Mcp stdio server..."
+    dotnet publish $mcpProjectPath `
+        -c Release -r win-x64 --self-contained true -p:Version=$Version -o $publishDir
+    if ($LASTEXITCODE -ne 0) { throw "dotnet publish (LabelForge.Mcp) failed" }
+} else {
+    if (-not (Test-Path -LiteralPath (Join-Path $publishDir "LabelForge.App.exe"))) {
+        throw "Missing published binaries in $publishDir. Run without -SkipPublish first."
+    }
+}
 
 & (Join-Path $PSScriptRoot 'check-third-party-notices.ps1') -PublishDirectory $publishDir
+
+if ($SkipPack) {
+    Write-Host "Publish complete (packaging skipped). Binaries at: $publishDir"
+    return
+}
 
 # Shown by Setup while it installs; regenerate with make-installer-splash.ps1.
 $splashImage = Join-Path $PSScriptRoot "installer-splash.png"
