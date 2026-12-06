@@ -13,7 +13,8 @@ LabelForge is prepared for free open-source Authenticode signing through
   `windows-latest` with `-warnaserror`, full unit tests, native QA self-check, and bundled
   notice verification (`check-third-party-notices.ps1` and `check-velopack-notices.ps1`).
 - **Public releases**: Automated GitHub Releases published from `v*` tags on `main`
-  (`v0.5.0`, `v0.6.0`, `v0.7.0`, `v0.8.0`).
+  (`v0.5.0`, `v0.6.0`, `v0.7.0`, `v0.8.0`, `v0.9.0`), with the SignPath Foundation notice
+  embedded in generated GitHub Release notes.
 
 ## SignPath onboarding steps
 

@@ -29,26 +29,38 @@ for history, and [Documentation](docs/README.md) for the full index.
 
 - **Visual label designer**: Drafting-table workspace with centimeter rulers, pasteboard,
   alignment guides, smart snapping, optional design grid, groups, multi-select transforms,
-  z-order management, cross-window clipboard, snapshot undo/redo, light and dark themes, and a
-  live offline preview rendered off the UI thread.
-- **Elements, barcodes and graphics**: Text (Zebra scalable font 0 and bitmap fonts A-H), linear
-  barcodes (Code 128, Code 39, EAN-13, UPC-A, ITF-14) with GS1-128 AI parsing and quiet-zone
-  checking, 2D codes (QR, Data Matrix, PDF417), shapes, lines, and 1-bit dithered images
-  (embedded as `^GF` or deduplicated via `~DG`/`^XG`).
-- **Offline ZPL viewer and import**: Syntax-highlighted ZPL editor with live offline rendering,
-  auto-sizing from `^PW`/`^LL`, multi-label file navigation, diagnostics for unsupported commands,
-  `File > Import ZPL` back into editable designer elements, and graphics extraction from existing
-  ZPL files.
-- **Templates, variables and data**: Auto-discovered `##MARKER##` placeholders (or custom
-  delimiters), counters (`^SN` serialization or host-expanded jobs), PC and printer-clock (`^FC`)
-  date/time variables, imported field catalogs and script signature completion, plus per-label
-  job settings (`^PQ`, `^MD`, `^PR`).
-- **Media, export and printing**: Built-in catalog of 797 Zebra media specs plus custom presets,
-  203/300/600 dpi printer profiles, die-cut and continuous rolls, exact-physical-size PNG/PDF
-  export, template vs print-job ZPL export, TCP 9100 printing with Zebra status checks, and
-  Windows spooler (`RAW`) printing.
-- **Safety and packaging**: Atomic `.lfl` saves, crash recovery snapshots, start screen with
-  starters and recents, custom app icon, and Velopack Windows installer with update checks.
+  z-order management, cross-window clipboard, snapshot undo/redo, light and dark themes,
+  `Insert > Grid / Table...` (`^GB`) layout helper, clickable Preflight panel with offline
+  ZXing barcode decode check, quick-action bar, `Generated ZPL` line highlighting, and a live
+  offline preview rendered off the UI thread.
+- **Elements, barcodes and graphics**: Text (Zebra scalable font 0 and bitmap fonts A-H,
+  `^FB` wrapping with line cap and justification), linear barcodes (Code 128, Code 39,
+  EAN-13, UPC-A, ITF-14) with GS1-128 AI parsing (541-AI generated GS1 catalog) and quiet-zone
+  checking, 2D codes (QR with GS1 Digital Link Sunrise 2027 builder, square and rectangular
+  Data Matrix with GS1 DataMatrix support, PDF417), shapes (`^GB`, `^GE`, `^GD`), lines, and
+  1-bit dithered images (embedded as `^GF` or deduplicated via `~DG`/`^XG`).
+- **Offline ZPL viewer, virtual printer and diff**: Syntax-highlighted ZPL editor with hover
+  command explanations, clickable `Go to line...` diagnostics, live offline rendering via
+  internal `LabelForge.ZplEngine`, auto-sizing from `^PW`/`^LL`, multi-label block selector,
+  local TCP 9100 Virtual Zebra printer (`~HS`/`~HI` capture list), offline two-label 3-color
+  overlay and ZPL diff, one-click `Open in Viewer` / `Edit in Designer`, `File > Import ZPL`,
+  and graphics extraction from existing ZPL files.
+- **Templates, variables and CSV batching**: Auto-discovered `##MARKER##` placeholders (or
+  custom delimiters), counters (`^SN` serialization or host-expanded jobs), PC and
+  printer-clock (`^FC`) date/time variables, imported field catalogs and script signature
+  completion, Designer CSV record browser and saved test-data scenarios (`Record 1 / N`,
+  `Check all rows`), plus per-label job settings (`^PQ`, `^MD`, `^PR`).
+- **Media, firmware, export and printing**: Built-in catalog of 797 Zebra media specs plus
+  custom presets, 203/300/600 dpi printer profiles with `~HI` firmware identification and
+  firmware-gated checks, UTF-8 (`^CI28`) or Legacy CP850 (`^CI0` + `^FH_`) text encoding,
+  die-cut and continuous rolls, exact-physical-size PNG/PDF export, template vs print-job ZPL
+  export, TCP 9100 and Windows spooler (`RAW`) printing with per-job `Test print` draft stamp,
+  local print log (`File > Print Log...`), and headless CLI `print`/`export`.
+- **Safety, AI tooling and packaging**: Atomic `.lfl` saves, crash recovery snapshots,
+  rotating local crash logs (`Help > Open Logs Folder`, `Help > Copy Diagnostic Info`), start
+  screen with starters and recents, offline `LabelForge.Mcp` stdio server (with `--attach`
+  live bridge and `compare_with_image` photo-to-label), opt-in DPAPI-backed in-app Assistant
+  tab, and automated Velopack Windows releases with silent daily update checks.
 
 See [Feature reference](docs/FEATURES.md) for full details on gestures, shortcuts, encoding,
 GS1-128 validation, dithering modes and print safety checks.

@@ -233,7 +233,12 @@ jobs:
           $ErrorActionPreference = 'Stop'
           $tag = $env:GITHUB_REF_NAME
           $assets = Get-ChildItem -LiteralPath 'artifacts/release-out' -File | Select-Object -ExpandProperty FullName
-          $args = @('release', 'create', $tag, '--title', "LabelForge $tag", '--generate-notes')
+          if ('${{ steps.signpath.outputs.enabled }}' -eq 'true') {
+            $signingNote = "## Code signing`n`nFree code signing provided by [SignPath.io](https://signpath.io/), certificate by [SignPath Foundation](https://signpath.org/). See [SECURITY.md](https://github.com/HenriqueRicieri/LabelForge/blob/main/SECURITY.md) for the signing policy and [docs/CODE-SIGNING.md](https://github.com/HenriqueRicieri/LabelForge/blob/main/docs/CODE-SIGNING.md) for verification commands."
+          } else {
+            $signingNote = "## Code signing`n`nWindows release binaries are currently unsigned while [SignPath Foundation](https://signpath.org/) open-source code signing onboarding is in progress (free code signing will be provided by [SignPath.io](https://signpath.io/), certificate by [SignPath Foundation](https://signpath.org/)). Verify downloaded files against ``SHA256SUMS.txt`` and see [SECURITY.md](https://github.com/HenriqueRicieri/LabelForge/blob/main/SECURITY.md) and [docs/CODE-SIGNING.md](https://github.com/HenriqueRicieri/LabelForge/blob/main/docs/CODE-SIGNING.md) for details."
+          }
+          $args = @('release', 'create', $tag, '--title', "LabelForge $tag", '--notes', $signingNote, '--generate-notes')
           if ('${{ steps.version.outputs.is_prerelease }}' -eq 'true') {
             $args += '--prerelease'
           }

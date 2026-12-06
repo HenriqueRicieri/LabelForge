@@ -1,14 +1,13 @@
 # Roadmap
 
-Updated 2026-12-02 against `main` (`5670dde`; latest verified release candidate code baseline
-[`a774020`](https://github.com/HenriqueRicieri/LabelForge/commit/a77402064a824c0f1a15ef56c08deb0debbdde99)).
+Updated 2026-12-06 against `main` (latest published GitHub Release: `v0.9.0`).
 
-The original M0-M5 designer, viewer, printing, export and usability milestones are
-implemented. The local unsigned `0.4.0` candidate from `a774020` is installed and
-used internally; no public GitHub release has been published yet.
+Milestones 1 through 5 are implemented and published on GitHub Releases (`v0.5.0`, `v0.6.0`,
+`v0.7.0`, `v0.8.0` and `v0.9.0`), including automated Windows packaging via Velopack and the
+companion `LabelForge.Mcp.exe` offline MCP server.
 
 Scope decisions already taken:
-- Physical printer and barcode-scanner validation is outside the active release plan because hardware is unavailable locally; software transport/status tests continue using fake printers, supplemented by an offline bitmap decode check planned for `0.6.0`.
+- Physical printer and barcode-scanner validation is outside the active release plan because hardware is unavailable locally; software transport/status tests continue using fake printers, supplemented by the offline bitmap decode check (`ZXing.Net` + SkiaSharp) shipped in `v0.6.0`.
 - Legacy `0.3.0`-to-`0.4.0` upgrade testing was removed from the release gates because there are no active external users to migrate.
 
 ## Completed release-prep milestones
@@ -16,17 +15,17 @@ Scope decisions already taken:
 - **Risk-based native Windows validation (done 2026-09-29):** measured 100%, 125% and 150% scaling across 12 theme/window layouts plus targeted high-scale editing, guide gestures, save/reopen and export checks. See [validation record](RELEASE-VALIDATION.md).
 - **Paint allocation and warnings (done 2026-09-26):** ruler `TextLayout` caching reduced frame allocation from ~74 KB to 6,360 bytes in both themes under the unchanged 70 KB budget; platform warnings resolved and CI runs with warnings as errors.
 
-## Planned milestones
+## Shipped milestones
 
-Ordered by practical value for designing, debugging, validating and shipping Zebra labels.
+Ordered chronologically as implemented and published on GitHub Releases.
 
-### Milestone 1: `v0.4.0` (First-impression polish and public Windows release, implemented on `main` awaiting tag)
+### Milestone 1: `v0.4.0` / `v0.5.0` baseline (First-impression polish and automated releases, shipped)
 
-- **Viewer command classification (done):** separate ZPL commands handled by LabelForge (`^PW`, `^LL`, `^CI`, `^PQ`, `^MD`, `^PR`, `^MNN`) from preview-ignored printer controls and genuinely unsupported commands so clean labels stop showing false unsupported counts.
+- **Viewer command classification (done):** separate ZPL commands handled by LabelForge (`^PW`, `^LL`, `^CI`, `^LH`) from non-visual printer controls (`^PQ`, `^MD`, `^PR`, `^MM`, `^MN`, `^CO`, `^ID`, `~JB`) and genuinely unsupported commands so clean labels stop showing false unsupported counts.
 - **Consistent UI numeric formatting (done):** unify decimal separators across numeric inputs, canvas readouts, viewer dimensions and warnings while keeping ZPL and `.lfl` serialization strictly culture-invariant.
 - **Selection handle visual clearance (done):** offset the drawn selection frame and handles slightly outside ink bounds so bottom handles do not obscure barcode interpretation digits.
 - **Local crash logs and diagnostics (done):** rotating crash logs under `%LocalAppData%/LabelForge.UserData/logs` (no label content), plus `Help > Open Logs Folder` and `Help > Copy Diagnostic Info`.
-- **Automated release workflow and public `v0.4.0` tag (workflow verified via dry run; clean-profile smoke + tag pending):** `.github/workflows/release.yml` for `v*` tags (`Setup.exe`, `Portable.zip`, `SHA256SUMS.txt` and notice guards), refreshed README screenshots, and public GitHub Release publication.
+- **Automated release workflow (done):** `.github/workflows/release.yml` for `v*` tags producing `Setup.exe`, `Portable.zip`, Velopack feed files, `SHA256SUMS.txt` and notice verification on GitHub Releases.
 
 ### Milestone 2: `v0.5.0` (Production reliability, firmware profiles and debugging, implemented on `main`)
 
@@ -52,13 +51,19 @@ Ordered by practical value for designing, debugging, validating and shipping Zeb
 - **Offline MCP server (`LabelForge.Mcp`) (done):** stdio server (`src/LabelForge.Ai` + `src/LabelForge.Mcp`) wrapping the shared Core renderer, checks, importer, generator, CSV batch validation, and offline barcode decode check with no network calls or API keys required, plus `Help > Connect an AI assistant...` in the desktop app.
 - **Deterministic eval harness (done):** C# evaluation suite (`tools/LabelForge.Evals`) grading 20 synthetic and adversarial label tasks against `LabelForge.Core` checks and geometry, with baseline results in [docs/evals/README.md](evals/README.md).
 
-### Milestone 5: `v0.8.0+` (Renderer independence, code signing and optional extensions)
+### Milestone 5: `v0.8.0` / `v0.9.0` (Renderer independence, live AI, in-app assistant and signing prep)
 
-- **Renderer independence behind `IZplRenderer` (done):** replaced the transitive `BinaryKits.Zpl.*` / `SixLabors.ImageSharp` NuGet packages with an internal MIT-derived SkiaSharp-backed engine (`src/LabelForge.ZplEngine`), removing `SixLabors.ImageSharp` and all six NuGet audit suppressions in `Directory.Build.props` (see [ADR 0001](adr/0001-renderer-independence.md)).
-- **Windows code signing (`J12`, repo prepared; awaiting SignPath Foundation onboarding):** added `SECURITY.md` (signing and privacy policies), `docs/CODE-SIGNING.md`, split `-SkipPack`/`-SkipPublish` support in `scripts/pack-windows.ps1`, and opt-in SignPath signing + Authenticode verification steps in `.github/workflows/release.yml`. Remaining step: apply at signpath.org and configure repository secrets.
+- **Renderer independence behind `IZplRenderer` (done):** replaced the transitive `BinaryKits.Zpl.*` / `SixLabors.ImageSharp` NuGet packages with an internal MIT-derived SkiaSharp-backed engine (`src/LabelForge.ZplEngine`), removing `SixLabors.ImageSharp` and all six NuGet audit suppressions in `Directory.Build.props` (see [ADR 0001](adr/0001-renderer-independence.md)). Follow-up engine fidelity fixes cover white `^GE`/`^FR ^GE`, 1-dot `^GD`, rectangular `^BX` with full GS1 mid-payload FNC1, `^B2 e=Y`, `^FB` line cap and justification, comment-tolerant `^XA`/`^XZ` block boundaries, and bare `~` parameter preservation.
+- **Windows code signing (`J12`, repo prepared and application submitted; awaiting SignPath Foundation onboarding):** added `SECURITY.md` (signing and privacy policies), `docs/CODE-SIGNING.md`, split `-SkipPack`/`-SkipPublish` support in `scripts/pack-windows.ps1`, and opt-in SignPath signing, Authenticode verification and release-body notice in `.github/workflows/release.yml`. Remaining step: configure the SignPath GitHub App and repository secrets once approved.
 - **Live AI bridge (done):** current-user-only named-pipe host in Designer (`Tools > Allow AI control`, clickable `AI connected` status badge, single-step undo on `apply_ops`, gesture-busy and document-epoch guards), `LabelForge.Mcp --attach` with 8 live tools alongside the 15 headless tools, and the `ai-bridge` E2E scenario in CI.
 - **Photo-to-label reconstruction (`AI30`, done):** `PhotoLabelComparison` in Core (EXIF uprighting, normalized crop, projection-variance auto-deskew, Sauvola adaptive thresholding for uneven lighting, `RenderComparison` ink-box edge diff, side-by-side + 50% blend overlay PNGs, and offline ZXing multi-barcode decoding), exposed via `compare_with_image` and the `photo-to-label` MCP prompt (with dithered `ImageElement` fallback), verified across 5 synthetic degraded-photo evals (25/25 total).
 - **Opt-in in-app assistant (`AI20`-`AI21`, done):** provider-agnostic `IAiChatClient` (Anthropic with prompt caching + OpenAI-compatible) behind an opt-in **Assistant** inspector tab, Windows DPAPI encrypted API key store, live payload disclosure with sample values redacted by default, before/after thumbnail proposals applied in 1 undo step, and offline fake-client unit + E2E (`ai-assistant`) coverage in CI.
+
+### Toward `v1.0.0`
+
+- **Activate SignPath Foundation Windows code signing (`J12`):** connect the SignPath GitHub App and repository secrets after approval so `LabelForge.App.exe`, `LabelForge.Mcp.exe` and `LabelForge-win-Setup.exe` ship with verified Authenticode signatures.
+- **Final Windows installer verification:** clean-profile Windows installation and uninstall/reinstall smoke pass on the signed `v1.0.0` package.
+- **Engine and UX polish:** continue closing real-world ZPL rendering/import edge cases and desktop rough edges surfaced during day-to-day template work.
 
 ## Later, when a workflow requires it
 
