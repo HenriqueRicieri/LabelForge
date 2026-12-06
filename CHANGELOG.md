@@ -18,9 +18,16 @@ User-visible changes on `main` since `v0.3.0`, updated through 2026-12-06.
 - Fixed `ZplCommandReader` to skip stray consecutive carets (`^^FH`, `^FH^^FD`) instead of
   swallowing the following command, and updated `LabelExtent.MeasureMm` to cover element origins
   so bottom-edge `^FT` fields stay printable on import.
-- Classified `^CO`, `^ID`, and `~JB` as non-visual printer controls and `^IS`/`^IL` as
+- Classified `^CO`, `^ID`, and `~JB` as non-visual printer controls and `^IS`/`^IL`/`^FC` as
   not-drawn-in-preview in `ZplCommandDiagnostics`, and removed the obsolete GS1 DataMatrix
   partial-FNC1 fallback in `BarcodeDecodeCheck`.
+- Added `LabelForge.ZplEngine` rendering support for `^PM` (horizontal mirror), `^PO`
+  (180-degree invert), `^LS` (horizontal label shift), `^IS`/`^IL`/`^ID` (image save, load,
+  and delete across multi-`^XA` blocks), and `^TB` (width-wrapped text blocks with height
+  clipping, plus `ZplDocumentImport` support).
+- Added `^FC` printer-clock import support in `ZplClockFormat` and `ZplDocumentImport`,
+  recovering `VariableKind.Clock` (`UsePrinterClock = true`) definitions for exact round-trip
+  generation and warning on unsupported clock specifiers or secondary indicators.
 
 ### Documentation, screenshots and release workflow
 

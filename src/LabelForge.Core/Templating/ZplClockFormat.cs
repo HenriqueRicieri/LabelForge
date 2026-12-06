@@ -47,6 +47,17 @@ public static class ZplClockFormat
         ["ss"] = "%S",
     };
 
+    private static readonly Dictionary<char, string> ReverseTokens = new()
+    {
+        ['Y'] = "yyyy",
+        ['y'] = "yy",
+        ['m'] = "MM",
+        ['d'] = "dd",
+        ['H'] = "HH",
+        ['M'] = "mm",
+        ['S'] = "ss",
+    };
+
     /// <summary>Characters allowed to pass through as themselves. Deliberately narrow:
     /// an unrecognized character means we cannot promise the printer would render the
     /// same string.</summary>
@@ -99,5 +110,98 @@ public static class ZplClockFormat
 
         zplFormat = sb.ToString();
         return true;
+    }
+
+    /// <summary>
+    /// Extracts ^FC clock placeholder runs from field data, replacing each run with the
+    /// marker returned by <paramref name="formatToMarker"/>. Unsupported ZPL clock
+    /// specifiers are kept literal and reported in <paramref name="warnings"/>.
+    /// </summary>
+    public static string ExtractFromFieldData(
+        string fieldData,
+        char indicator,
+        Func<string, string> formatToMarker,
+        out IReadOnlyList<string> warnings)
+    {
+        ArgumentNullException.ThrowIfNull(fieldData);
+        ArgumentNullException.ThrowIfNull(formatToMarker);
+
+        if (fieldData.Length < 2 || !fieldData.Contains(indicator, StringComparison.Ordinal))
+        {
+            warnings = [];
+            return fieldData;
+        }
+
+        var output = new StringBuilder(fieldData.Length);
+        List<string>? warningList = null;
+        int i = 0;
+
+        while (i < fieldData.Length)
+        {
+            if (fieldData[i] == indicator && i + 1 < fieldData.Length)
+            {
+                char spec = fieldData[i + 1];
+                if (ReverseTokens.TryGetValue(spec, out string? firstToken))
+                {
+                    var netFormat = new StringBuilder(firstToken);
+                    int cursor = i + 2;
+
+                    while (cursor < fieldData.Length)
+                    {
+                        if (fieldData[cursor] == indicator &&
+                            cursor + 1 < fieldData.Length &&
+                            ReverseTokens.TryGetValue(fieldData[cursor + 1], out string? nextToken))
+                        {
+                            netFormat.Append(nextToken);
+                            cursor += 2;
+                            continue;
+                        }
+
+                        // Consume allowed separator literals only when another supported
+                        // clock token immediately follows them.
+                        int sepEnd = cursor;
+                        while (sepEnd < fieldData.Length &&
+                               AllowedLiterals.Contains(fieldData[sepEnd], StringComparison.Ordinal))
+                        {
+                            sepEnd++;
+                        }
+
+                        if (sepEnd > cursor &&
+                            sepEnd + 1 < fieldData.Length &&
+                            fieldData[sepEnd] == indicator &&
+                            ReverseTokens.TryGetValue(fieldData[sepEnd + 1], out string? afterSepToken))
+                        {
+                            netFormat.Append(fieldData, cursor, sepEnd - cursor);
+                            netFormat.Append(afterSepToken);
+                            cursor = sepEnd + 2;
+                            continue;
+                        }
+
+                        break;
+                    }
+
+                    output.Append(formatToMarker(netFormat.ToString()));
+                    i = cursor;
+                    continue;
+                }
+
+                if (char.IsAsciiLetter(spec))
+                {
+                    warningList ??= [];
+                    warningList.Add(
+                        $"^FC clock specifier '{indicator}{spec}' is not modelled and was kept as literal text.");
+                    output.Append(indicator);
+                    output.Append(spec);
+                    i += 2;
+                    continue;
+                }
+            }
+
+            output.Append(fieldData[i]);
+            i++;
+        }
+
+        warnings = warningList is null ? [] : warningList;
+        return output.ToString();
     }
 }

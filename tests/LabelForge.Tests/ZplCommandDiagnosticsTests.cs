@@ -24,6 +24,7 @@ public class ZplCommandDiagnosticsTests
     [InlineData("^POI", ZplCommandCategory.NotDrawnInPreview)]
     [InlineData("^ISSTRNWARE,N", ZplCommandCategory.NotDrawnInPreview)]
     [InlineData("^ILSTRNWARE", ZplCommandCategory.NotDrawnInPreview)]
+    [InlineData("^FC%", ZplCommandCategory.NotDrawnInPreview)]
     [InlineData("^RFW,H", ZplCommandCategory.Unsupported)]
     [InlineData("^DFR:FMT.ZPL", ZplCommandCategory.Unsupported)]
     [InlineData("^ZZ123", ZplCommandCategory.Unsupported)]

@@ -2,7 +2,7 @@
 
 Updated 2026-12-06. Milestones 1 (`v0.4.0`), 2 (`v0.5.0`), 3 (`v0.6.0`), 4 (`v0.7.0`), and
 Milestone 5 (`v0.8.0` and `v0.9.0`) are implemented on `main`, published on GitHub Releases,
-and verified by 1,616 Release unit tests (`-warnaserror`), 25/25 deterministic evals, and
+and verified by 1,623 Release unit tests (`-warnaserror`), 25/25 deterministic evals, and
 eleven CI jobs (including `ai-bridge` and `ai-assistant`).
 
 LabelForge is a working Windows-first desktop application for designing Zebra labels
@@ -53,7 +53,7 @@ ruler guide gestures, save/reopen and exports. Full native/package evidence live
 - **English only:** UI strings are inline in code and views; `.resx` extraction is deferred.
 - **Windows-first:** Linux and macOS behavior and packaging are unvalidated.
 - **No physical printer validation:** Real printer and barcode-scanner checks are outside the current plan because hardware is unavailable locally. Network sends confirm byte delivery, and offline ZXing decode confirms bitmap readability and payload structure, not thermal print contrast/ANSI grade.
-- **Renderer and font limits:** Font 0 uses a pinned preview substitute (Roboto Condensed). Bitmap fonts B/E/F/G/H use monospace approximations, and `^PM`/`^PO`/`^IS`/`^IL` are not simulated in offline preview. Auto character width is an estimate; the printer chooses its default when width is omitted.
+- **Renderer and font limits:** Font 0 uses a pinned preview substitute (Roboto Condensed). Bitmap fonts B/E/F/G/H use monospace approximations, and `^FC` printer-clock placeholders render literally offline because there is no printer RTC. Auto character width is an estimate; the printer chooses its default when width is omitted.
 - **Partial ZPL import:** Import covers the supported document model. Downloaded fonts, stored formats (`^DF`/`^XF`) and resources held only in printer memory cannot be recovered from a source file.
 - **Unsigned Windows binaries (pending `J12`):** Windows releases are currently unsigned while SignPath Foundation open-source code signing onboarding is pending approval; clean-profile install and uninstall/reinstall verification will run on the signed `v1.0.0` release.
 

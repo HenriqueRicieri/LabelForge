@@ -67,9 +67,9 @@ GS1-128 validation, dithering modes and print safety checks.
 
 ## Not yet built
 
-- Complete ZPL-to-model import. Import supports `^FB` text blocks, `^FR` reverse fields,
-  and built-in fonts 0 and A-H. Remaining gaps include downloaded fonts, stored formats
-  (`^DF`/`^XF`), and printer-clock definitions (`^FC`). Unsupported fonts fall back to
+- Complete ZPL-to-model import. Import supports `^FB`/`^TB` text blocks, `^FR` reverse fields,
+  `^SN` counters, `^FC` printer-clock fields, and built-in fonts 0 and A-H. Remaining gaps
+  include downloaded fonts and stored formats (`^DF`/`^XF`). Unsupported fonts fall back to
   font 0 with a warning; graphics stored only on the printer cannot be recovered.
   Import reports unmodelled commands and missing resources.
 - The full variable-data system. Samples, counters, and date/time sources exist today; per-variable

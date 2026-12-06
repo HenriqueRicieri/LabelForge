@@ -431,4 +431,71 @@ public sealed class DynamicVariableTests
         // With no definition the marker is still the template's, so it prints as typed.
         Assert.Contains("^FD##SERIE##^FS", new ZplGenerator().Generate(doc));
     }
+
+    [Fact]
+    public void PrinterClock_RoundTripsThroughImport()
+    {
+        LabelDocument original = TextDoc(
+            "PROD: ##DATA##", "DATA", Clock("dd/MM/yyyy HH:mm", printer: true));
+        string generated = new ZplGenerator().Generate(original);
+
+        ZplDocumentImportResult imported = ZplDocumentImport.FromZpl(generated, dpmm: 8);
+
+        Assert.Empty(imported.Warnings);
+        TextElement text = Assert.IsType<TextElement>(Assert.Single(imported.Document.Elements));
+        Assert.Equal("PROD: ##CLOCK##", text.Text);
+
+        VariableDefinition clock = imported.Document.Variables["CLOCK"];
+        Assert.Equal(VariableKind.Clock, clock.Kind);
+        Assert.True(clock.UsePrinterClock);
+        Assert.Equal("dd/MM/yyyy HH:mm", clock.ClockFormat);
+
+        string regenerated = new ZplGenerator().Generate(imported.Document);
+        Assert.Equal(generated, regenerated);
+    }
+
+    [Fact]
+    public void PrinterClockImport_DeduplicatesMatchingFormatsAndSupportsCustomIndicatorAndReset()
+    {
+        const string zpl =
+            "^XA\n" +
+            "^PW800\n^LL480\n" +
+            "^FO10,20^A0N,24^FC@^FD@d/@m/@Y^FS\n" +
+            "^FO10,60^A0N,24^FDEXP @d/@m/@Y @H:@M^FS\n" +
+            "^FO10,100^A0N,24^FD@d/@m/@Y^FS\n" +
+            "^FO10,140^A0N,24^FC^FD@d literal after reset^FS\n" +
+            "^XZ";
+
+        ZplDocumentImportResult imported = ZplDocumentImport.FromZpl(zpl, dpmm: 8);
+
+        Assert.Empty(imported.Warnings);
+        TextElement[] texts = imported.Document.Elements.OfType<TextElement>().ToArray();
+        Assert.Equal(4, texts.Length);
+        Assert.Equal("##CLOCK##", texts[0].Text);
+        Assert.Equal("EXP ##CLOCK2##", texts[1].Text);
+        Assert.Equal("##CLOCK##", texts[2].Text);
+        Assert.Equal("@d literal after reset", texts[3].Text);
+
+        Assert.Equal(2, imported.Document.Variables.Count);
+        Assert.Equal("dd/MM/yyyy", imported.Document.Variables["CLOCK"].ClockFormat);
+        Assert.Equal("dd/MM/yyyy HH:mm", imported.Document.Variables["CLOCK2"].ClockFormat);
+    }
+
+    [Fact]
+    public void PrinterClockImport_WarnsOnUnsupportedSpecifierAndSecondaryIndicator()
+    {
+        const string zpl =
+            "^XA\n" +
+            "^PW800\n^LL480\n" +
+            "^FO10,20^A0N,24^FC%,$^FD%a %d/%m/%Y $d^FS\n" +
+            "^XZ";
+
+        ZplDocumentImportResult imported = ZplDocumentImport.FromZpl(zpl, dpmm: 8);
+
+        TextElement text = Assert.IsType<TextElement>(Assert.Single(imported.Document.Elements));
+        Assert.Equal("%a ##CLOCK## $d", text.Text);
+        Assert.Equal("dd/MM/yyyy", imported.Document.Variables["CLOCK"].ClockFormat);
+        Assert.Contains(imported.Warnings, w => w.Contains("%a", StringComparison.Ordinal));
+        Assert.Contains(imported.Warnings, w => w.Contains("secondary clock indicator", StringComparison.Ordinal));
+    }
 }

@@ -57,7 +57,7 @@ public static partial class ZplDocumentImport
     {
         "XA", "XZ", "CI", "FS", "FH", "LH", "PW", "LL", "BY", "PQ", "MD", "PR", "MM", "LT",
         "PM", "LR",
-        "DG", "FO", "FT", "FD", "FB", "TB", "FR", "SN", "GB", "GE", "GC", "GD", "GF", "XG",
+        "DG", "FO", "FT", "FD", "FB", "TB", "FC", "FR", "SN", "GB", "GE", "GC", "GD", "GF", "XG",
         "BC", "B3", "BE", "BU", "BX", "BQ", "B7",
     };
 
@@ -140,6 +140,8 @@ public static partial class ZplDocumentImport
         /// <summary>What a counter recovered from ^SN is called, after ZPL's own name for
         /// the command. A second one that is not the same counter gets a number after it.</summary>
         private const string SerialVariableName = "SERIAL";
+
+        private const string ClockVariableName = "CLOCK";
 
 
         /// <summary>One ^XA block's worth of findings. Every block is built, because
@@ -249,6 +251,11 @@ public static partial class ZplDocumentImport
         /// than merely documented.</summary>
         private int _internationalSet;
 
+        // ^FC state, block-level until ^XZ or another ^FC command.
+        private char? _clockIndicator;
+        private char? _clockSecondaryIndicator;
+        private char? _clockTertiaryIndicator;
+
         // ^FB state, field-level like the font.
         private int _blockWidth;
         private int _blockMaxLines = 1;
@@ -291,6 +298,9 @@ public static partial class ZplDocumentImport
                 ResetField();
                 _homeX = 0;
                 _homeY = 0;
+                _clockIndicator = null;
+                _clockSecondaryIndicator = null;
+                _clockTertiaryIndicator = null;
                 return;
             }
 
@@ -553,8 +563,19 @@ public static partial class ZplDocumentImport
                     StartPdf417(command);
                     return;
 
+                case "FC":
+                {
+                    string primary = command.Arg(0);
+                    _clockIndicator = primary.Length > 0 ? primary[0] : null;
+                    string secondary = command.Arg(1);
+                    _clockSecondaryIndicator = secondary.Length > 0 ? secondary[0] : null;
+                    string tertiary = command.Arg(2);
+                    _clockTertiaryIndicator = tertiary.Length > 0 ? tertiary[0] : null;
+                    return;
+                }
+
                 case "FD":
-                    Field(Unescape(command.Parameters));
+                    Field(ExtractClockPlaceholders(Unescape(command.Parameters)));
                     return;
 
                 case "SN":

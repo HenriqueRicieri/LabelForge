@@ -91,6 +91,7 @@ public static class ZplCommandDiagnostics
         "^MU",
         "^IS",
         "^IL",
+        "^FC",
     };
 
     /// <summary>Classifies a single ZPL command token such as "^PW800" or "^RFW,H".</summary>

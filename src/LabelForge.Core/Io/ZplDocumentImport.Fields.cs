@@ -202,7 +202,8 @@ public static partial class ZplDocumentImport
 
             foreach ((string existing, VariableDefinition definition) in block.Variables)
             {
-                if (definition.CounterStart == counter.CounterStart &&
+                if (definition.Kind == VariableKind.Counter &&
+                    definition.CounterStart == counter.CounterStart &&
                     definition.CounterStep == counter.CounterStep &&
                     definition.CounterPadding == counter.CounterPadding)
                 {
@@ -217,6 +218,71 @@ public static partial class ZplDocumentImport
             }
 
             block.Variables[name] = counter;
+            return name;
+        }
+
+        private string ExtractClockPlaceholders(string data)
+        {
+            if (_clockSecondaryIndicator is { } secondary &&
+                data.Contains(secondary, StringComparison.Ordinal))
+            {
+                Warn($"^FC secondary clock indicator '{secondary}' is not modelled and was kept as literal text.");
+            }
+
+            if (_clockTertiaryIndicator is { } tertiary &&
+                data.Contains(tertiary, StringComparison.Ordinal))
+            {
+                Warn($"^FC tertiary clock indicator '{tertiary}' is not modelled and was kept as literal text.");
+            }
+
+            if (_clockIndicator is not { } indicator)
+            {
+                return data;
+            }
+
+            string result = ZplClockFormat.ExtractFromFieldData(
+                data,
+                indicator,
+                netFormat => markers.Marker(ClockNameFor(netFormat)),
+                out IReadOnlyList<string> clockWarnings);
+
+            foreach (string warning in clockWarnings)
+            {
+                Warn(warning);
+            }
+
+            return result;
+        }
+
+        private string ClockNameFor(string netFormat)
+        {
+            if (_current is not { } block)
+            {
+                return ClockVariableName;
+            }
+
+            foreach ((string existing, VariableDefinition definition) in block.Variables)
+            {
+                if (definition.Kind == VariableKind.Clock &&
+                    definition.UsePrinterClock &&
+                    string.Equals(definition.ClockFormat, netFormat, StringComparison.Ordinal))
+                {
+                    return existing;
+                }
+            }
+
+            string name = ClockVariableName;
+            for (int i = 2; block.Variables.ContainsKey(name) || ReservedNames.Contains(name); i++)
+            {
+                name = ClockVariableName + i.ToString(CultureInfo.InvariantCulture);
+            }
+
+            block.Variables[name] = new VariableDefinition
+            {
+                Kind = VariableKind.Clock,
+                ClockFormat = netFormat,
+                UsePrinterClock = true,
+            };
             return name;
         }
 
