@@ -2,7 +2,7 @@
 
 User-visible changes on `main` since `v0.3.0`, updated through 2026-12-06.
 
-## Unreleased
+## 0.8.0 (2026-12-06)
 
 ### Photo-to-label reconstruction (`compare_with_image`, AI30)
 

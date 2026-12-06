@@ -13,7 +13,7 @@ internal static class Program
         string version = typeof(Program).Assembly
             .GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion
             ?? typeof(Program).Assembly.GetName().Version?.ToString(3)
-            ?? "0.7.0";
+            ?? "0.8.0";
 
         var roots = new List<string>();
         bool attach = false;

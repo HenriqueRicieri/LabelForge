@@ -5,7 +5,7 @@
     <TargetFramework>net10.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
-    <Version>0.7.0</Version>
+    <Version>0.8.0</Version>
     <Product>LabelForge MCP Server</Product>
     <AssemblyTitle>LabelForge.Mcp</AssemblyTitle>
     <PublishTrimmed>false</PublishTrimmed>

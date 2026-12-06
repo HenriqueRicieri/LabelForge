@@ -52,7 +52,7 @@ live in the [validation record](RELEASE-VALIDATION.md).
 
 ## Git and distribution
 
-- Default branch `main`; tags `v0.2.0`, `v0.3.0`, `v0.5.0`, `v0.6.0` and `v0.7.0` exist. Automated Windows releases publish `Setup.exe`, `Portable.zip`, Velopack feed files and `SHA256SUMS.txt` on GitHub Releases via `.github/workflows/release.yml`.
+- Default branch `main`; tags `v0.2.0`, `v0.3.0`, `v0.5.0`, `v0.6.0`, `v0.7.0` and `v0.8.0` exist. Automated Windows releases publish `Setup.exe`, `Portable.zip`, Velopack feed files and `SHA256SUMS.txt` on GitHub Releases via `.github/workflows/release.yml`.
 - `scripts/pack-windows.ps1` builds self-contained win-x64 Velopack packages pinned to the .NET 10.0.13 runtime (including companion `LabelForge.Mcp.exe`), with runtime/font/native notice verification before packing.
 - User data lives in `%LocalAppData%/LabelForge.UserData`, outside the installation directory.
 - The latest local unsigned `0.4.0` candidate from `a774020` passed archive/notice verification, an in-place Setup repair over the previous local install, a byte comparison of all 264 installed files and an installed-app smoke test (`.lfl` association launch, ZPL export, Save As, offline viewer, clean close).
