@@ -80,9 +80,23 @@ namespace BinaryKits.Zpl.Viewer.ElementDrawers
                     skPaint.BlendMode = SKBlendMode.Xor;
                 }
 
-                if(graphicLine.RightLeaningDiagonal)
+                if (border <= 1)
                 {
-                    SKPath path = new();
+                    skPaint.Style = SKPaintStyle.Stroke;
+                    skPaint.StrokeWidth = 1f;
+                    skPaint.StrokeCap = SKStrokeCap.Square;
+                    if (graphicLine.RightLeaningDiagonal)
+                    {
+                        this.skCanvas.DrawLine(skPointLL, new SKPoint(x + width, y), skPaint);
+                    }
+                    else
+                    {
+                        this.skCanvas.DrawLine(skPointUL, new SKPoint(x + width, y + height), skPaint);
+                    }
+                }
+                else if (graphicLine.RightLeaningDiagonal)
+                {
+                    using SKPath path = new();
                     path.MoveTo(skPointLL);
                     path.RLineTo(border, 0);
                     path.RLineTo(width, -height);
@@ -92,7 +106,7 @@ namespace BinaryKits.Zpl.Viewer.ElementDrawers
                 }
                 else
                 {
-                    SKPath path = new();
+                    using SKPath path = new();
                     path.MoveTo(skPointUL);
                     path.RLineTo(border, 0);
                     path.RLineTo(width, height);

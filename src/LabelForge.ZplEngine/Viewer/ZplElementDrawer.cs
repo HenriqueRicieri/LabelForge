@@ -112,7 +112,7 @@ namespace BinaryKits.Zpl.Viewer
 
             //add Bitmap canvas
             SKImageInfo info = new(labelImageWidth, labelImageHeight);
-            SKSurface surface = SKSurface.Create(info);
+            using SKSurface surface = SKSurface.Create(info);
             using SKCanvas skImageCanvas = surface.Canvas;
             skCanvas.AddCanvas(skImageCanvas);
 
@@ -157,6 +157,7 @@ namespace BinaryKits.Zpl.Viewer
                     if ((element is ZplFieldBlock
                          || element is ZplTextField
                          || element is ZplGraphicCircle
+                         || element is ZplGraphicEllipse
                          || element is ZplGraphicBox
                         )
                         && drawer.IsReverseDraw(element)
@@ -221,35 +222,46 @@ namespace BinaryKits.Zpl.Viewer
             }
 
             //check if we need to set a white background
-            SKImage image = surface.Snapshot();
-            if (this.drawerOptions.OpaqueBackground == true)
+            using SKImage rawImage = surface.Snapshot();
+            SKImage whiteBgImage = null;
+            try
             {
-                using SKSurface surfaceWhiteBg = SKSurface.Create(info);
-                using SKCanvas skImageCanvasWhiteBg = surfaceWhiteBg.Canvas;
-                skImageCanvasWhiteBg.Clear(SKColors.White);
-
-                SKImage surfaceImage = surface.Snapshot();
-                SKPaint paint = new()
+                SKImage image = rawImage;
+                if (this.drawerOptions.OpaqueBackground == true)
                 {
-                    BlendMode = SKBlendMode.SrcOver
-                };
-                skImageCanvasWhiteBg.DrawImage(surfaceImage, 0f, 0f, paint);
+                    using SKSurface surfaceWhiteBg = SKSurface.Create(info);
+                    using SKCanvas skImageCanvasWhiteBg = surfaceWhiteBg.Canvas;
+                    skImageCanvasWhiteBg.Clear(SKColors.White);
 
-                image = surfaceWhiteBg.Snapshot();
+                    using SKPaint paint = new()
+                    {
+                        BlendMode = SKBlendMode.SrcOver
+                    };
+                    skImageCanvasWhiteBg.DrawImage(rawImage, 0f, 0f, paint);
+
+                    whiteBgImage = surfaceWhiteBg.Snapshot();
+                    image = whiteBgImage;
+                }
+
+                using SKData imageData = image.Encode(this.drawerOptions.RenderFormat, this.drawerOptions.RenderQuality);
+                result.Add(imageData.ToArray());
             }
-
-            SKData imageData = image.Encode(this.drawerOptions.RenderFormat, this.drawerOptions.RenderQuality);
-            result.Add(imageData.ToArray());
+            finally
+            {
+                whiteBgImage?.Dispose();
+            }
 
             //only return image
             if (this.drawerOptions.PdfOutput == false)
             {
+                foreach (SKImage hist in imageHistory) hist.Dispose();
                 result.Add(null);
                 return result;
             }
 
             //Fix the PDF blend
             FixPdfInvertDraw(info, imageHistory, surface, skCanvas);
+            foreach (SKImage hist in imageHistory) hist.Dispose();
 
             //close the PDF document
             document.EndPage();

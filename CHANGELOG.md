@@ -30,6 +30,17 @@ User-visible changes on `main` since `v0.3.0`, updated through 2026-12-06.
   SignPath signing + Authenticode verification hooks to `.github/workflows/release.yml`
   (falling back cleanly to unsigned builds until SignPath Foundation secrets are configured).
 
+### Offline ZPL preview fidelity (`LabelForge.ZplEngine`)
+
+- Fixed `GraphicEllipseElementDrawer` and `ZplElementDrawer` to honor `LineColor.White` and `^FR`
+  reverse print on `^GE` ellipses (fixing an inherited copy-paste bug that checked
+  `ZplGraphicCircle` instead of `ZplGraphicEllipse`) and dispose intermediate SkiaSharp surfaces,
+  images, paints, and data buffers.
+- Fixed `GraphicDiagonalLineElementDrawer` to render 1-dot diagonals (`^GD` thickness 1) visibly
+  with a 1 px stroke instead of a sub-pixel filled parallelogram that rasterized to zero ink.
+- Removed obsolete preview-gap warnings for white `^GE` and 1-dot `^GD` from properties, ZPL
+  import, and MCP/assistant guidance.
+
 ### Architecture and maintainability
 
 - Split `ZplDocumentImport.cs` into 4 focused partial modules (`ZplDocumentImport.cs`,

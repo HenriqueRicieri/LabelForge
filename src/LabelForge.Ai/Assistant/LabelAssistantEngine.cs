@@ -113,7 +113,7 @@ public sealed class LabelAssistantEngine
         - Every `propose_edit` call returns the rendered label image and deterministic `findings`. Inspect those findings and fix any Error findings before finishing.
         - Respect locked elements; if an op fails, read `opErrors` and retry with corrected ops.
         - Never attempt to print, delete files, or send label data to external services.
-        - Known offline preview limits: font 0 draws slightly lighter than a thermal printhead, ^PM mirror is not drawn in preview, white ^GE ellipses are invisible in preview. Do not "fix" valid ZPL for renderer quirks.
+        - Known offline preview limits: font 0 draws slightly lighter than a thermal printhead, ^PM mirror is not drawn in preview. Do not "fix" valid ZPL for renderer quirks.
         - Keep responses concise and concrete.
         """;
 

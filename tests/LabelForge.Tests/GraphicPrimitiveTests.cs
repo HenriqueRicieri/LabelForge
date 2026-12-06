@@ -214,37 +214,31 @@ public sealed class GraphicPrimitiveTests
     }
 
     /// <summary>
-    /// A one-dot diagonal prints and the offline renderer draws nothing for it, which is
-    /// why a diagonal created here starts at 2 and the panel says so for an imported one.
-    /// The two-dot case is the control: the same command one dot thicker draws fine, so
-    /// this is a threshold in the renderer rather than the command failing.
+    /// LabelForge.ZplEngine draws one-dot diagonals (^GD thickness 1) in both leans, matching
+    /// printer output instead of dropping sub-pixel parallelograms to zero ink.
     /// </summary>
     [Fact]
-    public void TheRendererCannotDrawAOneDotDiagonal()
+    public void TheRendererDrawsAOneDotDiagonal()
     {
-        Assert.Equal(0, InkCount(Render("^FO100,100^GD200,100,1,B,R^FS")));
+        Assert.True(InkCount(Render("^FO100,100^GD200,100,1,B,R^FS")) > 0);
+        Assert.True(InkCount(Render("^FO100,100^GD200,100,1,B,L^FS")) > 0);
         Assert.True(InkCount(Render("^FO100,100^GD200,100,2,B,R^FS")) > 0);
     }
 
     /// <summary>
-    /// White is the one thing on an ellipse the canvas cannot show, and the measurement
-    /// says it is the command rather than the shape: over the same black slab, a white
-    /// ^GB, ^GD and ^GC all take ink back out and a white ^GE takes none at any thickness,
-    /// though ^GC is drawing the very same circle.
-    ///
-    /// The flag is kept anyway, because a printer erases as asked. The properties panel
-    /// carries the difference, which is the call ^FB's line cap already made: say what the
-    /// preview cannot show rather than let the canvas pretend either way.
+    /// LabelForge.ZplEngine honours LineColor.White and ^FR on ^GE ellipses, matching
+    /// ^GC, ^GB and ^GD over a black slab.
     /// </summary>
     [Fact]
-    public void TheRendererDrawsNoWhiteEllipse()
+    public void TheRendererDrawsWhiteAndReverseEllipse()
     {
         const string slab = "^FO50,50^GB400,300,400,B^FS";
         int solid = InkCount(Render(slab));
 
-        Assert.Equal(solid, InkCount(Render(slab + "^FO150,120^GE200,100,10,W^FS")));
-        Assert.Equal(solid, InkCount(Render(slab + "^FO150,120^GE100,100,10,W^FS")));
-        Assert.Equal(solid, InkCount(Render(slab + "^FO150,120^GE200,100,1,W^FS")));
+        Assert.True(InkCount(Render(slab + "^FO150,120^GE200,100,10,W^FS")) < solid);
+        Assert.True(InkCount(Render(slab + "^FO150,120^GE100,100,10,W^FS")) < solid);
+        Assert.True(InkCount(Render(slab + "^FO150,120^GE200,100,1,W^FS")) < solid);
+        Assert.True(InkCount(Render(slab + "^FO150,120^FR^GE200,100,10,B^FS")) < solid);
 
         // The controls: three other white commands over the same slab, all of which erase.
         Assert.True(InkCount(Render(slab + "^FO150,120^GC100,10,W^FS")) < solid);
@@ -384,18 +378,17 @@ public sealed class GraphicPrimitiveTests
         Assert.True(circle.IsWhite);
     }
 
-    /// <summary>A one-dot diagonal keeps the thickness the file stated rather than being
-    /// raised to what the canvas can draw: a printer prints it, so thickening it would
-    /// change the label. The warning is what carries the difference.</summary>
+    /// <summary>A one-dot diagonal keeps the thickness the file stated and imports cleanly
+    /// now that LabelForge.ZplEngine renders one-dot diagonals directly.</summary>
     [Fact]
-    public void AnUndrawableDiagonalIsReportedRatherThanThickened()
+    public void AOneDotDiagonalImportsCleanlyAtOriginalThickness()
     {
         ZplDocumentImportResult result = ZplDocumentImport.FromZpl(
             "^XA^PW800^LL500^FO10,20^GD150,100,1,B,R^FS^XZ", Dpmm);
 
         var diagonal = Assert.IsType<DiagonalLineElement>(Assert.Single(result.Document.Elements));
         Assert.Equal(1, diagonal.ThicknessDots);
-        Assert.Contains(result.Warnings, w => w.Contains("^GD", StringComparison.Ordinal));
+        Assert.DoesNotContain(result.Warnings, w => w.Contains("^GD", StringComparison.Ordinal));
     }
 
     [Fact]

@@ -1272,16 +1272,11 @@ public sealed partial class EllipsePropertiesViewModel : ElementPropertiesViewMo
         }
     }
 
-    /// <summary>The one thing on this panel the canvas cannot show. Measured rather than
-    /// assumed: the offline renderer draws a white ^GE as nothing at any thickness, while
-    /// it honours white on ^GB, ^GD and even ^GC drawing the very same circle. A printer
-    /// erases as asked, so the panel says so instead of the canvas pretending either way.</summary>
-    public string WhiteNote => IsWhite
-        ? "A white ellipse prints (it clears what is under it), but the preview cannot "
-          + "show it: the offline renderer does not draw ^GE in white."
-        : string.Empty;
+    /// <summary>LabelForge.ZplEngine now renders white ^GE ellipses directly, so no
+    /// preview-gap warning is needed.</summary>
+    public string WhiteNote => string.Empty;
 
-    public bool HasWhiteNote => IsWhite;
+    public bool HasWhiteNote => false;
 
     /// <summary>Makes the height match the width, since dragging two boxes to the same
     /// number by hand is the fiddliest way to ask for a circle.</summary>
@@ -1354,12 +1349,9 @@ public sealed class DiagonalPropertiesViewModel : ElementPropertiesViewModel
         set => Edit(_diagonal.IsWhite, value, v => _diagonal.IsWhite = v);
     }
 
-    /// <summary>A one-dot diagonal prints and the preview draws nothing for it, measured.
-    /// Worth saying rather than clamping: the label is right and the canvas is not.</summary>
-    public string ThicknessNote => _diagonal.ThicknessDots < 2
-        ? "At one dot this line prints but the preview cannot draw it. Two or more shows "
-          + "on the canvas."
-        : string.Empty;
+    /// <summary>LabelForge.ZplEngine now renders one-dot ^GD diagonals directly, so no
+    /// preview-gap warning is needed.</summary>
+    public string ThicknessNote => string.Empty;
 
-    public bool HasThicknessNote => _diagonal.ThicknessDots < 2;
+    public bool HasThicknessNote => false;
 }

@@ -15,7 +15,7 @@ namespace BinaryKits.Zpl.Viewer.ElementDrawers
 
         public override bool IsReverseDraw(ZplElementBase element)
         {
-            if (element is ZplGraphicCircle graphicEllipse)
+            if (element is ZplGraphicEllipse graphicEllipse)
             {
                 return graphicEllipse.ReversePrint;
             }
@@ -25,7 +25,7 @@ namespace BinaryKits.Zpl.Viewer.ElementDrawers
 
         public override bool IsWhiteDraw(ZplElementBase element)
         {
-            if (element is ZplGraphicCircle graphicEllipse)
+            if (element is ZplGraphicEllipse graphicEllipse)
             {
                 return graphicEllipse.LineColor == LineColor.White;
             }
@@ -85,9 +85,14 @@ namespace BinaryKits.Zpl.Viewer.ElementDrawers
                 {
                     IsAntialias = options.Antialias,
                     Style = SKPaintStyle.Stroke,
-                    Color = SKColors.Black,
+                    Color = graphicEllipse.LineColor == LineColor.White ? SKColors.White : SKColors.Black,
                     StrokeWidth = border
                 };
+
+                if (graphicEllipse.ReversePrint)
+                {
+                    skPaint.BlendMode = SKBlendMode.Xor;
+                }
 
                 this.skCanvas.DrawOval(bounds, skPaint);
                 return this.CalculateNextDefaultPosition(x, y, width, height, graphicEllipse.FieldOrigin != null, FieldOrientation.Normal, currentPosition);

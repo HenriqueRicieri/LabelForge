@@ -97,20 +97,12 @@ public static partial class ZplDocumentImport
                     command.Int(1, ElementResizer.MinShapeSideDots),
                     ElementResizer.MinShapeSideDots),
 
-                // Kept at what the file said rather than raised to what the preview can
-                // draw: a printer prints a one-dot diagonal, so quietly thickening it
-                // would change the label. The warning is what carries the difference.
+                // Kept at what the file said: both printers and the internal ZplEngine render
+                // one-dot diagonals accurately.
                 ThicknessDots = Math.Max(command.Int(2, 1), 1),
                 IsWhite = string.Equals(command.Arg(3), "W", StringComparison.OrdinalIgnoreCase),
                 LeansRight = command.Arg(4).Trim() is not ("L" or "l" or BackslashLean),
             };
-
-            if (diagonal.ThicknessDots < 2)
-            {
-                Warn("A one-dot diagonal line (^GD) prints, but the offline preview draws "
-                     + "nothing for it. It is on the label and will come out; the canvas "
-                     + "cannot show it.");
-            }
 
             Add(diagonal);
             ResetField();

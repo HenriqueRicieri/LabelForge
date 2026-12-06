@@ -973,12 +973,11 @@ if (mode == "designer")
             $"made a circle: '{ellipse.TypeName}', circle={ellipse.IsCircle}, "
             + $"in ZPL={d.GeneratedZpl.Contains("^GE200,200,3,B")} (expected Circle/True/True)");
 
-        // The one thing the canvas cannot show: the offline renderer draws no white ^GE,
-        // measured, so the panel has to say so rather than let the preview pretend.
+        // LabelForge.ZplEngine draws white ^GE directly, so no preview-gap warning is shown.
         ellipse.IsWhite = true;
         Pump(500);
         Console.WriteLine(
-            $"white ellipse warns: {ellipse.HasWhiteNote} (expected True), "
+            $"white ellipse needs no preview warning: {!ellipse.HasWhiteNote} (expected True), "
             + $"prints anyway={d.GeneratedZpl.Contains("^GE200,200,3,W")} (expected True)");
         ellipse.IsWhite = false;
         Pump(300);
@@ -1022,12 +1021,11 @@ if (mode == "designer")
             "and the size boxes are told, not left showing the old numbers",
             announcedTheRest, true, "the sides traded places under them");
 
-        // A one-dot diagonal prints and the preview cannot draw it, so the panel says so
-        // instead of the thickness being quietly clamped to what the canvas can show.
+        // LabelForge.ZplEngine draws one-dot diagonals directly, so no preview-gap warning is shown.
         decimal oneDotCm = decimal.Round(1m / (d.Document.Dpmm * 10m), 3);
         diagonal.Thickness = oneDotCm;
         Pump(500);
-        Check("one-dot diagonal warns", diagonal.HasThicknessNote, true);
+        Check("one-dot diagonal needs no preview warning", diagonal.HasThicknessNote, false);
         Check(
             "and is kept at 1 rather than clamped to what the canvas can draw",
             d.GeneratedZpl.Contains("^GD140,200,1,B,L"), true,
