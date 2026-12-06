@@ -115,12 +115,17 @@ from source:
 dotnet run --project src/LabelForge.Mcp -c Release -- --root C:\path\to\labels
 ```
 
-It exposes 14 tools (`create_label`, `edit_label`, `render_zpl`, `check_zpl`, `annotate_zpl`,
+It exposes 14 headless tools (`create_label`, `edit_label`, `render_zpl`, `check_zpl`, `annotate_zpl`,
 `zpl_to_label`, `label_to_zpl`, `verify_barcodes`, `fill_template`, `fill_from_csv`,
 `search_media`, `list_starters`, `get_schema`, `save_label`), 3 ZPL/preview guide resources,
 and 4 workflow prompts. File paths are strictly confined to `--root`, and printing is never
-exposed. In the desktop app, `Help > Connect an AI assistant...` provides ready-to-copy
-snippets for Claude Desktop and Claude Code.
+exposed. Pass `--attach` and turn on `Tools > Allow AI control` (off by default) to connect
+over a current-user-only local named pipe to the open Designer with 8 additional live tools
+(`list_windows`, `get_open_label`, `get_selection`, `select`, `apply_ops`, `render_open_label`,
+`open_file`, `save`), single-step undo per `apply_ops`, active-gesture protection, stale-epoch
+rejection, and a clickable `AI connected` status bar indicator. In the desktop app,
+`Help > Connect an AI assistant...` (also under `Tools`) provides ready-to-copy snippets for
+Claude Desktop and Claude Code.
 
 Deterministic C# eval results (20 synthetic and adversarial tasks graded purely by
 `LabelForge.Core`) are recorded in [docs/evals/README.md](docs/evals/README.md).

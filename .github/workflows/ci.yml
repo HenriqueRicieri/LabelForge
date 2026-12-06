@@ -82,6 +82,8 @@ jobs:
             arguments: viewer-layout
           - scenario: viewer-compare
             arguments: viewer-compare
+          - scenario: ai-bridge
+            arguments: ai-bridge
 
     steps:
       - name: Checkout

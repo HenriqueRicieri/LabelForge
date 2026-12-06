@@ -10,14 +10,28 @@ namespace LabelForge.App.Views;
 
 public partial class McpConnectWindow : Window
 {
+    private readonly string _mcpExe;
+    private readonly string _defaultRoot;
+
     public McpConnectWindow()
     {
         InitializeComponent();
 
-        string mcpExe = ResolveMcpExecutablePath();
-        string defaultRoot = Path.Combine(
+        _mcpExe = ResolveMcpExecutablePath();
+        _defaultRoot = Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments),
             "Labels");
+
+        UpdateSnippets(attach: false);
+    }
+
+    private void UpdateSnippets(bool attach)
+    {
+        var args = new JsonArray("--root", _defaultRoot);
+        if (attach)
+        {
+            args.Add("--attach");
+        }
 
         var config = new JsonObject
         {
@@ -25,15 +39,20 @@ public partial class McpConnectWindow : Window
             {
                 ["labelforge"] = new JsonObject
                 {
-                    ["command"] = mcpExe,
-                    ["args"] = new JsonArray("--root", defaultRoot),
+                    ["command"] = _mcpExe,
+                    ["args"] = args,
                 },
             },
         };
 
         JsonSnippetBox.Text = config.ToJsonString(new JsonSerializerOptions { WriteIndented = true });
-        CliSnippetBox.Text = $"claude mcp add labelforge -- \"{mcpExe}\" --root \"{defaultRoot}\"";
+        CliSnippetBox.Text = attach
+            ? $"claude mcp add labelforge -- \"{_mcpExe}\" --root \"{_defaultRoot}\" --attach"
+            : $"claude mcp add labelforge -- \"{_mcpExe}\" --root \"{_defaultRoot}\"";
     }
+
+    private void OnAttachToggled(object? sender, RoutedEventArgs e) =>
+        UpdateSnippets(IncludeAttachCheckBox.IsChecked == true);
 
     private static string ResolveMcpExecutablePath()
     {

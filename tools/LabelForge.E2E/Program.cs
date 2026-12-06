@@ -52,7 +52,7 @@ if (args.Contains("dark"))
 // Media presets, field catalogs and crash snapshots all live per machine. Point every
 // one of them at scratch locations, so a harness run never touches what the person using
 // the app has saved.
-string scratchRoot = args.FirstOrDefault() is "ui-layout" or "recovery-ui" or "canvas-display" or "menu-options" or "quiet-zone-frames" or "outline-reorder" or "canvas-paint" or "gesture-layers" or "marquee-selection" or "clipboard" or "selection-scale" or "transform-gestures" or "spacing" or "printer-status" or "viewer-size" or "viewer-compare" or "viewer-layout" or "cm-units" or "unsaved-changes" or "start-screen" or "updates" or "audit"
+string scratchRoot = args.FirstOrDefault() is "ui-layout" or "recovery-ui" or "canvas-display" or "menu-options" or "quiet-zone-frames" or "outline-reorder" or "canvas-paint" or "gesture-layers" or "marquee-selection" or "clipboard" or "selection-scale" or "transform-gestures" or "spacing" or "printer-status" or "viewer-size" or "viewer-compare" or "viewer-layout" or "cm-units" or "unsaved-changes" or "start-screen" or "updates" or "audit" or "ai-bridge"
     ? Path.Combine(AppContext.BaseDirectory, args[0] + "-scratch")
     : AppContext.BaseDirectory;
 Directory.CreateDirectory(scratchRoot);
@@ -73,6 +73,7 @@ if (Directory.Exists(recoveryDir))
 // above, and a harder one, because the recipient is a third party rather than a file.
 // The offline engine stands in for it, so what is exercised is the comparison rather
 // than the service.
+string aiBridgePrefix = $"LabelForge.Ai.E2E.{Guid.NewGuid():N}.";
 var vm = new MainViewModel(
     new LabelForge.Core.Media.UserMediaStore(presetsPath),
     new LabelForge.Core.Fields.FieldCatalogStore(catalogsPath),
@@ -83,9 +84,15 @@ var vm = new MainViewModel(
     crashLogs: new LabelForge.Core.Io.CrashLogStore(Path.Combine(scratchRoot, "e2e-logs")),
     userPrinterStore: new LabelForge.Core.Printers.UserPrinterStore(Path.Combine(scratchRoot, "e2e-user-printers.json")),
     virtualPrinterStore: new LabelForge.Core.Printing.VirtualPrinterStore(Path.Combine(scratchRoot, "e2e-virtual-printer")),
-    printLogStore: new LabelForge.Core.Printing.PrintLogStore(Path.Combine(scratchRoot, "e2e-print-log.jsonl")));
+    printLogStore: new LabelForge.Core.Printing.PrintLogStore(Path.Combine(scratchRoot, "e2e-print-log.jsonl")),
+    aiBridgePipePrefix: aiBridgePrefix);
 var window = new MainWindow { DataContext = vm };
 window.Show();
+
+if (args.FirstOrDefault() == "ai-bridge")
+{
+    return AiBridgeChecks.Run(window, vm, aiBridgePrefix, scratchRoot);
+}
 
 if (args.FirstOrDefault() == "ui-layout")
 {

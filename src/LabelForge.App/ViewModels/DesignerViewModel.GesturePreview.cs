@@ -57,6 +57,7 @@ public partial class DesignerViewModel
 
     public void BeginGesturePreview(GestureKind kind, IReadOnlyList<Element> elements, string snapshot)
     {
+        SetCanvasGestureActive(true);
         StopGesturePreview();
         if (Document.Dpmm != 24 || Underlay is null) return;
 
@@ -242,6 +243,7 @@ public partial class DesignerViewModel
 
     public void EndGesturePreview(bool committed)
     {
+        SetCanvasGestureActive(false);
         if (_gestureSession is not { } session) return;
         _gestureSession = null;
         _previewEpoch++;

@@ -531,6 +531,13 @@
                         <Separator />
                         <MenuItem Header="_Graphics from a ZPL file..." Click="OnImportGraphics" />
                     </MenuItem>
+                    <MenuItem Name="ToolsOptionsMenu" Header="_Tools">
+                        <MenuItem Name="AllowAiControlMenu" Header="Allow _AI control"
+                                  ToggleType="CheckBox" IsChecked="{Binding AllowAiControl, Mode=TwoWay}"
+                                  ToolTip.Tip="Allow a local AI assistant (LabelForge.Mcp --attach) to inspect and edit the open label over a current-user-only named pipe" />
+                        <Separator />
+                        <MenuItem Header="Connect an _AI assistant..." Click="OnConnectAiAssistant" />
+                    </MenuItem>
                     <MenuItem Header="_Help">
                         <MenuItem Header="_Keyboard and Mouse..." Click="OnShowShortcuts" />
                         <Separator />
@@ -1345,17 +1352,21 @@
         </Expander>
 
         <Border Grid.Row="1" Background="{DynamicResource AppPanelBackground}" Padding="12,4">
-            <Grid ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="6">
+            <Grid ColumnDefinitions="*,Auto,Auto,Auto,Auto" ColumnSpacing="6">
                 <TextBlock Text="{Binding WorkspaceStatus}" TextTrimming="CharacterEllipsis"
                            VerticalAlignment="Center" FontSize="12" ToolTip.Tip="{Binding WorkspaceStatus}" />
-                <Button Name="UpdateAvailableButton" Grid.Column="1" Content="{Binding UpdateAvailableMessage}"
+                <Button Name="AiConnectedButton" Grid.Column="1" Content="AI connected"
+                        IsVisible="{Binding IsAiConnected}"
+                        Command="{Binding DisconnectAiCommand}" Padding="8,2" FontSize="12"
+                        ToolTip.Tip="An AI assistant is connected to this window. Click to disconnect." />
+                <Button Name="UpdateAvailableButton" Grid.Column="2" Content="{Binding UpdateAvailableMessage}"
                         IsVisible="{Binding HasUpdateAvailable}"
                         Click="OnCheckForUpdates" Padding="8,2" FontSize="12"
                         ToolTip.Tip="Click to review and install the available update" />
-                <Button Name="PreflightStatusButton" Grid.Column="2" Content="{Binding PreflightSummary}"
+                <Button Name="PreflightStatusButton" Grid.Column="3" Content="{Binding PreflightSummary}"
                         Click="OnOpenPreflight" Padding="8,2" FontSize="12"
                         ToolTip.Tip="Open Preflight checks in the inspector" />
-                <Button Grid.Column="3" Content="Details" IsVisible="{Binding HasWorkspaceMessages}" Padding="8,2">
+                <Button Grid.Column="4" Content="Details" IsVisible="{Binding HasWorkspaceMessages}" Padding="8,2">
                     <Button.Flyout>
                         <Flyout Placement="Top">
                             <ScrollViewer MaxHeight="220" Width="360" HorizontalScrollBarVisibility="Disabled">

@@ -14,7 +14,7 @@ namespace LabelForge.Ai;
 /// exceeds 1600 px, optionally draws numbered element outlines, and formats the standard
 /// label evidence payload (label JSON, ZPL, findings, size, image metadata).
 /// </summary>
-internal static class AiEvidenceBuilder
+public static class AiEvidenceBuilder
 {
     public static AiToolResult BuildLabelEvidence(
         LabelDocument document,
@@ -22,13 +22,14 @@ internal static class AiEvidenceBuilder
         bool includeLabelJson = true,
         bool elementOutlines = false,
         IReadOnlyList<string>? extraWarnings = null,
-        IReadOnlyList<Guid>? createdIds = null)
+        IReadOnlyList<Guid>? createdIds = null,
+        LabelCheckOptions? checkOptions = null)
     {
         var generator = new ZplGenerator();
         string zpl = generator.Generate(document);
         IReadOnlyList<LabelFinding> findings = LabelChecks.Run(
             document,
-            new LabelCheckOptions(IncludeAdvisoryChecks: true));
+            checkOptions ?? new LabelCheckOptions(IncludeAdvisoryChecks: true));
 
         (byte[] png, int widthPx, int heightPx, int scaleFactor, IReadOnlyList<string> renderErrors) =
             RenderPreviewPng(document, context.Renderer, elementOutlines);

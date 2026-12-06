@@ -4,6 +4,19 @@ User-visible changes on `main` since `v0.3.0`, updated through 2026-12-06.
 
 ## Unreleased
 
+### Live AI bridge (`LabelForge.Mcp --attach`)
+
+- Added `Tools > Allow AI control` (per-machine setting in `UserSettingsStore`, off by default)
+  hosting a current-user-only local named pipe (`LabelForge.Ai.<user SID>.<pid>`, zero TCP
+  sockets) in the running Designer window, with a clickable `AI connected` status bar badge to
+  disconnect active clients.
+- Added `LabelForge.Mcp --attach` exposing 8 live tools (`list_windows`, `get_open_label`,
+  `get_selection`, `select`, `apply_ops`, `render_open_label`, `open_file`, `save`) alongside
+  the 14 headless tools, with single-step undo on `apply_ops`, active-gesture `busy` refusal,
+  document-replacement `epoch_mismatch` guards, and `--root` path confinement.
+- Added an `--attach` toggle in `Help > Connect an AI assistant...` and the graded `ai-bridge`
+  E2E harness scenario in CI.
+
 ### Renderer independence and ImageSharp removal
 
 - Replaced the `BinaryKits.Zpl.Viewer` / `BinaryKits.Zpl.Label` NuGet packages with an internal

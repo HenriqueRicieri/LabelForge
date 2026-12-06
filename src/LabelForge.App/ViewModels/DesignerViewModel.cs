@@ -1256,8 +1256,10 @@ public partial class DesignerViewModel : ViewModelBase
         Services.IAppUpdates? updates = null,
         CrashLogStore? crashLogs = null,
         Core.Printers.UserPrinterStore? userPrinterStore = null,
-        Core.Printing.PrintLogStore? printLogStore = null)
+        Core.Printing.PrintLogStore? printLogStore = null,
+        string? aiBridgePipePrefix = null)
     {
+        _aiBridgePipePrefix = aiBridgePipePrefix;
         Updates = updates ?? new Services.VelopackAppUpdates();
         CrashLogs = crashLogs ?? CrashLogStore.Default;
         PrintLogs = printLogStore ?? new Core.Printing.PrintLogStore();
@@ -1293,6 +1295,7 @@ public partial class DesignerViewModel : ViewModelBase
         MarkClean();
         ScheduleRender();
         OfferRecovery();
+        InitializeAiBridge();
     }
 
     /// <summary>
@@ -1435,6 +1438,7 @@ public partial class DesignerViewModel : ViewModelBase
     /// </summary>
     public void ShutDown()
     {
+        StopAiBridge();
         StopGesturePreview();
         _renderCts?.Cancel();
         if (_discardAccepted || !HasUnsavedChanges)
@@ -1678,6 +1682,7 @@ public partial class DesignerViewModel : ViewModelBase
         // Whatever was just loaded is the saved state: an opened file, and equally a new,
         // starter or imported label, which has nothing in it yet worth asking about.
         MarkClean();
+        BumpDocumentEpoch();
         ScheduleRender();
     }
 

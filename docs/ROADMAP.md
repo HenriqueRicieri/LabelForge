@@ -56,7 +56,8 @@ Ordered by practical value for designing, debugging, validating and shipping Zeb
 
 - **Renderer independence behind `IZplRenderer` (done):** replaced the transitive `BinaryKits.Zpl.*` / `SixLabors.ImageSharp` NuGet packages with an internal MIT-derived SkiaSharp-backed engine (`src/LabelForge.ZplEngine`), removing `SixLabors.ImageSharp` and all six NuGet audit suppressions in `Directory.Build.props` (see [ADR 0001](adr/0001-renderer-independence.md)).
 - **Windows code signing:** apply the open-source repository to SignPath Foundation to sign release binaries and installers and eliminate Windows SmartScreen prompts.
-- **Optional live bridge and assistant tooling:** local named-pipe bridge into the running Designer (with single-step undo), photo-to-label reconstruction aids, and an opt-in provider-agnostic assistant panel if user demand warrants it.
+- **Live AI bridge (done):** current-user-only named-pipe host in Designer (`Tools > Allow AI control`, clickable `AI connected` status badge, single-step undo on `apply_ops`, gesture-busy and document-epoch guards), `LabelForge.Mcp --attach` with 8 live tools alongside the 14 headless tools, and the `ai-bridge` E2E scenario in CI.
+- **Optional assistant extensions:** photo-to-label reconstruction aids (`AI30`) and an opt-in provider-agnostic assistant panel (`AI20`-`AI21`) if user demand warrants it.
 
 ## Later, when a workflow requires it
 

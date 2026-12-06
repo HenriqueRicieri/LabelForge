@@ -42,6 +42,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\LabelForge.Core\LabelForge.Core.csproj" />
+    <ProjectReference Include="..\LabelForge.Ai\LabelForge.Ai.csproj" />
   </ItemGroup>
   <ItemGroup>
     <None Include="..\..\LICENSE" Link="LICENSE" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />

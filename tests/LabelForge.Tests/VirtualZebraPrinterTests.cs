@@ -18,16 +18,12 @@ public class VirtualZebraPrinterTests
     {
         using var printer = new VirtualZebraPrinter();
         var captured = new ConcurrentQueue<CapturedPrintJob>();
-        var tcs = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
-        int expectedCount = 3;
+        using var arrived = new SemaphoreSlim(0);
 
         printer.JobCaptured += (_, job) =>
         {
             captured.Enqueue(job);
-            if (captured.Count >= expectedCount)
-            {
-                tcs.TrySetResult(true);
-            }
+            arrived.Release();
         };
 
         printer.Start(port: 0, allowLan: false);
@@ -45,10 +41,12 @@ public class VirtualZebraPrinterTests
         Assert.Equal(PrintDelivery.Sent, sendResult.Delivery);
         Assert.True(sendResult.Before?.IsReady);
         Assert.True(sendResult.After?.IsReady);
+        Assert.True(await arrived.WaitAsync(TimeSpan.FromSeconds(5)));
 
         // 3. Multiple ^XA blocks in one connection.
         const string job2 = "^XA^FO20,20^A0N,30,30^FDBlock A^FS^XZ\n^XA^FO20,20^A0N,30,30^FDBlock B^FS^XZ";
         await RawNetworkPrinter.SendAsync("127.0.0.1", printer.BoundPort, job2);
+        Assert.True(await arrived.WaitAsync(TimeSpan.FromSeconds(5)));
 
         // 4. Raw Latin-1 legacy bytes preserved verbatim without UTF-8 corruption.
         byte[] legacyBytes = Encoding.Latin1.GetBytes("^XA^FO20,20^A0N,30,30^FDProdução^FS^XZ");
@@ -59,8 +57,7 @@ public class VirtualZebraPrinterTests
             await client.GetStream().FlushAsync();
         }
 
-        Task completed = await Task.WhenAny(tcs.Task, Task.Delay(TimeSpan.FromSeconds(5)));
-        Assert.Same(tcs.Task, completed);
+        Assert.True(await arrived.WaitAsync(TimeSpan.FromSeconds(5)));
 
         CapturedPrintJob[] jobs = captured.ToArray();
         Assert.Equal(3, jobs.Length);

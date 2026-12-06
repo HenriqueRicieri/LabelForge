@@ -41,6 +41,10 @@ public sealed record UserSettings
     /// Off by default so customer label text is not retained unless explicitly opted in.</summary>
     public bool KeepPrintLogZpl { get; init; }
 
+    /// <summary>Allow a local AI assistant (LabelForge.Mcp --attach) to inspect and edit
+    /// the open label over a current-user-only named pipe. Off by default.</summary>
+    public bool AllowAiControl { get; init; }
+
     /// <summary>True when a silent startup update check is enabled and at least 24 hours
     /// have elapsed since the previous check.</summary>
     public bool ShouldCheckForUpdatesAtStartup(DateTimeOffset nowUtc) =>
