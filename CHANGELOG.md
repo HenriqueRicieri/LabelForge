@@ -2,7 +2,7 @@
 
 User-visible changes on `main` since `v0.3.0`, updated through 2026-12-06.
 
-## Unreleased
+## 0.9.0 (2026-12-06)
 
 ### Opt-in in-app AI assistant (`AI20`, `AI21`)
 
@@ -54,8 +54,11 @@ User-visible changes on `main` since `v0.3.0`, updated through 2026-12-06.
   `.Builder.cs`, `.Fields.cs`, `.Graphics.cs`), `DesignerCanvas.cs` into 8 focused partial
   modules (`Viewport`, `Rendering`, `Pointer`, `Selection`, `Gestures`, `ResizeRotate`,
   `Keyboard`), `DesignerViewModel.cs` into 6 focused partial modules (`MediaAndCatalogs`,
-  `Printing`, `FileIo`, `Editing`, `PreflightAndRendering`), and `DesignerView.axaml.cs` into
-  4 focused partial modules (`FileIo`, `Dialogs`, `Shortcuts`) with zero behavior change.
+  `Printing`, `FileIo`, `Editing`, `PreflightAndRendering`), `DesignerView.axaml.cs` into
+  4 focused partial modules (`FileIo`, `Dialogs`, `Shortcuts`), and
+  `ElementPropertiesViewModel.cs` into 4 per-category files (`ElementPropertiesViewModel`,
+  `TextPropertiesViewModel`, `BarcodePropertiesViewModel`, `ShapeAndImagePropertiesViewModel`)
+  with zero behavior change.
 - Hardened the local AI bridge named-pipe host and client (`AiBridgeHost`, `AiBridgeClient`)
   using dedicated accept/session threads, pre-allocated listening pipe instances to prevent
   brief pipe disappearance between transient probes and follow-up calls, and non-starving

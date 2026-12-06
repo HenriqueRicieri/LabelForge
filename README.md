@@ -15,9 +15,9 @@ dependency.
 
 Working desktop application under active development. The visual designer, offline ZPL viewer,
 printing (TCP 9100 and Windows spooler), and ZPL/PNG/PDF export paths are implemented and covered
-by over 1,500 automated tests plus a headless Avalonia E2E harness across nine CI jobs.
+by over 1,600 automated tests plus a headless Avalonia E2E harness across eleven CI jobs.
 
-Windows packaging via Velopack is automated via GitHub Releases (latest release `v0.8.0`,
+Windows packaging via Velopack is automated via GitHub Releases (latest release `v0.9.0`,
 including the companion `LabelForge.Mcp.exe` offline MCP server).
 Physical printer output remains unverified because hardware is unavailable locally. See
 [Project status](docs/STATUS.md) for verification details, [Feature reference](docs/FEATURES.md)

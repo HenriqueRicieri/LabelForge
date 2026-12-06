@@ -22,7 +22,7 @@ public sealed class McpServer
     public McpServer(
         AiToolContext context,
         IReadOnlyList<IAiTool>? tools = null,
-        string serverVersion = "0.8.0",
+        string serverVersion = "0.9.0",
         TextWriter? log = null)
     {
         _context = context ?? throw new ArgumentNullException(nameof(context));
