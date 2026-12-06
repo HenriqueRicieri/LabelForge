@@ -85,9 +85,17 @@ var vm = new MainViewModel(
     userPrinterStore: new LabelForge.Core.Printers.UserPrinterStore(Path.Combine(scratchRoot, "e2e-user-printers.json")),
     virtualPrinterStore: new LabelForge.Core.Printing.VirtualPrinterStore(Path.Combine(scratchRoot, "e2e-virtual-printer")),
     printLogStore: new LabelForge.Core.Printing.PrintLogStore(Path.Combine(scratchRoot, "e2e-print-log.jsonl")),
-    aiBridgePipePrefix: aiBridgePrefix);
+    aiBridgePipePrefix: aiBridgePrefix,
+    aiSecretStore: new LabelForge.Core.Settings.InMemoryAiSecretStore());
 var window = new MainWindow { DataContext = vm };
 window.Show();
+
+if (args.FirstOrDefault() == "ai-assistant")
+{
+    vm.Designer.ShutDown();
+    window.Close();
+    return AiAssistantChecks.Run(scratchRoot);
+}
 
 if (args.FirstOrDefault() == "ai-bridge")
 {

@@ -1243,6 +1243,9 @@ public partial class DesignerViewModel : ViewModelBase
     [NotifyCanExecuteChangedFor(nameof(RedoCommand))]
     public partial bool CanRedo { get; set; }
 
+    /// <summary>Opt-in in-app AI assistant panel view model (AI20).</summary>
+    public AiAssistantViewModel Assistant { get; }
+
     /// <param name="userMediaStore">Where the user's own media presets live; defaults
     /// to the per-user file. Injected so a harness can exercise presets without
     /// touching what the person using the app has saved.</param>
@@ -1257,7 +1260,9 @@ public partial class DesignerViewModel : ViewModelBase
         CrashLogStore? crashLogs = null,
         Core.Printers.UserPrinterStore? userPrinterStore = null,
         Core.Printing.PrintLogStore? printLogStore = null,
-        string? aiBridgePipePrefix = null)
+        string? aiBridgePipePrefix = null,
+        IAiSecretStore? aiSecretStore = null,
+        Ai.Assistant.IAiChatClientFactory? aiChatClientFactory = null)
     {
         _aiBridgePipePrefix = aiBridgePipePrefix;
         Updates = updates ?? new Services.VelopackAppUpdates();
@@ -1296,6 +1301,22 @@ public partial class DesignerViewModel : ViewModelBase
         ScheduleRender();
         OfferRecovery();
         InitializeAiBridge();
+        Assistant = new AiAssistantViewModel(
+            getDocument: () => Document,
+            getEpoch: () => DocumentEpoch,
+            getCheckOptions: BuildCurrentCheckOptions,
+            applyProposal: ApplyAssistantProposal,
+            getSettings: () => _settings,
+            saveSettings: updated =>
+            {
+                _settings = updated;
+                return _settingsStore.Save(_settings);
+            },
+            notify: Notify,
+            renderer: _renderer,
+            userMediaStore: _userMediaStore,
+            secretStore: aiSecretStore,
+            clientFactory: aiChatClientFactory);
     }
 
     /// <summary>
@@ -1438,6 +1459,7 @@ public partial class DesignerViewModel : ViewModelBase
     /// </summary>
     public void ShutDown()
     {
+        Assistant.Dispose();
         StopAiBridge();
         StopGesturePreview();
         _renderCts?.Cancel();
@@ -3497,6 +3519,7 @@ public partial class DesignerViewModel : ViewModelBase
         _lastCoalesceKey = coalesceKey;
         UpdateUndoState();
         UpdateDirty(snapshot);
+        Assistant?.RefreshDisclosure();
     }
 
     private void RestoreSnapshot(string snapshot)

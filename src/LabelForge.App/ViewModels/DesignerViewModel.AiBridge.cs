@@ -74,7 +74,11 @@ public partial class DesignerViewModel : IAiBridgeTarget
         }
     }
 
-    private void BumpDocumentEpoch() => DocumentEpoch++;
+    private void BumpDocumentEpoch()
+    {
+        DocumentEpoch++;
+        Assistant?.OnDocumentReplaced();
+    }
 
     private void ApplyAiBridgeHostState()
     {
@@ -316,6 +320,37 @@ public partial class DesignerViewModel : IAiBridgeTarget
                 new JsonObject { ["opErrors"] = errArr, ["epoch"] = DocumentEpoch });
         }
 
+        return HandleApplyOpsResult(result, ops.Count, args);
+    }
+
+    /// <summary>Applies an <see cref="Ai.Assistant.AssistantProposal"/> in a single undo step
+    /// after verifying that the open document has not been replaced since the turn started.</summary>
+    internal string? ApplyAssistantProposal(Ai.Assistant.AssistantProposal proposal)
+    {
+        ArgumentNullException.ThrowIfNull(proposal);
+        if (IsGestureActive)
+        {
+            return "Finish the active canvas gesture before applying proposed edits.";
+        }
+
+        if (proposal.SourceEpoch != DocumentEpoch)
+        {
+            return "The open label changed since this proposal was created. Run the assistant again on the current label.";
+        }
+
+        DocumentOpsResult result = DocumentOps.Apply(Document, proposal.Ops);
+        if (!result.Success)
+        {
+            string firstError = result.Errors.Count > 0 ? result.Errors[0].Message : "operation failed";
+            return $"Could not apply proposal: {firstError}";
+        }
+
+        ApplyValidatedOpsDocument(result);
+        return null;
+    }
+
+    private void ApplyValidatedOpsDocument(DocumentOpsResult result)
+    {
         // Preserve selection for surviving IDs (or select newly added elements when nothing survived).
         HashSet<Guid> previousSelection = Selection.Items.Select(e => e.Id).ToHashSet();
 
@@ -362,9 +397,14 @@ public partial class DesignerViewModel : IAiBridgeTarget
         RefreshOutline();
         UpdatePrinterWarning();
 
-        // Single undo step for the entire apply_ops batch.
+        // Single undo step for the entire ops batch.
         RecordUndo();
         ScheduleRender(delayMs: 0);
+    }
+
+    private AiBridgeResponse HandleApplyOpsResult(DocumentOpsResult result, int opsCount, JsonObject args)
+    {
+        ApplyValidatedOpsDocument(result);
 
         bool includeImage = GetBoolArg(args, "include_image", true);
         bool outlines = GetBoolArg(args, "element_outlines", false);
@@ -383,7 +423,7 @@ public partial class DesignerViewModel : IAiBridgeTarget
             GeneratedZpl = zplText;
         }
 
-        payload["applied_count"] = ops.Count;
+        payload["applied_count"] = opsCount;
         AttachWindowMetadata(payload);
         return AiBridgeResponse.Success(payload, includeImage ? evidence.ImagePng : null);
     }

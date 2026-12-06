@@ -6,10 +6,13 @@ bundled in the Windows package, `Help > Connect an AI assistant...`, and determi
 `tools/LabelForge.Evals` suite), and Milestone 5 `J11` (internal SkiaSharp-backed `LabelForge.ZplEngine` removing
 `SixLabors.ImageSharp` and all six NuGet audit suppressions), `AI10`-`AI12` (local
 current-user-only named-pipe live bridge via `Tools > Allow AI control` and
-`LabelForge.Mcp --attach`), and `AI30` (photo-to-label `compare_with_image` tool,
-`photo-to-label` prompt, and 5 degraded-photo evals) are implemented on `main` and
-verified by 1,598 unit tests, 25/25 deterministic evals, and headless Avalonia E2E
-checks (including `ai-bridge`).
+`LabelForge.Mcp --attach`), and `AI30` (photo-to-label `compare_with_image` tool, `photo-to-label` prompt, and 5
+degraded-photo evals), plus `AI20`-`AI21` (opt-in provider-agnostic in-app Assistant panel with
+Windows DPAPI key storage and before/after 1-undo proposals), `J12` SignPath Foundation policy
+and release workflow hooks, and modular decomposition of `ZplDocumentImport` and
+`DesignerCanvas` are implemented on `main` and verified by 1,605 unit tests, 25/25
+deterministic evals, and headless Avalonia E2E checks (including `ai-bridge` and
+`ai-assistant`).
 Latest installed release candidate baseline:
 [`a774020`](https://github.com/HenriqueRicieri/LabelForge/commit/a77402064a824c0f1a15ef56c08deb0debbdde99)
 (2026-10-25).

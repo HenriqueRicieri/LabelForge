@@ -55,10 +55,10 @@ Ordered by practical value for designing, debugging, validating and shipping Zeb
 ### Milestone 5: `v0.8.0+` (Renderer independence, code signing and optional extensions)
 
 - **Renderer independence behind `IZplRenderer` (done):** replaced the transitive `BinaryKits.Zpl.*` / `SixLabors.ImageSharp` NuGet packages with an internal MIT-derived SkiaSharp-backed engine (`src/LabelForge.ZplEngine`), removing `SixLabors.ImageSharp` and all six NuGet audit suppressions in `Directory.Build.props` (see [ADR 0001](adr/0001-renderer-independence.md)).
-- **Windows code signing:** apply the open-source repository to SignPath Foundation to sign release binaries and installers and eliminate Windows SmartScreen prompts.
+- **Windows code signing (`J12`, repo prepared; awaiting SignPath Foundation onboarding):** added `SECURITY.md` (signing and privacy policies), `docs/CODE-SIGNING.md`, split `-SkipPack`/`-SkipPublish` support in `scripts/pack-windows.ps1`, and opt-in SignPath signing + Authenticode verification steps in `.github/workflows/release.yml`. Remaining step: apply at signpath.org and configure repository secrets.
 - **Live AI bridge (done):** current-user-only named-pipe host in Designer (`Tools > Allow AI control`, clickable `AI connected` status badge, single-step undo on `apply_ops`, gesture-busy and document-epoch guards), `LabelForge.Mcp --attach` with 8 live tools alongside the 15 headless tools, and the `ai-bridge` E2E scenario in CI.
 - **Photo-to-label reconstruction (`AI30`, done):** `PhotoLabelComparison` in Core (EXIF uprighting, normalized crop, projection-variance auto-deskew, Sauvola adaptive thresholding for uneven lighting, `RenderComparison` ink-box edge diff, side-by-side + 50% blend overlay PNGs, and offline ZXing multi-barcode decoding), exposed via `compare_with_image` and the `photo-to-label` MCP prompt (with dithered `ImageElement` fallback), verified across 5 synthetic degraded-photo evals (25/25 total).
-- **Optional assistant extensions:** an opt-in provider-agnostic assistant panel (`AI20`-`AI21`) if user demand warrants it.
+- **Opt-in in-app assistant (`AI20`-`AI21`, done):** provider-agnostic `IAiChatClient` (Anthropic with prompt caching + OpenAI-compatible) behind an opt-in **Assistant** inspector tab, Windows DPAPI encrypted API key store, live payload disclosure with sample values redacted by default, before/after thumbnail proposals applied in 1 undo step, and offline fake-client unit + E2E (`ai-assistant`) coverage in CI.
 
 ## Later, when a workflow requires it
 

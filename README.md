@@ -124,9 +124,14 @@ exposed. Pass `--attach` and turn on `Tools > Allow AI control` (off by default)
 over a current-user-only local named pipe to the open Designer with 8 additional live tools
 (`list_windows`, `get_open_label`, `get_selection`, `select`, `apply_ops`, `render_open_label`,
 `open_file`, `save`), single-step undo per `apply_ops`, active-gesture protection, stale-epoch
-rejection, and a clickable `AI connected` status bar indicator. In the desktop app,
-`Help > Connect an AI assistant...` (also under `Tools`) provides ready-to-copy snippets for
-Claude Desktop and Claude Code.
+rejection, and a clickable `AI connected` status bar indicator. In the desktop app, `Help > Connect an AI assistant...` (also under `Tools`) provides
+ready-to-copy snippets for Claude Desktop and Claude Code.
+
+An optional in-app **Assistant** tab in the Designer inspector (`AI20`) also lets you use your
+own API key (Anthropic or OpenAI-compatible, encrypted locally with Windows DPAPI and never
+saved in `.lfl` files or logs). Nothing is sent until you supply a key and click Send, a
+disclosure line lists payload size and redaction state before each request, and every edit is
+shown with a before/after preview and applied in a single undo step only when you click Apply.
 
 Deterministic C# eval results (25 synthetic, photo-reconstruction, and adversarial tasks graded
 purely by `LabelForge.Core`) are recorded in [docs/evals/README.md](docs/evals/README.md).

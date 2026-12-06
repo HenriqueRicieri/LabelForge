@@ -45,6 +45,19 @@ public sealed record UserSettings
     /// the open label over a current-user-only named pipe. Off by default.</summary>
     public bool AllowAiControl { get; init; }
 
+    /// <summary>Opt-in in-app assistant provider id ("anthropic" or "openai-compatible").</summary>
+    public string AiAssistantProvider { get; init; } = "anthropic";
+
+    /// <summary>Opt-in in-app assistant model id. Defaults to a fast, lower-cost model.</summary>
+    public string AiAssistantModel { get; init; } = "claude-haiku-4-5";
+
+    /// <summary>Optional custom endpoint URL for OpenAI-compatible or proxied providers.</summary>
+    public string? AiAssistantCustomEndpoint { get; init; }
+
+    /// <summary>Whether to include preview sample values when sending label JSON to the
+    /// opt-in in-app assistant. Off by default so customer sample data stays redacted.</summary>
+    public bool AiAssistantIncludeSampleValues { get; init; }
+
     /// <summary>True when a silent startup update check is enabled and at least 24 hours
     /// have elapsed since the previous check.</summary>
     public bool ShouldCheckForUpdatesAtStartup(DateTimeOffset nowUtc) =>

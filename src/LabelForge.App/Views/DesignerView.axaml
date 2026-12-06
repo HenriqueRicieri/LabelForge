@@ -1,6 +1,7 @@
 ﻿<UserControl xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="using:LabelForge.App.ViewModels"
+        xmlns:ai="using:LabelForge.Ai.Assistant"
         xmlns:checks="using:LabelForge.Core.Checks"
         xmlns:controls="using:LabelForge.App.Controls"
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
@@ -892,7 +893,7 @@
                 </Grid>
                 <TabControl Name="InspectorTabs" Grid.Row="1" Padding="0">
                     <TabControl.Styles>
-                        <Style Selector="TabItem"><Setter Property="FontSize" Value="12" /><Setter Property="Padding" Value="8,8" /></Style>
+                        <Style Selector="TabItem"><Setter Property="FontSize" Value="11.5" /><Setter Property="Padding" Value="6,7" /></Style>
                     </TabControl.Styles>
                     <TabItem Header="Properties">
                         <ScrollViewer Name="PropertiesScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
@@ -1333,6 +1334,193 @@
                                                     </StackPanel>
                                                 </Grid>
                                             </Button>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </StackPanel>
+                        </ScrollViewer>
+                    </TabItem>
+                    <TabItem Name="AssistantTab" Header="Assistant">
+                        <ScrollViewer Name="AssistantScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                            <StackPanel Spacing="8" Margin="12">
+                                <Border IsVisible="{Binding Assistant.ShowEmptyState}"
+                                        Padding="8" CornerRadius="4" BorderThickness="1"
+                                        BorderBrush="{DynamicResource SystemControlForegroundBaseLowBrush}">
+                                    <StackPanel Spacing="4">
+                                        <TextBlock Text="Optional AI assistant (offline by default)"
+                                                   FontWeight="SemiBold" FontSize="12" TextWrapping="Wrap" />
+                                        <TextBlock Text="Nothing leaves your machine until you add an API key below and click Send. Keys are encrypted locally with Windows DPAPI and never stored in .lfl files or logs. Every edit is proposed with a before/after preview before you Apply or Discard."
+                                                   FontSize="11" Opacity="0.75" TextWrapping="Wrap" />
+                                    </StackPanel>
+                                </Border>
+
+                                <Expander Name="AssistantSettingsExpander"
+                                          Header="Assistant settings"
+                                          HorizontalAlignment="Stretch"
+                                          IsExpanded="{Binding Assistant.IsSettingsExpanded, Mode=TwoWay}">
+                                    <StackPanel Spacing="6" Margin="0,4,0,0">
+                                        <TextBlock Text="Provider" Classes="propLabel" />
+                                        <ComboBox Name="AssistantProviderBox"
+                                                  ItemsSource="{Binding Assistant.Providers}"
+                                                  SelectedItem="{Binding Assistant.SelectedProvider, Mode=TwoWay}"
+                                                  HorizontalAlignment="Stretch" />
+
+                                        <TextBlock Text="Model" Classes="propLabel" />
+                                        <ComboBox Name="AssistantModelBox"
+                                                  ItemsSource="{Binding Assistant.AvailableModels}"
+                                                  SelectedItem="{Binding Assistant.SelectedModel, Mode=TwoWay}"
+                                                  HorizontalAlignment="Stretch">
+                                            <ComboBox.ItemTemplate>
+                                                <DataTemplate x:DataType="ai:AiModelOption">
+                                                    <TextBlock Text="{Binding DisplayName}" />
+                                                </DataTemplate>
+                                            </ComboBox.ItemTemplate>
+                                        </ComboBox>
+
+                                        <StackPanel Spacing="3" IsVisible="{Binding Assistant.ShowCustomEndpoint}">
+                                            <TextBlock Text="Endpoint URL (optional)" Classes="propLabel" />
+                                            <TextBox Name="AssistantEndpointBox"
+                                                     Text="{Binding Assistant.CustomEndpoint, Mode=TwoWay}"
+                                                     PlaceholderText="https://api.openai.com/v1/chat/completions"
+                                                     FontSize="11" />
+                                        </StackPanel>
+
+                                        <TextBlock Text="API key (stored with Windows DPAPI)" Classes="propLabel" />
+                                        <TextBox Name="AssistantApiKeyBox"
+                                                 Text="{Binding Assistant.ApiKeyInput, Mode=TwoWay}"
+                                                 PasswordChar="*"
+                                                 PlaceholderText="Paste API key..."
+                                                 FontSize="11" />
+                                        <StackPanel Orientation="Horizontal" Spacing="6">
+                                            <Button Name="AssistantSaveKeyButton"
+                                                    Content="Save key"
+                                                    Command="{Binding Assistant.SaveApiKeyCommand}"
+                                                    Padding="8,4" FontSize="11" />
+                                            <Button Name="AssistantClearKeyButton"
+                                                    Content="Clear key"
+                                                    Command="{Binding Assistant.ClearApiKeyCommand}"
+                                                    Padding="8,4" FontSize="11" />
+                                        </StackPanel>
+                                        <TextBlock Name="AssistantApiKeyStatus"
+                                                   Text="{Binding Assistant.ApiKeyStatusText}"
+                                                   FontSize="11" Opacity="0.7" TextWrapping="Wrap" />
+
+                                        <CheckBox Name="AssistantIncludeSamplesCheck"
+                                                  IsChecked="{Binding Assistant.IncludeSampleValues, Mode=TwoWay}"
+                                                  FontSize="11">
+                                            <TextBlock Text="Include preview sample values (may contain real data)"
+                                                       TextWrapping="Wrap" FontSize="11" />
+                                        </CheckBox>
+                                        <CheckBox Name="AssistantIncludeImageCheck"
+                                                  IsChecked="{Binding Assistant.IncludeLabelImage, Mode=TwoWay}"
+                                                  FontSize="11">
+                                            <TextBlock Text="Attach rendered label PNG"
+                                                       TextWrapping="Wrap" FontSize="11" />
+                                        </CheckBox>
+                                    </StackPanel>
+                                </Expander>
+
+                                <Border Name="AssistantProposalCard"
+                                        IsVisible="{Binding Assistant.HasPendingProposal}"
+                                        Padding="8" CornerRadius="4" BorderThickness="1"
+                                        BorderBrush="{DynamicResource SystemAccentColor}">
+                                    <StackPanel Spacing="6">
+                                        <TextBlock Text="Proposed changes" FontWeight="SemiBold" FontSize="12" />
+                                        <TextBlock Text="{Binding Assistant.ProposalSummary}" FontSize="11" />
+                                        <TextBlock Text="{Binding Assistant.ProposalFindingsSummary}" FontSize="11" Opacity="0.75" />
+
+                                        <Grid ColumnDefinitions="*,*" ColumnSpacing="6">
+                                            <StackPanel Grid.Column="0" Spacing="2">
+                                                <TextBlock Text="Before" FontSize="10" Opacity="0.7" />
+                                                <Border Background="White" BorderBrush="{DynamicResource AppSeparator}" BorderThickness="1" Padding="2" Height="96">
+                                                    <Image Source="{Binding Assistant.BeforePreview}" Stretch="Uniform" />
+                                                </Border>
+                                            </StackPanel>
+                                            <StackPanel Grid.Column="1" Spacing="2">
+                                                <TextBlock Text="After" FontSize="10" Opacity="0.7" />
+                                                <Border Background="White" BorderBrush="{DynamicResource AppSeparator}" BorderThickness="1" Padding="2" Height="96">
+                                                    <Image Source="{Binding Assistant.AfterPreview}" Stretch="Uniform" />
+                                                </Border>
+                                            </StackPanel>
+                                        </Grid>
+
+                                        <ItemsControl ItemsSource="{Binding Assistant.ProposalOps}">
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate x:DataType="x:String">
+                                                    <TextBlock Text="{Binding StringFormat='- {0}'}"
+                                                               FontFamily="Consolas,Menlo,Monospace"
+                                                               FontSize="10.5"
+                                                               TextWrapping="Wrap" />
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+
+                                        <StackPanel Orientation="Horizontal" Spacing="6">
+                                            <Button Name="AssistantApplyButton"
+                                                    Content="Apply (1 undo)"
+                                                    Command="{Binding Assistant.ApplyProposalCommand}"
+                                                    Padding="10,4" FontSize="12" />
+                                            <Button Name="AssistantDiscardButton"
+                                                    Content="Discard"
+                                                    Command="{Binding Assistant.DiscardProposalCommand}"
+                                                    Padding="10,4" FontSize="12" />
+                                        </StackPanel>
+                                    </StackPanel>
+                                </Border>
+
+                                <StackPanel Spacing="4">
+                                    <TextBox Name="AssistantPromptBox"
+                                             Text="{Binding Assistant.PromptText, Mode=TwoWay}"
+                                             PlaceholderText="Ask to add fields, fix findings, or adjust layout..."
+                                             AcceptsReturn="True"
+                                             TextWrapping="Wrap"
+                                             MinHeight="56"
+                                             MaxHeight="110"
+                                             FontSize="12" />
+                                    <StackPanel Orientation="Horizontal" Spacing="6">
+                                        <Button Name="AssistantSendButton"
+                                                Content="Send"
+                                                Command="{Binding Assistant.SendPromptCommand}"
+                                                Padding="10,4" FontSize="12" />
+                                        <Button Name="AssistantCancelButton"
+                                                Content="Cancel"
+                                                Command="{Binding Assistant.CancelTurnCommand}"
+                                                IsVisible="{Binding Assistant.IsBusy}"
+                                                Padding="10,4" FontSize="12" />
+                                        <Button Name="AssistantClearChatButton"
+                                                Content="Clear"
+                                                Command="{Binding Assistant.ClearChatCommand}"
+                                                Padding="8,4" FontSize="11" />
+                                    </StackPanel>
+                                    <TextBlock Name="AssistantDisclosureText"
+                                               Text="{Binding Assistant.DisclosureText}"
+                                               FontSize="10.5"
+                                               Opacity="0.65"
+                                               TextWrapping="Wrap" />
+                                    <TextBlock Name="AssistantStatusNote"
+                                               Text="{Binding Assistant.StatusNote}"
+                                               IsVisible="{Binding Assistant.StatusNote, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                                               FontSize="11"
+                                               Opacity="0.8"
+                                               TextWrapping="Wrap" />
+                                </StackPanel>
+
+                                <ItemsControl Name="AssistantMessagesList" ItemsSource="{Binding Assistant.Messages}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate x:DataType="vm:AssistantChatEntry">
+                                            <Border Padding="6,5" Margin="0,0,0,6" CornerRadius="3"
+                                                    BorderThickness="1"
+                                                    BorderBrush="{DynamicResource SystemControlForegroundBaseLowBrush}">
+                                                <StackPanel Spacing="2">
+                                                    <StackPanel Orientation="Horizontal" Spacing="6">
+                                                        <TextBlock Text="{Binding RoleLabel}" FontWeight="SemiBold" FontSize="11" />
+                                                        <TextBlock Text="{Binding Meta}"
+                                                                   IsVisible="{Binding Meta, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                                                                   FontSize="10" Opacity="0.6" VerticalAlignment="Center" />
+                                                    </StackPanel>
+                                                    <TextBlock Text="{Binding Text}" FontSize="11.5" TextWrapping="Wrap" />
+                                                </StackPanel>
+                                            </Border>
                                         </DataTemplate>
                                     </ItemsControl.ItemTemplate>
                                 </ItemsControl>

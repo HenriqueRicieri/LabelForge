@@ -65,7 +65,8 @@ internal sealed class NativeQaApp : LabelForge.App.App
             crashLogs: new CrashLogStore(Path.Combine(_session, "logs")),
             userPrinterStore: new LabelForge.Core.Printers.UserPrinterStore(Path.Combine(_session, "printers.json")),
             virtualPrinterStore: new LabelForge.Core.Printing.VirtualPrinterStore(Path.Combine(_session, "virtual-printer")),
-            printLogStore: new LabelForge.Core.Printing.PrintLogStore(Path.Combine(_session, "print-log.jsonl")));
+            printLogStore: new LabelForge.Core.Printing.PrintLogStore(Path.Combine(_session, "print-log.jsonl")),
+            aiSecretStore: new LabelForge.Core.Settings.DpapiAiSecretStore(Path.Combine(_session, "ai-secrets.dat")));
         _window.DataContext = _main;
         desktop.MainWindow = _window;
         desktop.ShutdownMode = ShutdownMode.OnMainWindowClose;

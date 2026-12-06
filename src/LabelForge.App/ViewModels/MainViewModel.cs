@@ -35,11 +35,13 @@ public partial class MainViewModel : ViewModelBase
         LabelForge.Core.Printers.UserPrinterStore? userPrinterStore = null,
         LabelForge.Core.Printing.VirtualPrinterStore? virtualPrinterStore = null,
         LabelForge.Core.Printing.PrintLogStore? printLogStore = null,
-        string? aiBridgePipePrefix = null)
+        string? aiBridgePipePrefix = null,
+        LabelForge.Core.Settings.IAiSecretStore? aiSecretStore = null,
+        LabelForge.Ai.Assistant.IAiChatClientFactory? aiChatClientFactory = null)
     {
         LabelForge.Core.Printing.PrintLogStore sharedPrintLogs = printLogStore ?? new LabelForge.Core.Printing.PrintLogStore();
         Designer = new DesignerViewModel(
-            userMediaStore, fieldCatalogStore, recoveryStore, userSettingsStore, clipboard, recentFilesPath, updates, crashLogs, userPrinterStore, sharedPrintLogs, aiBridgePipePrefix);
+            userMediaStore, fieldCatalogStore, recoveryStore, userSettingsStore, clipboard, recentFilesPath, updates, crashLogs, userPrinterStore, sharedPrintLogs, aiBridgePipePrefix, aiSecretStore, aiChatClientFactory);
         Viewer = new ViewerViewModel(comparisonRenderer, virtualPrinterStore, sharedPrintLogs, () => Designer.KeepPrintLogZpl);
         Viewer.ImportIntoDesignerRequested += (zpl, name) =>
         {

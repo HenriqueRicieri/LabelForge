@@ -2,6 +2,41 @@
 
 User-visible changes on `main` since `v0.3.0`, updated through 2026-12-06.
 
+## Unreleased
+
+### Opt-in in-app AI assistant (`AI20`, `AI21`)
+
+- Added an opt-in **Assistant** tab to the Designer inspector (`AiAssistantViewModel`) that stays
+  offline by default until the user enters their own API key and clicks Send.
+- Added `IAiSecretStore` / `DpapiAiSecretStore` in `LabelForge.Core` storing API keys encrypted
+  for the current Windows user via Windows DPAPI (`CryptProtectData`, never written to `.lfl`
+  files, `user-settings.json`, or crash logs).
+- Added a provider-agnostic `IAiChatClient` layer in `LabelForge.Ai` with thin HTTP adapters for
+  Anthropic Messages API (with ephemeral prompt caching on system prompt and tool definitions,
+  defaulting to `claude-haiku-4-5`) and OpenAI-compatible endpoints, reusing the shared
+  `LabelForge.Ai` tool layer and `DocumentOps`.
+- Proposed edits never mutate the open label mid-turn: the panel shows before/after thumbnails,
+  check summaries, and the op list with **Apply (1 undo)** and **Discard**, plus a live
+  disclosure line reporting label JSON size, image attachment, and sample-value redaction
+  (redacted by default).
+- Added offline unit tests (`AiAssistantTests`, 7 tests) and the graded `ai-assistant` E2E
+  scenario (23 checks, fake model client, zero network calls) to CI.
+
+### Windows code signing preparation (`J12`)
+
+- Added `SECURITY.md` with vulnerability reporting, SignPath Foundation code signing policy,
+  team roles, build provenance, and offline-first privacy policy, plus `docs/CODE-SIGNING.md`.
+- Added `-SkipPack` and `-SkipPublish` switches to `scripts/pack-windows.ps1` and opt-in
+  SignPath signing + Authenticode verification hooks to `.github/workflows/release.yml`
+  (falling back cleanly to unsigned builds until SignPath Foundation secrets are configured).
+
+### Architecture and maintainability
+
+- Split `ZplDocumentImport.cs` into 4 focused partial modules (`ZplDocumentImport.cs`,
+  `.Builder.cs`, `.Fields.cs`, `.Graphics.cs`) and `DesignerCanvas.cs` into 8 focused partial
+  modules (`Viewport`, `Rendering`, `Pointer`, `Selection`, `Gestures`, `ResizeRotate`,
+  `Keyboard`) with zero behavior change.
+
 ## 0.8.0 (2026-12-06)
 
 ### Photo-to-label reconstruction (`compare_with_image`, AI30)
