@@ -411,13 +411,13 @@ if (args.FirstOrDefault() == "viewer-size")
         viewer.InfoToolTip.Contains("^PW241", StringComparison.Ordinal)
         && viewer.InfoToolTip.Contains("^LL481", StringComparison.Ordinal), true);
 
-    viewer.LoadZpl("^XA^PW800^LL480^PMY^RFW,H^FO20,20^GB40,40,2^FS^XZ");
+    viewer.LoadZpl("^XA^PW800^LL480^MUM^RFW,H^FO20,20^GB40,40,2^FS^XZ");
     Pump(700);
     Check("unsupported and preview-unrendered commands are reported separately",
-        viewer.InfoText, "1 unsupported: ^RFW,H · Not drawn in preview: ^PMY");
+        viewer.InfoText, "1 unsupported: ^RFW,H · Not drawn in preview: ^MUM");
 
     // Clickable Viewer diagnostics jump to exact line (J7).
-    viewer.LoadZpl("^XA\n^PW800\n^LL480\n^PMY\n^RFW,H\n^FO20,20^GB40,40,2^FS\n^XZ");
+    viewer.LoadZpl("^XA\n^PW800\n^LL480\n^MUM\n^RFW,H\n^FO20,20^GB40,40,2^FS\n^XZ");
     Pump(700);
     Check("viewer exposes clickable diagnostic items", viewer.HasDiagnosticItems && viewer.DiagnosticItems.Count >= 2, true);
     var rfDiag = viewer.DiagnosticItems.FirstOrDefault(i => i.Message.Contains("^RF", StringComparison.OrdinalIgnoreCase));
