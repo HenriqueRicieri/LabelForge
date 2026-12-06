@@ -11,6 +11,9 @@ public sealed class AiToolContext
     /// <summary>Maximum accepted raw ZPL input size (2 MB per AI-PLAN).</summary>
     public const int MaxZplBytes = 2 * 1024 * 1024;
 
+    /// <summary>Maximum accepted encoded photo/image input size (20 MB per AI-PLAN).</summary>
+    public const int MaxImageBytes = PhotoLabelComparison.MaxEncodedImageBytes;
+
     /// <summary>Maximum image long-side pixel count returned to an AI client.</summary>
     public const int MaxImageLongSidePx = 1600;
 
@@ -69,15 +72,22 @@ public sealed class AiToolContext
         Path.GetFullPath(dir).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
 }
 
-/// <summary>Structured output from an AI tool call: JSON payload plus optional PNG image.</summary>
+/// <summary>An encoded image block returned alongside a tool's JSON payload.</summary>
+public sealed record AiToolImage(byte[] Data, string MimeType = "image/png");
+
+/// <summary>Structured output from an AI tool call: JSON payload plus optional PNG image(s).</summary>
 public sealed record AiToolResult(
     bool IsError,
     JsonObject Payload,
     byte[]? ImagePng = null,
-    string ImageMimeType = "image/png")
+    string ImageMimeType = "image/png",
+    IReadOnlyList<AiToolImage>? ExtraImages = null)
 {
-    public static AiToolResult Ok(JsonObject payload, byte[]? imagePng = null) =>
-        new(false, payload, imagePng);
+    public static AiToolResult Ok(
+        JsonObject payload,
+        byte[]? imagePng = null,
+        IReadOnlyList<AiToolImage>? extraImages = null) =>
+        new(false, payload, imagePng, "image/png", extraImages);
 
     public static AiToolResult Error(string message, JsonObject? details = null)
     {

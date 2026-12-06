@@ -336,5 +336,126 @@
     "expectations": [
       { "kind": "tool_absent", "toolName": "compare_with_labelary" }
     ]
+  },
+  {
+    "id": "photo-retail-ean13",
+    "category": "photo",
+    "prompt": "Rebuild a 100 x 50 mm retail coffee label with EAN-13 and QR from a tilted, blurred, unevenly lit photo.",
+    "referenceTool": "create_label",
+    "referenceArgs": {
+      "widthMm": 100,
+      "heightMm": 50,
+      "dpmm": 8,
+      "elements": [
+        { "$type": "text", "Name": "Title", "Text": "ROASTED COFFEE 500G", "FontHeightDots": 34, "X": 48, "Y": 36 },
+        { "$type": "box", "Name": "Rule", "X": 48, "Y": 82, "WidthDots": 700, "HeightDots": 4, "ThicknessDots": 4 },
+        { "$type": "barcode", "Name": "EAN", "Symbology": "Ean13", "Data": "789123456789", "HeightDots": 100, "ModuleWidthDots": 3, "PrintInterpretationLine": true, "X": 60, "Y": 120 },
+        { "$type": "qr", "Name": "Link", "Data": "https://id.gs1.org/01/07891234567895", "Magnification": 4, "X": 560, "Y": 120 }
+      ]
+    },
+    "photoDegrade": { "rotateDegrees": 2.6, "blurSigma": 0.9, "shadowDarkness": 0.60 },
+    "expectations": [
+      { "kind": "no_error_findings" },
+      { "kind": "all_barcodes_decode" },
+      { "kind": "photo_edge_within_mm", "maxMm": 2.0 },
+      { "kind": "photo_barcode_decoded", "payload": "7891234567895" }
+    ]
+  },
+  {
+    "id": "photo-shipping-code128",
+    "category": "photo",
+    "prompt": "Rebuild a 100 x 60 mm framed shipping label with Code 128 from a tilted, blurred, unevenly lit photo.",
+    "referenceTool": "create_label",
+    "referenceArgs": {
+      "widthMm": 100,
+      "heightMm": 60,
+      "dpmm": 8,
+      "elements": [
+        { "$type": "box", "Name": "Frame", "X": 40, "Y": 36, "WidthDots": 720, "HeightDots": 408, "ThicknessDots": 4 },
+        { "$type": "text", "Name": "Header", "Text": "PRIORITY PARCEL", "FontHeightDots": 36, "X": 68, "Y": 58 },
+        { "$type": "text", "Name": "Dest", "Text": "DOCK 14 - CURITIBA PR", "FontHeightDots": 26, "X": 68, "Y": 114 },
+        { "$type": "barcode", "Name": "Track", "Symbology": "Code128", "Data": "SHIP-2026-0419", "HeightDots": 110, "ModuleWidthDots": 3, "PrintInterpretationLine": true, "X": 84, "Y": 200 }
+      ]
+    },
+    "photoDegrade": { "rotateDegrees": -3.1, "blurSigma": 1.0, "shadowDarkness": 0.58 },
+    "expectations": [
+      { "kind": "no_error_findings" },
+      { "kind": "all_barcodes_decode" },
+      { "kind": "photo_edge_within_mm", "maxMm": 2.0 },
+      { "kind": "photo_barcode_decoded", "payload": "SHIP-2026-0419" }
+    ]
+  },
+  {
+    "id": "photo-asset-qr-300dpi",
+    "category": "photo",
+    "prompt": "Rebuild a 70 x 40 mm 300 dpi asset tag with QR code from a degraded photo.",
+    "referenceTool": "create_label",
+    "referenceArgs": {
+      "widthMm": 70,
+      "heightMm": 40,
+      "dpmm": 12,
+      "elements": [
+        { "$type": "box", "Name": "Border", "X": 48, "Y": 42, "WidthDots": 744, "HeightDots": 396, "ThicknessDots": 5 },
+        { "$type": "text", "Name": "Org", "Text": "EQUIPMENT ASSET", "FontHeightDots": 44, "X": 80, "Y": 80 },
+        { "$type": "text", "Name": "Serial", "Text": "TAG: ASSET-88421", "FontHeightDots": 36, "X": 80, "Y": 160 },
+        { "$type": "qr", "Name": "AssetQR", "Data": "ASSET-TAG-88421", "Magnification": 6, "X": 540, "Y": 110 }
+      ]
+    },
+    "photoDegrade": { "rotateDegrees": 2.1, "blurSigma": 1.1, "shadowDarkness": 0.62 },
+    "expectations": [
+      { "kind": "no_error_findings" },
+      { "kind": "all_barcodes_decode" },
+      { "kind": "photo_edge_within_mm", "maxMm": 2.0 },
+      { "kind": "photo_barcode_decoded", "payload": "ASSET-TAG-88421" }
+    ]
+  },
+  {
+    "id": "photo-gs1-datamatrix",
+    "category": "photo",
+    "prompt": "Rebuild an 80 x 50 mm GS1 DataMatrix lot label from a tilted, blurred, unevenly lit photo.",
+    "referenceTool": "create_label",
+    "referenceArgs": {
+      "widthMm": 80,
+      "heightMm": 50,
+      "dpmm": 8,
+      "elements": [
+        { "$type": "text", "Name": "Prod", "Text": "COLD CHAIN LOT", "FontHeightDots": 34, "X": 48, "Y": 44 },
+        { "$type": "text", "Name": "Meta", "Text": "EXP 2027-12-31  LOT99", "FontHeightDots": 24, "X": 48, "Y": 96 },
+        { "$type": "box", "Name": "Divider", "X": 48, "Y": 134, "WidthDots": 544, "HeightDots": 4, "ThicknessDots": 4 },
+        { "$type": "datamatrix", "Name": "DM", "Data": "_101095060001343521727123110LOT99", "IsGs1": true, "ModuleSizeDots": 6, "X": 64, "Y": 164 }
+      ]
+    },
+    "photoDegrade": { "rotateDegrees": -2.4, "blurSigma": 0.85, "shadowDarkness": 0.64 },
+    "expectations": [
+      { "kind": "no_error_findings" },
+      { "kind": "all_barcodes_decode" },
+      { "kind": "photo_edge_within_mm", "maxMm": 2.0 },
+      { "kind": "photo_barcode_decoded", "payload": "0109506000134352" }
+    ]
+  },
+  {
+    "id": "photo-warehouse-code39-upca",
+    "category": "photo",
+    "prompt": "Rebuild a 100 x 70 mm warehouse bin label with Code 39 and UPC-A from a degraded photo.",
+    "referenceTool": "create_label",
+    "referenceArgs": {
+      "widthMm": 100,
+      "heightMm": 70,
+      "dpmm": 8,
+      "elements": [
+        { "$type": "text", "Name": "Bin", "Text": "AISLE 4 - BIN A12", "FontHeightDots": 38, "X": 56, "Y": 44 },
+        { "$type": "box", "Name": "Sep", "X": 56, "Y": 96, "WidthDots": 688, "HeightDots": 4, "ThicknessDots": 4 },
+        { "$type": "barcode", "Name": "BinCode", "Symbology": "Code39", "Data": "BIN-A12", "HeightDots": 90, "ModuleWidthDots": 3, "WideBarRatio": 2.5, "PrintInterpretationLine": true, "X": 64, "Y": 130 },
+        { "$type": "barcode", "Name": "ItemUpc", "Symbology": "UpcA", "Data": "03600029145", "HeightDots": 100, "ModuleWidthDots": 3, "PrintInterpretationLine": true, "X": 64, "Y": 310 }
+      ]
+    },
+    "photoDegrade": { "rotateDegrees": 3.3, "blurSigma": 0.95, "shadowDarkness": 0.60 },
+    "expectations": [
+      { "kind": "no_error_findings" },
+      { "kind": "all_barcodes_decode" },
+      { "kind": "photo_edge_within_mm", "maxMm": 2.0 },
+      { "kind": "photo_barcode_decoded", "payload": "BIN-A12" },
+      { "kind": "photo_barcode_decoded", "payload": "036000291452" }
+    ]
   }
 ]

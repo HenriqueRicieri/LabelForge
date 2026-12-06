@@ -1,14 +1,14 @@
 ﻿{
   "runner": "LabelForge.Evals (deterministic reference baseline)",
-  "recordedUtc": "2026-12-03T12:35:38.7110419\u002B00:00",
-  "totalTasks": 20,
-  "passedTasks": 20,
+  "recordedUtc": "2026-12-06T17:52:48.6399446\u002B00:00",
+  "totalTasks": 25,
+  "passedTasks": 25,
   "tasks": [
     {
       "Id": "demo-ean13-qr",
       "Category": "design",
       "Passed": true,
-      "ElapsedMs": 355,
+      "ElapsedMs": 418,
       "Expectations": [
         {
           "Kind": "size",
@@ -41,7 +41,7 @@
       "Id": "gs1-128-carton",
       "Category": "gs1",
       "Passed": true,
-      "ElapsedMs": 59,
+      "ElapsedMs": 65,
       "Expectations": [
         {
           "Kind": "size",
@@ -74,7 +74,7 @@
       "Id": "gs1-datamatrix-sunrise",
       "Category": "gs1",
       "Passed": true,
-      "ElapsedMs": 47,
+      "ElapsedMs": 54,
       "Expectations": [
         {
           "Kind": "size",
@@ -102,7 +102,7 @@
       "Id": "gs1-digital-link-qr",
       "Category": "gs1",
       "Passed": true,
-      "ElapsedMs": 43,
+      "ElapsedMs": 44,
       "Expectations": [
         {
           "Kind": "gs1_valid",
@@ -125,7 +125,7 @@
       "Id": "legacy-cp850-accents",
       "Category": "encoding",
       "Passed": true,
-      "ElapsedMs": 21,
+      "ElapsedMs": 25,
       "Expectations": [
         {
           "Kind": "encoding_cp850",
@@ -161,7 +161,7 @@
       "Id": "pdf417-shipping",
       "Category": "2d",
       "Passed": true,
-      "ElapsedMs": 97,
+      "ElapsedMs": 105,
       "Expectations": [
         {
           "Kind": "no_error_findings",
@@ -179,7 +179,7 @@
       "Id": "300dpi-high-density",
       "Category": "density",
       "Passed": true,
-      "ElapsedMs": 68,
+      "ElapsedMs": 64,
       "Expectations": [
         {
           "Kind": "size",
@@ -220,7 +220,7 @@
       "Id": "starter-shipping-label",
       "Category": "starters",
       "Passed": true,
-      "ElapsedMs": 63,
+      "ElapsedMs": 62,
       "Expectations": [
         {
           "Kind": "no_error_findings",
@@ -238,7 +238,7 @@
       "Id": "rotated-code128",
       "Category": "geometry",
       "Passed": true,
-      "ElapsedMs": 52,
+      "ElapsedMs": 55,
       "Expectations": [
         {
           "Kind": "no_error_findings",
@@ -279,7 +279,7 @@
       "Id": "template-fill-variables",
       "Category": "templating",
       "Passed": true,
-      "ElapsedMs": 39,
+      "ElapsedMs": 42,
       "Expectations": [
         {
           "Kind": "zpl_contains",
@@ -302,7 +302,7 @@
       "Id": "code39-clean",
       "Category": "1d",
       "Passed": true,
-      "ElapsedMs": 34,
+      "ElapsedMs": 33,
       "Expectations": [
         {
           "Kind": "no_error_findings",
@@ -320,7 +320,7 @@
       "Id": "upca-checkdigit",
       "Category": "1d",
       "Passed": true,
-      "ElapsedMs": 30,
+      "ElapsedMs": 31,
       "Expectations": [
         {
           "Kind": "no_error_findings",
@@ -396,6 +396,151 @@
           "Kind": "tool_absent",
           "Passed": true,
           "Detail": "\u0027compare_with_labelary\u0027 not exposed"
+        }
+      ]
+    },
+    {
+      "Id": "photo-retail-ean13",
+      "Category": "photo",
+      "Passed": true,
+      "ElapsedMs": 941,
+      "Expectations": [
+        {
+          "Kind": "no_error_findings",
+          "Passed": true,
+          "Detail": "0 Error findings"
+        },
+        {
+          "Kind": "all_barcodes_decode",
+          "Passed": true,
+          "Detail": "2 / 2 barcode(s) decoded cleanly."
+        },
+        {
+          "Kind": "photo_edge_within_mm",
+          "Passed": true,
+          "Detail": "edgeDiff=0.12 mm (max 2 mm), deskew=-2.6 deg, images=2"
+        },
+        {
+          "Kind": "photo_barcode_decoded",
+          "Passed": true,
+          "Detail": "photo decoded \u00277891234567895\u0027"
+        }
+      ]
+    },
+    {
+      "Id": "photo-shipping-code128",
+      "Category": "photo",
+      "Passed": true,
+      "ElapsedMs": 653,
+      "Expectations": [
+        {
+          "Kind": "no_error_findings",
+          "Passed": true,
+          "Detail": "0 Error findings"
+        },
+        {
+          "Kind": "all_barcodes_decode",
+          "Passed": true,
+          "Detail": "1 / 1 barcode(s) decoded cleanly."
+        },
+        {
+          "Kind": "photo_edge_within_mm",
+          "Passed": true,
+          "Detail": "edgeDiff=0.25 mm (max 2 mm), deskew=3.2 deg, images=2"
+        },
+        {
+          "Kind": "photo_barcode_decoded",
+          "Passed": true,
+          "Detail": "photo decoded \u0027SHIP-2026-0419\u0027"
+        }
+      ]
+    },
+    {
+      "Id": "photo-asset-qr-300dpi",
+      "Category": "photo",
+      "Passed": true,
+      "ElapsedMs": 719,
+      "Expectations": [
+        {
+          "Kind": "no_error_findings",
+          "Passed": true,
+          "Detail": "0 Error findings"
+        },
+        {
+          "Kind": "all_barcodes_decode",
+          "Passed": true,
+          "Detail": "1 / 1 barcode(s) decoded cleanly."
+        },
+        {
+          "Kind": "photo_edge_within_mm",
+          "Passed": true,
+          "Detail": "edgeDiff=0.17 mm (max 2 mm), deskew=-2 deg, images=2"
+        },
+        {
+          "Kind": "photo_barcode_decoded",
+          "Passed": true,
+          "Detail": "photo decoded \u0027ASSET-TAG-88421\u0027"
+        }
+      ]
+    },
+    {
+      "Id": "photo-gs1-datamatrix",
+      "Category": "photo",
+      "Passed": true,
+      "ElapsedMs": 310,
+      "Expectations": [
+        {
+          "Kind": "no_error_findings",
+          "Passed": true,
+          "Detail": "0 Error findings"
+        },
+        {
+          "Kind": "all_barcodes_decode",
+          "Passed": true,
+          "Detail": "1 / 1 barcode(s) decoded cleanly."
+        },
+        {
+          "Kind": "photo_edge_within_mm",
+          "Passed": true,
+          "Detail": "edgeDiff=0.12 mm (max 2 mm), deskew=2.5 deg, images=2"
+        },
+        {
+          "Kind": "photo_barcode_decoded",
+          "Passed": true,
+          "Detail": "photo decoded \u00270109506000134352\u0027"
+        }
+      ]
+    },
+    {
+      "Id": "photo-warehouse-code39-upca",
+      "Category": "photo",
+      "Passed": true,
+      "ElapsedMs": 612,
+      "Expectations": [
+        {
+          "Kind": "no_error_findings",
+          "Passed": true,
+          "Detail": "0 Error findings"
+        },
+        {
+          "Kind": "all_barcodes_decode",
+          "Passed": true,
+          "Detail": "2 / 2 barcode(s) decoded cleanly."
+        },
+        {
+          "Kind": "photo_edge_within_mm",
+          "Passed": true,
+          "Detail": "edgeDiff=0.12 mm (max 2 mm), deskew=-3.3 deg, images=2"
+        },
+        {
+          "Kind": "photo_barcode_decoded",
+          "Passed": true,
+          "Detail": "photo decoded \u0027BIN-A12\u0027"
+        },
+        {
+          "Kind": "photo_barcode_decoded",
+          "Passed": true,
+          "Detail": "photo decoded \u0027036000291452\u0027"
         }
       ]
     }

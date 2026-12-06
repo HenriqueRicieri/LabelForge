@@ -30,6 +30,7 @@ public static class AiToolRegistry
         new EditLabelTool(),
         new LabelToZplTool(),
         new VerifyBarcodesTool(),
+        new CompareWithImageTool(),
         new FillTemplateTool(),
         new FillFromCsvTool(),
         new SearchMediaTool(),

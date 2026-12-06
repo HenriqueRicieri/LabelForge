@@ -131,5 +131,28 @@ public static class McpCatalog
                 return $"Import the following ZPL at {dpmm} dpmm using zpl_to_label, review import warnings and findings, "
                     + "and propose cleanups via edit_label:\n\n```zpl\n" + zpl + "\n```";
             }),
+        new(
+            "photo-to-label",
+            "Rebuild a LabelForge label from a photograph or scan of a printed label, iterating visually until edges and barcodes match.",
+            [
+                new("imagePath", "Path to the reference photo/scan inside an allowed workspace root.", true),
+                new("widthMm", "Physical label width in mm (optional if inferred).", false),
+                new("heightMm", "Physical label height in mm (optional if inferred).", false),
+                new("dpmm", "Target print density: 8 (203 dpi), 12 (300 dpi), or 24 (600 dpi). Defaults to 8.", false),
+            ],
+            args =>
+            {
+                string imagePath = args["imagePath"]?.ToString() ?? "label-photo.jpg";
+                string w = args["widthMm"]?.ToString() ?? "100";
+                string h = args["heightMm"]?.ToString() ?? "50";
+                string dpmm = args["dpmm"]?.ToString() ?? "8";
+                return $"Rebuild a clean editable Zebra label from the photo at '{imagePath}' ({w} x {h} mm at {dpmm} dpmm).\n\n"
+                    + "Steps:\n"
+                    + "1. Start with create_label at the target dimensions and dpmm (even a rough initial layout) and call compare_with_image with imagePath (add crop={x,y,width,height} if the photo includes background margins).\n"
+                    + "2. Use the returned side-by-side PNG, 50% blend overlay PNG, photoBounds vs renderBounds, edgeDifferenceMm, and any offline-decoded photoBarcodes to position text, shapes, and barcodes accurately.\n"
+                    + "3. Iterate with edit_label (or apply_ops when attached to the running app) and compare_with_image until ink-box edgeDifferenceMm <= 2.0 mm.\n"
+                    + "4. Run verify_barcodes to confirm every barcode/2D symbol decodes back to the original payload, and resolve all Error findings.\n"
+                    + "5. Fallback: if the label (or a logo/graphic region on it) is not worth rebuilding from vector elements, offer to embed the cropped photo directly as a dithered ImageElement ($type: 'image' with Atkinson, Stucki, Sierra, or Threshold dithering).";
+            }),
     ];
 }

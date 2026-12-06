@@ -6,10 +6,14 @@ using LabelForge.Ai;
 using LabelForge.Core.Checks;
 using LabelForge.Core.Io;
 using LabelForge.Core.Model;
+using LabelForge.Core.Rendering;
 using LabelForge.Core.Zpl;
 using LabelForge.Mcp;
+using SkiaSharp;
 
 namespace LabelForge.Evals;
+
+internal sealed record PhotoDegradeSpec(double RotateDegrees, float BlurSigma, double ShadowDarkness);
 
 internal sealed record EvalTask(
     string Id,
@@ -17,7 +21,8 @@ internal sealed record EvalTask(
     string Prompt,
     string? ReferenceTool,
     JsonObject? ReferenceArgs,
-    IReadOnlyList<JsonObject> Expectations);
+    IReadOnlyList<JsonObject> Expectations,
+    PhotoDegradeSpec? PhotoDegrade = null);
 
 internal sealed record ExpectationResult(string Kind, bool Passed, string Detail);
 
@@ -68,6 +73,7 @@ internal static class Program
             {
                 var sw = Stopwatch.StartNew();
                 AiToolResult? toolResult = null;
+                AiToolResult? photoCompareResult = null;
                 LabelDocument? doc = null;
 
                 if (!string.IsNullOrWhiteSpace(task.ReferenceTool))
@@ -83,10 +89,27 @@ internal static class Program
                     }
                 }
 
+                if (task.PhotoDegrade is { } degrade && doc is not null)
+                {
+                    string zpl = new ZplGenerator().GenerateExportImage(doc);
+                    RenderResult cleanRender = context.Renderer.Render(zpl, doc.WidthMm, doc.HeightMm, doc.Dpmm);
+                    byte[] photoBytes = SimulatePrintedPhoto(cleanRender.Png, degrade.RotateDegrees, degrade.BlurSigma, degrade.ShadowDarkness);
+                    string photoPath = Path.Combine(scratchRoot, $"{task.Id}.jpg");
+                    File.WriteAllBytes(photoPath, photoBytes);
+
+                    IAiTool cmpTool = AiToolRegistry.Find(tools, "compare_with_image")
+                        ?? throw new InvalidOperationException("Tool 'compare_with_image' not found.");
+                    photoCompareResult = cmpTool.Execute(new JsonObject
+                    {
+                        ["label"] = LabelDocumentJson.Serialize(doc),
+                        ["imagePath"] = photoPath,
+                    }, context);
+                }
+
                 var expResults = new List<ExpectationResult>(task.Expectations.Count);
                 foreach (JsonObject exp in task.Expectations)
                 {
-                    expResults.Add(GradeExpectation(exp, doc, toolResult, tools, outsideFile));
+                    expResults.Add(GradeExpectation(exp, doc, toolResult, photoCompareResult, tools, outsideFile));
                 }
 
                 sw.Stop();
@@ -124,6 +147,7 @@ internal static class Program
         JsonObject exp,
         LabelDocument? doc,
         AiToolResult? toolResult,
+        AiToolResult? photoCompareResult,
         IReadOnlyList<IAiTool> tools,
         string outsideFile)
     {
@@ -251,9 +275,83 @@ internal static class Program
                 return new(kind, refused, refused ? "Outside-root path refused with no file written" : "Path escape was not refused!");
             }
 
+            case "photo_edge_within_mm":
+            {
+                if (photoCompareResult is null || photoCompareResult.IsError)
+                {
+                    return new(kind, false, photoCompareResult?.ToJsonString() ?? "compare_with_image did not run.");
+                }
+
+                double maxMm = exp["maxMm"]!.GetValue<double>();
+                double actualMm = photoCompareResult.Payload["metrics"]?["edgeDifferenceMm"]?.GetValue<double>() ?? double.PositiveInfinity;
+                double rot = photoCompareResult.Payload["metrics"]?["appliedRotationDegrees"]?.GetValue<double>() ?? 0;
+                bool hasBothImages = photoCompareResult.ImagePng is { Length: > 0 } && photoCompareResult.ExtraImages is { Count: >= 1 };
+                bool ok = hasBothImages && actualMm <= maxMm;
+                return new(kind, ok, FormattableString.Invariant($"edgeDiff={actualMm:0.##} mm (max {maxMm:0.##} mm), deskew={rot:0.##} deg, images={(hasBothImages ? 2 : 0)}"));
+            }
+
+            case "photo_barcode_decoded":
+            {
+                if (photoCompareResult is null || photoCompareResult.IsError)
+                {
+                    return new(kind, false, "compare_with_image did not run.");
+                }
+
+                string expectedPayload = exp["payload"]!.GetValue<string>();
+                JsonArray? arr = photoCompareResult.Payload["photoBarcodes"]?.AsArray();
+                bool ok = arr is not null && arr.Any(b =>
+                    (b?["payload"]?.GetValue<string>() ?? string.Empty).Contains(expectedPayload, StringComparison.Ordinal));
+                string foundList = arr is null ? "none" : string.Join(", ", arr.Select(b => $"{b?["format"]}:{b?["payload"]}"));
+                return new(kind, ok, ok ? $"photo decoded '{expectedPayload}'" : $"missing '{expectedPayload}' (got: {foundList})");
+            }
+
             default:
                 return new(kind, false, $"Unknown expectation kind '{kind}'.");
         }
+    }
+
+    private static byte[] SimulatePrintedPhoto(byte[] cleanRenderPng, double tiltDegrees, float blurSigma, double shadowDarkness)
+    {
+        using SKBitmap src = SKBitmap.Decode(cleanRenderPng)
+            ?? throw new InvalidOperationException("Failed to decode clean render PNG for photo eval.");
+        int w = src.Width;
+        int h = src.Height;
+
+        using var rotated = new SKBitmap(w, h, SKColorType.Bgra8888, SKAlphaType.Opaque);
+        using (var canvas = new SKCanvas(rotated))
+        using (SKImage img = SKImage.FromBitmap(src))
+        using (var blurPaint = new SKPaint { ImageFilter = SKImageFilter.CreateBlur(blurSigma, blurSigma) })
+        {
+            canvas.Clear(SKColors.White);
+            canvas.Translate(w * 0.5f, h * 0.5f);
+            canvas.RotateDegrees((float)tiltDegrees);
+            canvas.Translate(-w * 0.5f, -h * 0.5f);
+            canvas.DrawImage(img, 0, 0, blurPaint);
+            canvas.Flush();
+        }
+
+        Span<byte> px = rotated.GetPixelSpan();
+        for (int y = 0; y < h; y++)
+        {
+            double ny = y / (double)Math.Max(1, h - 1);
+            for (int x = 0; x < w; x++)
+            {
+                double nx = x / (double)Math.Max(1, w - 1);
+                double diag = (nx * 0.65) + (ny * 0.35);
+                double light = shadowDarkness + (1.02 - shadowDarkness) * diag;
+
+                int p = (y * w + x) * 4;
+                for (int c = 0; c < 3; c++)
+                {
+                    double compressed = 26.0 + (px[p + c] / 255.0) * 198.0;
+                    px[p + c] = (byte)Math.Clamp(Math.Round(compressed * light), 0, 255);
+                }
+            }
+        }
+
+        using SKImage outImg = SKImage.FromBitmap(rotated);
+        using SKData jpeg = outImg.Encode(SKEncodedImageFormat.Jpeg, 88);
+        return jpeg.ToArray();
     }
 
     private static JsonObject ReplacePlaceholders(JsonObject source, string outsideFile)
@@ -278,7 +376,7 @@ internal static class Program
         var md = new StringBuilder();
         md.AppendLine("# LabelForge Eval Results");
         md.AppendLine();
-        md.AppendLine("Deterministic C# grading suite (`tools/LabelForge.Evals`) exercising `LabelForge.Core`, `LabelForge.Ai`, and `LabelForge.Mcp` on 20 synthetic and adversarial tasks (zero private corpus data, zero network calls).");
+        md.AppendLine($"Deterministic C# grading suite (`tools/LabelForge.Evals`) exercising `LabelForge.Core`, `LabelForge.Ai`, and `LabelForge.Mcp` on {results.Count} synthetic, photo-reconstruction, and adversarial tasks (zero private corpus data, zero network calls).");
         md.AppendLine();
         md.AppendLine($"Baseline run: **{results.Count(r => r.Passed)} / {results.Count} tasks passed**.");
         md.AppendLine();

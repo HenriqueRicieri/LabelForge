@@ -54,6 +54,7 @@ public sealed class McpServerTests : IDisposable
             "edit_label",
             "label_to_zpl",
             "verify_barcodes",
+            "compare_with_image",
             "fill_template",
             "fill_from_csv",
             "search_media",
@@ -75,10 +76,15 @@ public sealed class McpServerTests : IDisposable
         Assert.Contains("Roboto Condensed", resRead["result"]?["contents"]?[0]?["text"]?.GetValue<string>() ?? string.Empty);
 
         JsonObject promptList = server.HandleLine("""{"jsonrpc":"2.0","id":5,"method":"prompts/list"}""")!;
-        Assert.Equal(4, promptList["result"]?["prompts"]?.AsArray().Count);
+        Assert.Equal(5, promptList["result"]?["prompts"]?.AsArray().Count);
 
         JsonObject promptGet = server.HandleLine("""{"jsonrpc":"2.0","id":6,"method":"prompts/get","params":{"name":"design-label","arguments":{"request":"100x50 shipping"}}}""")!;
         Assert.Contains("100x50 shipping", promptGet["result"]?["messages"]?[0]?["content"]?["text"]?.GetValue<string>() ?? string.Empty);
+
+        JsonObject photoPromptGet = server.HandleLine("""{"jsonrpc":"2.0","id":7,"method":"prompts/get","params":{"name":"photo-to-label","arguments":{"imagePath":"scan.jpg"}}}""")!;
+        string photoPromptText = photoPromptGet["result"]?["messages"]?[0]?["content"]?["text"]?.GetValue<string>() ?? string.Empty;
+        Assert.Contains("compare_with_image", photoPromptText);
+        Assert.Contains("ImageElement", photoPromptText);
     }
 
     [Fact]

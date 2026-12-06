@@ -4,10 +4,12 @@ Updated 2026-12-06. Milestones 1 (`v0.4.0`), 2 (`v0.5.0`), 3 (`v0.6.0`), 4 (`v0.
 machine `.lfl` JSON Schema, atomic `DocumentOps`, offline `LabelForge.Mcp` stdio server
 bundled in the Windows package, `Help > Connect an AI assistant...`, and deterministic
 `tools/LabelForge.Evals` suite), and Milestone 5 `J11` (internal SkiaSharp-backed `LabelForge.ZplEngine` removing
-`SixLabors.ImageSharp` and all six NuGet audit suppressions) and `AI10`-`AI12` (local
+`SixLabors.ImageSharp` and all six NuGet audit suppressions), `AI10`-`AI12` (local
 current-user-only named-pipe live bridge via `Tools > Allow AI control` and
-`LabelForge.Mcp --attach`) are implemented on `main` and verified by 1,591 unit tests,
-20/20 deterministic evals, and headless Avalonia E2E checks (including `ai-bridge`).
+`LabelForge.Mcp --attach`), and `AI30` (photo-to-label `compare_with_image` tool,
+`photo-to-label` prompt, and 5 degraded-photo evals) are implemented on `main` and
+verified by 1,598 unit tests, 25/25 deterministic evals, and headless Avalonia E2E
+checks (including `ai-bridge`).
 Latest installed release candidate baseline:
 [`a774020`](https://github.com/HenriqueRicieri/LabelForge/commit/a77402064a824c0f1a15ef56c08deb0debbdde99)
 (2026-10-25).

@@ -71,7 +71,7 @@ GS1-128 validation, dithering modes and print safety checks.
 - C# on .NET 10.
 - Avalonia UI 12 for a cross-platform desktop shell (Windows first), MVVM via CommunityToolkit.Mvvm.
 - AvaloniaEdit with a custom ZPL syntax highlighter for the viewer.
-- BinaryKits.Zpl.Viewer for offline ZPL rendering, behind a swappable `IZplRenderer` interface.
+- Internal MIT-derived SkiaSharp-backed `LabelForge.ZplEngine` for offline ZPL rendering, behind a swappable `IZplRenderer` interface (zero `SixLabors.ImageSharp` dependency).
 - SkiaSharp 3 for rendering and PDF export.
 
 The label document model and the ZPL generator are our own code. Offline rendering is reused behind
@@ -115,10 +115,11 @@ from source:
 dotnet run --project src/LabelForge.Mcp -c Release -- --root C:\path\to\labels
 ```
 
-It exposes 14 headless tools (`create_label`, `edit_label`, `render_zpl`, `check_zpl`, `annotate_zpl`,
-`zpl_to_label`, `label_to_zpl`, `verify_barcodes`, `fill_template`, `fill_from_csv`,
-`search_media`, `list_starters`, `get_schema`, `save_label`), 3 ZPL/preview guide resources,
-and 4 workflow prompts. File paths are strictly confined to `--root`, and printing is never
+It exposes 15 headless tools (`create_label`, `edit_label`, `render_zpl`, `check_zpl`, `annotate_zpl`,
+`zpl_to_label`, `label_to_zpl`, `verify_barcodes`, `compare_with_image`, `fill_template`,
+`fill_from_csv`, `search_media`, `list_starters`, `get_schema`, `save_label`), 3 ZPL/preview guide
+resources, and 5 workflow prompts (including `photo-to-label` for rebuilding a label from a photo
+or scan). File paths are strictly confined to `--root`, and printing is never
 exposed. Pass `--attach` and turn on `Tools > Allow AI control` (off by default) to connect
 over a current-user-only local named pipe to the open Designer with 8 additional live tools
 (`list_windows`, `get_open_label`, `get_selection`, `select`, `apply_ops`, `render_open_label`,
@@ -127,8 +128,8 @@ rejection, and a clickable `AI connected` status bar indicator. In the desktop a
 `Help > Connect an AI assistant...` (also under `Tools`) provides ready-to-copy snippets for
 Claude Desktop and Claude Code.
 
-Deterministic C# eval results (20 synthetic and adversarial tasks graded purely by
-`LabelForge.Core`) are recorded in [docs/evals/README.md](docs/evals/README.md).
+Deterministic C# eval results (25 synthetic, photo-reconstruction, and adversarial tasks graded
+purely by `LabelForge.Core`) are recorded in [docs/evals/README.md](docs/evals/README.md).
 
 ## Testing
 

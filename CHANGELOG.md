@@ -4,6 +4,20 @@ User-visible changes on `main` since `v0.3.0`, updated through 2026-12-06.
 
 ## Unreleased
 
+### Photo-to-label reconstruction (`compare_with_image`, AI30)
+
+- Added `PhotoLabelComparison` in `LabelForge.Core` with EXIF uprighting, optional normalized
+  cropping, projection-variance small-angle auto-deskew (or explicit rotation), integral-image
+  Sauvola adaptive thresholding for uneven lighting, `RenderComparison` ink-box edge metrics,
+  side-by-side and 50% blend overlay PNGs, and offline ZXing multi-barcode decoding (including
+  connected-component ROI scanning for off-center 2D codes).
+- Added the `compare_with_image` tool to `LabelForge.Ai` (15 headless tools total, supporting
+  multi-image MCP responses with `--root` path confinement and a 20 MB / 64 MP cap) and the
+  `photo-to-label` MCP prompt (5 prompts total, including the dithered `ImageElement` fallback).
+- Added 5 synthetic degraded-photo tasks (tilted, blurred, unevenly lit labels across EAN-13,
+  Code 128, 300 dpi QR, GS1 DataMatrix, Code 39, and UPC-A) to `tools/LabelForge.Evals`
+  (25/25 passing, ink-box edge differences 0.12 to 0.25 mm).
+
 ### Live AI bridge (`LabelForge.Mcp --attach`)
 
 - Added `Tools > Allow AI control` (per-machine setting in `UserSettingsStore`, off by default)

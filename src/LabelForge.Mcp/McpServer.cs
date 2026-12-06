@@ -201,6 +201,22 @@ public sealed class McpServer
             });
         }
 
+        if (result.ExtraImages is { Count: > 0 })
+        {
+            foreach (AiToolImage extra in result.ExtraImages)
+            {
+                if (extra.Data is { Length: > 0 })
+                {
+                    content.Add(new JsonObject
+                    {
+                        ["type"] = "image",
+                        ["data"] = Convert.ToBase64String(extra.Data),
+                        ["mimeType"] = extra.MimeType,
+                    });
+                }
+            }
+        }
+
         return new JsonObject
         {
             ["content"] = content,

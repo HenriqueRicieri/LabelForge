@@ -87,23 +87,11 @@ public static class ImageRasterizer
             return null;
         }
 
-        // SKBitmap.Decode(byte[]) throws on undecodable input; probing the codec
-        // first keeps the never-throw contract.
-        using var codec = SKCodec.Create(new MemoryStream(imageData));
-        if (codec is null)
+        using SKBitmap? source = DecodeUpright(imageData);
+        if (source is null)
         {
             return null;
         }
-
-        using SKBitmap? decoded = SKBitmap.Decode(codec);
-        if (decoded is null)
-        {
-            return null;
-        }
-
-        SKBitmap upright = Upright(decoded, codec.EncodedOrigin);
-        using SKBitmap? turned = ReferenceEquals(upright, decoded) ? null : upright;
-        SKBitmap source = upright;
 
         var info = new SKImageInfo(targetWidth, targetHeight, SKColorType.Bgra8888, SKAlphaType.Premul);
         using var target = new SKBitmap(info);
@@ -129,5 +117,44 @@ public static class ImageRasterizer
         }
 
         return gray;
+    }
+
+    /// <summary>Decodes an encoded image and applies EXIF orientation so the returned
+    /// bitmap is upright. Returns null if undecodable or above <paramref name="maxPixels"/>.</summary>
+    public static SKBitmap? DecodeUpright(byte[] imageData, long maxPixels = 64_000_000L)
+    {
+        ArgumentNullException.ThrowIfNull(imageData);
+        if (imageData.Length == 0)
+        {
+            return null;
+        }
+
+        // SKBitmap.Decode(byte[]) throws on undecodable input; probing the codec
+        // first keeps the never-throw contract and checks pixel count before allocation.
+        using var codec = SKCodec.Create(new MemoryStream(imageData));
+        if (codec is null)
+        {
+            return null;
+        }
+
+        long pixels = (long)codec.Info.Width * codec.Info.Height;
+        if (pixels <= 0 || pixels > maxPixels)
+        {
+            return null;
+        }
+
+        SKBitmap? decoded = SKBitmap.Decode(codec);
+        if (decoded is null)
+        {
+            return null;
+        }
+
+        SKBitmap upright = Upright(decoded, codec.EncodedOrigin);
+        if (!ReferenceEquals(upright, decoded))
+        {
+            decoded.Dispose();
+        }
+
+        return upright;
     }
 }

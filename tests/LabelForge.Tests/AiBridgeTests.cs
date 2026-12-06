@@ -120,7 +120,7 @@ public sealed class AiBridgeTests
     }
 
     [Fact]
-    public void McpAttachTools_ListAll22Tools_AndHandleMultipleWindowsAndPathConfinement()
+    public void McpAttachTools_ListAll23Tools_AndHandleMultipleWindowsAndPathConfinement()
     {
         string prefix = $"LabelForge.Ai.Multi.{Guid.NewGuid():N}.";
         string rootDir = Path.Combine(Path.GetTempPath(), $"lf-bridge-root-{Guid.NewGuid():N}");
@@ -144,12 +144,12 @@ public sealed class AiBridgeTests
                 .Select(t => t!["name"]!.GetValue<string>())
                 .ToHashSet(StringComparer.Ordinal);
 
-            Assert.Equal(22, toolNames.Count);
+            Assert.Equal(23, toolNames.Count);
             foreach (string expected in new[]
             {
                 "list_windows", "get_open_label", "get_selection", "select",
                 "apply_ops", "render_open_label", "open_file", "save",
-                "render_zpl", "create_label", "edit_label",
+                "render_zpl", "create_label", "edit_label", "compare_with_image",
             })
             {
                 Assert.Contains(expected, toolNames);
