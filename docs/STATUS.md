@@ -1,10 +1,12 @@
 # Project status
 
-Updated 2026-12-03. Milestones 1 (`v0.4.0`), 2 (`v0.5.0`), 3 (`v0.6.0`) and 4 (`v0.7.0`
+Updated 2026-12-06. Milestones 1 (`v0.4.0`), 2 (`v0.5.0`), 3 (`v0.6.0`), 4 (`v0.7.0`
 machine `.lfl` JSON Schema, atomic `DocumentOps`, offline `LabelForge.Mcp` stdio server
 bundled in the Windows package, `Help > Connect an AI assistant...`, and deterministic
-`tools/LabelForge.Evals` suite) are implemented on `main` and verified by 1,581 unit tests,
-20/20 deterministic evals, and headless Avalonia E2E checks.
+`tools/LabelForge.Evals` suite), and Milestone 5 `J11` (internal SkiaSharp-backed
+`LabelForge.ZplEngine` removing `SixLabors.ImageSharp` and all six NuGet audit suppressions)
+are implemented on `main` and verified by 1,587 unit tests, 20/20 deterministic evals, and
+headless Avalonia E2E checks.
 Latest installed release candidate baseline:
 [`a774020`](https://github.com/HenriqueRicieri/LabelForge/commit/a77402064a824c0f1a15ef56c08deb0debbdde99)
 (2026-10-25).

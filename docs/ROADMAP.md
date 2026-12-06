@@ -54,7 +54,7 @@ Ordered by practical value for designing, debugging, validating and shipping Zeb
 
 ### Milestone 5: `v0.8.0+` (Renderer independence, code signing and optional extensions)
 
-- **Renderer independence behind `IZplRenderer`:** evaluate removing the transitive `SixLabors.ImageSharp` dependency (clearing the six suppressed CVEs in `Directory.Build.props` and improving `^FR`/`^FB`/2D preview fidelity).
+- **Renderer independence behind `IZplRenderer` (done):** replaced the transitive `BinaryKits.Zpl.*` / `SixLabors.ImageSharp` NuGet packages with an internal MIT-derived SkiaSharp-backed engine (`src/LabelForge.ZplEngine`), removing `SixLabors.ImageSharp` and all six NuGet audit suppressions in `Directory.Build.props` (see [ADR 0001](adr/0001-renderer-independence.md)).
 - **Windows code signing:** apply the open-source repository to SignPath Foundation to sign release binaries and installers and eliminate Windows SmartScreen prompts.
 - **Optional live bridge and assistant tooling:** local named-pipe bridge into the running Designer (with single-step undo), photo-to-label reconstruction aids, and an opt-in provider-agnostic assistant panel if user demand warrants it.
 

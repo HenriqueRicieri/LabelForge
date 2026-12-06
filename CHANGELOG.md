@@ -1,6 +1,20 @@
 # Changelog
 
-User-visible changes on `main` since `v0.3.0`, updated through 2026-12-03.
+User-visible changes on `main` since `v0.3.0`, updated through 2026-12-06.
+
+## Unreleased
+
+### Renderer independence and ImageSharp removal
+
+- Replaced the `BinaryKits.Zpl.Viewer` / `BinaryKits.Zpl.Label` NuGet packages with an internal
+  SkiaSharp-backed engine (`src/LabelForge.ZplEngine`, MIT-derived from `BinaryKits.Zpl` commit
+  `9d316458c33c90608859cc935d3ba1e0c7587be7`) using `SkiaSharpImageConverter` for `^GF` and
+  `~DG` bitmaps and disposing decoded graphic bitmaps cleanly.
+- Eliminated the transitive `SixLabors.ImageSharp` 3.1.12 dependency and deleted
+  `Directory.Build.props` along with all six suppressed NuGet audit advisories.
+- Recorded the architecture decision and measured 81-block corpus pixel verification (100%
+  identical across all production corpus templates and starters; 25.1% faster total render time)
+  in `docs/adr/0001-renderer-independence.md`.
 
 ## 0.7.0 (2026-12-03)
 

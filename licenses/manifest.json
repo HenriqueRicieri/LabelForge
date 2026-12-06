@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "runtimeIdentifier": "win-x64",
-  "reviewed": "2026-09-26",
+  "reviewed": "2026-12-06",
   "packages": [
     {
       "id": "Microsoft.NETCore.App.Runtime.win-x64",
@@ -153,24 +153,6 @@
       ]
     },
     {
-      "id": "BinaryKits.Zpl.Label",
-      "version": "3.3.1",
-      "kind": "package",
-      "license": "MIT",
-      "notices": [
-        "BinaryKits-LICENSE.txt"
-      ]
-    },
-    {
-      "id": "BinaryKits.Zpl.Viewer",
-      "version": "1.3.1",
-      "kind": "package",
-      "license": "MIT",
-      "notices": [
-        "BinaryKits-LICENSE.txt"
-      ]
-    },
-    {
       "id": "CommunityToolkit.Mvvm",
       "version": "8.4.2",
       "kind": "package",
@@ -206,16 +188,6 @@
       "license": "MIT",
       "notices": [
         "MicroCom-LICENSE.txt"
-      ]
-    },
-    {
-      "id": "SixLabors.ImageSharp",
-      "version": "3.1.12",
-      "kind": "package",
-      "license": "Apache-2.0",
-      "notices": [
-        "Apache-2.0.txt",
-        "ImageSharp-UPSTREAM-LICENSE.txt"
       ]
     },
     {
@@ -375,11 +347,6 @@
       "path": "HarfBuzzSharp-NOTICES.txt",
       "sha256": "21504c46c4c58aa64c1055bd2dcbc5f9a136b4b8c412ed3cc6740e22c5b127f5",
       "source": "https://api.nuget.org/v3-flatcontainer/harfbuzzsharp.nativeassets.win32/8.3.1.3/harfbuzzsharp.nativeassets.win32.8.3.1.3.nupkg#THIRD-PARTY-NOTICES.txt"
-    },
-    {
-      "path": "ImageSharp-UPSTREAM-LICENSE.txt",
-      "sha256": "fdb7f24db8a6838eba1477242d2457bf6db2f3682b7cb3a16824e9f2f07936c2",
-      "source": "https://api.nuget.org/v3-flatcontainer/sixlabors.imagesharp/3.1.12/sixlabors.imagesharp.3.1.12.nupkg#LICENSE"
     },
     {
       "path": "DotNet-LICENSE.txt",

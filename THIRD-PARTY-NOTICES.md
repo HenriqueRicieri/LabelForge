@@ -1,6 +1,6 @@
 # Third-Party Notices
 
-Reviewed 2026-09-26 against the self-contained Windows x64 publish. LabelForge
+Reviewed 2026-12-06 against the self-contained Windows x64 publish. LabelForge
 redistributes the components listed below. Their original copyright, license and
 vendor notice texts travel in the `licenses` directory beside the application.
 [The inventory](licenses/manifest.json) records exact package versions, source
@@ -80,13 +80,10 @@ notices for their native libraries.
 | Avalonia.Themes.Fluent | 12.1.0 | MIT | [Avalonia-LICENSE.txt](licenses/Avalonia-LICENSE.txt), [Avalonia-NOTICE.txt](licenses/Avalonia-NOTICE.txt) |
 | Avalonia.Win32 | 12.1.0 | MIT | [Avalonia-LICENSE.txt](licenses/Avalonia-LICENSE.txt), [Avalonia-NOTICE.txt](licenses/Avalonia-NOTICE.txt) |
 | Avalonia.X11 | 12.1.0 | MIT | [Avalonia-LICENSE.txt](licenses/Avalonia-LICENSE.txt), [Avalonia-NOTICE.txt](licenses/Avalonia-NOTICE.txt) |
-| BinaryKits.Zpl.Label | 3.3.1 | MIT | [BinaryKits-LICENSE.txt](licenses/BinaryKits-LICENSE.txt) |
-| BinaryKits.Zpl.Viewer | 1.3.1 | MIT | [BinaryKits-LICENSE.txt](licenses/BinaryKits-LICENSE.txt) |
 | CommunityToolkit.Mvvm | 8.4.2 | MIT | [CommunityToolkit-LICENSE.txt](licenses/CommunityToolkit-LICENSE.txt), [CommunityToolkit-NOTICES.txt](licenses/CommunityToolkit-NOTICES.txt) |
 | HarfBuzzSharp | 8.3.1.3 | MIT | [HarfBuzzSharp-LICENSE.txt](licenses/HarfBuzzSharp-LICENSE.txt) |
 | HarfBuzzSharp.NativeAssets.Win32 | 8.3.1.3 | MIT | [HarfBuzzSharp-LICENSE.txt](licenses/HarfBuzzSharp-LICENSE.txt), [HarfBuzzSharp-NOTICES.txt](licenses/HarfBuzzSharp-NOTICES.txt) |
 | MicroCom.Runtime | 0.11.6 | MIT | [MicroCom-LICENSE.txt](licenses/MicroCom-LICENSE.txt) |
-| SixLabors.ImageSharp | 3.1.12 | Apache-2.0 | [Apache-2.0.txt](licenses/Apache-2.0.txt), [ImageSharp-UPSTREAM-LICENSE.txt](licenses/ImageSharp-UPSTREAM-LICENSE.txt) |
 | SkiaSharp | 3.119.4 | MIT | [SkiaSharp-LICENSE.txt](licenses/SkiaSharp-LICENSE.txt) |
 | SkiaSharp.HarfBuzz | 3.119.1 | MIT | [SkiaSharp-LICENSE.txt](licenses/SkiaSharp-LICENSE.txt) |
 | SkiaSharp.NativeAssets.Win32 | 3.119.4 | MIT | [SkiaSharp-LICENSE.txt](licenses/SkiaSharp-LICENSE.txt), [SkiaSharp-NOTICES.txt](licenses/SkiaSharp-NOTICES.txt) |
@@ -113,14 +110,14 @@ notices for their native libraries.
   Copyright (c) 2020-2021 Zint Project, Copyright (c) 2021-2025 GS1 AISBL; licensed under
   [Apache-2.0](licenses/Apache-2.0.txt).
 
-## ImageSharp 3.1.12
+## Embedded source components
 
-LabelForge redistributes this version under Apache-2.0. It is pulled transitively
-by BinaryKits, and LabelForge is MIT-licensed. Both match eligibility criteria in
-[the version's upstream terms](https://github.com/SixLabors/ImageSharp/blob/v3.1.12/LICENSE).
-The [Apache-2.0 text](licenses/Apache-2.0.txt) and unchanged upstream eligibility
-terms are included. Re-review any version, dependency-graph or distribution change;
-this record does not assess a different ImageSharp major version.
+- `src/LabelForge.ZplEngine` is derived from [BinaryKits.Zpl](https://github.com/BinaryKits/BinaryKits.Zpl)
+  at commit `9d316458c33c90608859cc935d3ba1e0c7587be7` (`BinaryKits.Zpl.Label` 3.3.1 and
+  `BinaryKits.Zpl.Viewer` 1.3.1), modified to replace `SixLabors.ImageSharp` with SkiaSharp
+  imaging (`SkiaSharpImageConverter`) and dispose decoded graphic bitmaps. Copyright (c) Binary Kits Pte. Ltd.;
+  licensed under MIT ([BinaryKits-LICENSE.txt](licenses/BinaryKits-LICENSE.txt) and
+  `src/LabelForge.ZplEngine/LICENSE`).
 
 ## Packaging review still open
 

@@ -22,8 +22,7 @@ jobs:
         with:
           dotnet-version: '10.0.x'
 
-      # Warnings fail the run, NuGet audit advisories included. The few that were reviewed
-      # and found unreachable are listed, one by one, in Directory.Build.props.
+      # Warnings fail the run, NuGet audit advisories included, with zero suppressions.
       - name: Restore
         run: dotnet restore -warnaserror
 
