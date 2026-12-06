@@ -63,7 +63,7 @@ namespace BinaryKits.Zpl.Viewer.ElementDrawers
                     }
                 }
 
-                SKFont skFont = new(typeface, fontSize, scaleX);
+                using SKFont skFont = new(typeface, fontSize, scaleX);
                 using SKPaint skPaint = new()
                 {
                     IsAntialias = options.Antialias
@@ -71,16 +71,18 @@ namespace BinaryKits.Zpl.Viewer.ElementDrawers
 
                 skFont.MeasureText("X", out SKRect textBoundBaseline);
 
-                float x = fieldBlock.PositionX;
-                float y = fieldBlock.PositionY + textBoundBaseline.Height;
-
+                float originX = fieldBlock.PositionX;
+                float originY = fieldBlock.PositionY;
                 if (fieldBlock.UseDefaultPosition)
                 {
-                    x = currentPosition.X;
-                    y = currentPosition.Y + textBoundBaseline.Height;
+                    originX = currentPosition.X;
+                    originY = currentPosition.Y;
                 }
 
-                IEnumerable<string> textLines = WordWrap(text, skFont, fieldBlock.Width);
+                float x = originX;
+                float y = originY + textBoundBaseline.Height;
+
+                List<(string Text, bool HardBreak)> wrappedLines = WordWrap(text, skFont, fieldBlock.Width);
                 int hangingIndent = 0;
                 float lineHeight = fontSize + fieldBlock.LineSpace;
 
@@ -104,13 +106,13 @@ namespace BinaryKits.Zpl.Viewer.ElementDrawers
                         switch (fieldBlock.Font.FieldOrientation)
                         {
                             case FieldOrientation.Rotated90:
-                                matrix = SKMatrix.CreateRotationDegrees(90, fieldBlock.PositionX + totalHeight / 2, fieldBlock.PositionY + totalHeight / 2);
+                                matrix = SKMatrix.CreateRotationDegrees(90, originX + totalHeight / 2, originY + totalHeight / 2);
                                 break;
                             case FieldOrientation.Rotated180:
-                                matrix = SKMatrix.CreateRotationDegrees(180, fieldBlock.PositionX + fieldBlock.Width / 2, fieldBlock.PositionY + totalHeight / 2);
+                                matrix = SKMatrix.CreateRotationDegrees(180, originX + fieldBlock.Width / 2, originY + totalHeight / 2);
                                 break;
                             case FieldOrientation.Rotated270:
-                                matrix = SKMatrix.CreateRotationDegrees(270, fieldBlock.PositionX + fieldBlock.Width / 2, fieldBlock.PositionY + fieldBlock.Width / 2);
+                                matrix = SKMatrix.CreateRotationDegrees(270, originX + fieldBlock.Width / 2, originY + fieldBlock.Width / 2);
                                 break;
                             case FieldOrientation.Normal:
                                 break;
@@ -121,13 +123,13 @@ namespace BinaryKits.Zpl.Viewer.ElementDrawers
                         switch (fieldBlock.Font.FieldOrientation)
                         {
                             case FieldOrientation.Rotated90:
-                                matrix = SKMatrix.CreateRotationDegrees(90, fieldBlock.PositionX, fieldBlock.PositionY);
+                                matrix = SKMatrix.CreateRotationDegrees(90, originX, originY);
                                 break;
                             case FieldOrientation.Rotated180:
-                                matrix = SKMatrix.CreateRotationDegrees(180, fieldBlock.PositionX, fieldBlock.PositionY);
+                                matrix = SKMatrix.CreateRotationDegrees(180, originX, originY);
                                 break;
                             case FieldOrientation.Rotated270:
-                                matrix = SKMatrix.CreateRotationDegrees(270, fieldBlock.PositionX, fieldBlock.PositionY);
+                                matrix = SKMatrix.CreateRotationDegrees(270, originX, originY);
                                 break;
                             case FieldOrientation.Normal:
                                 break;
@@ -141,12 +143,30 @@ namespace BinaryKits.Zpl.Viewer.ElementDrawers
                         this.skCanvas.SetMatrix(concatMatrix);
                     }
 
-                    foreach (string textLine in textLines)
+                    if (fieldBlock.ReversePrint)
                     {
-                        x = fieldBlock.PositionX + hangingIndent;
+                        skPaint.BlendMode = SKBlendMode.Xor;
+                    }
+
+                    int maxLines = Math.Max(fieldBlock.MaxLineCount, 1);
+                    float firstLineY = y;
+
+                    for (int lineIndex = 0; lineIndex < wrappedLines.Count; lineIndex++)
+                    {
+                        (string textLine, bool hardBreak) = wrappedLines[lineIndex];
+                        // ZPL ^FB: lines beyond MaxLineCount overwrite the last line.
+                        float lineY = firstLineY + Math.Min(lineIndex, maxLines - 1) * lineHeight;
+                        x = originX + hangingIndent;
 
                         skFont.MeasureText(textLine, out SKRect textBounds);
                         float diff = fieldBlock.Width - textBounds.Width;
+
+                        bool isLastLine = lineIndex == wrappedLines.Count - 1;
+                        bool drawJustified = fieldBlock.TextJustification == TextJustification.Justified &&
+                                             !isLastLine &&
+                                             !hardBreak &&
+                                             diff > 0f &&
+                                             textLine.Contains(' ');
 
                         switch (fieldBlock.TextJustification)
                         {
@@ -164,26 +184,59 @@ namespace BinaryKits.Zpl.Viewer.ElementDrawers
                                 break;
                         }
 
-                        if (fieldBlock.ReversePrint)
+                        if (drawJustified)
                         {
-                            skPaint.BlendMode = SKBlendMode.Xor;
+                            DrawJustifiedLine(this.skCanvas, textLine, x, lineY, fieldBlock.Width - (lineIndex > 0 ? fieldBlock.HangingIndent : 0), skFont, skPaint);
                         }
-
-                        this.skCanvas.DrawShapedText(textLine, x, y, skFont, skPaint);
-                        y += lineHeight;
+                        else
+                        {
+                            this.skCanvas.DrawShapedText(textLine, x, lineY, skFont, skPaint);
+                        }
                     }
 
-                    return this.CalculateNextDefaultPosition(fieldBlock.PositionX, fieldBlock.PositionY, fieldBlock.Width, totalHeight, fieldBlock.FieldOrigin != null, fieldBlock.Font.FieldOrientation, currentPosition);
+                    return this.CalculateNextDefaultPosition(originX, originY, fieldBlock.Width, totalHeight, fieldBlock.FieldOrigin != null, fieldBlock.Font.FieldOrientation, currentPosition);
                 }
             }
 
             return currentPosition;
         }
 
-        private static List<string> WordWrap(string text, SKFont font, int maxWidth)
+        private static void DrawJustifiedLine(SKCanvas canvas, string textLine, float startX, float y, float targetWidth, SKFont skFont, SKPaint skPaint)
+        {
+            string[] words = textLine.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+            if (words.Length <= 1)
+            {
+                canvas.DrawShapedText(textLine, startX, y, skFont, skPaint);
+                return;
+            }
+
+            float totalWordsWidth = 0f;
+            float[] wordWidths = new float[words.Length];
+            for (int i = 0; i < words.Length; i++)
+            {
+                wordWidths[i] = skFont.MeasureText(words[i]);
+                totalWordsWidth += wordWidths[i];
+            }
+
+            float gap = (targetWidth - totalWordsWidth) / (words.Length - 1);
+            if (gap <= 0f)
+            {
+                canvas.DrawShapedText(textLine, startX, y, skFont, skPaint);
+                return;
+            }
+
+            float cursorX = startX;
+            for (int i = 0; i < words.Length; i++)
+            {
+                canvas.DrawShapedText(words[i], cursorX, y, skFont, skPaint);
+                cursorX += wordWidths[i] + gap;
+            }
+        }
+
+        private static List<(string Text, bool HardBreak)> WordWrap(string text, SKFont font, int maxWidth)
         {
             float spaceWidth = font.MeasureText(" ");
-            List<string> lines = [];
+            List<(string Text, bool HardBreak)> lines = [];
 
             Stack<string> words = new(text.Split([' '], StringSplitOptions.None).AsEnumerable().Reverse());
             StringBuilder line = new();
@@ -200,7 +253,7 @@ namespace BinaryKits.Zpl.Viewer.ElementDrawers
                     if (width + wordWidth <= maxWidth)
                     {
                         line.Append(word);
-                        lines.Add(line.ToString());
+                        lines.Add((line.ToString(), true));
                         line = new StringBuilder();
                         width = 0;
                     }
@@ -208,10 +261,10 @@ namespace BinaryKits.Zpl.Viewer.ElementDrawers
                     {
                         if (line.Length > 0)
                         {
-                            lines.Add(line.ToString().Trim());
+                            lines.Add((line.ToString().Trim(), false));
                         }
 
-                        lines.Add(word.ToString());
+                        lines.Add((word.ToString(), true));
                         line = new StringBuilder();
                         width = 0;
                     }
@@ -228,7 +281,7 @@ namespace BinaryKits.Zpl.Viewer.ElementDrawers
                     {
                         if (line.Length > 0)
                         {
-                            lines.Add(line.ToString().Trim());
+                            lines.Add((line.ToString().Trim(), false));
                         }
 
                         line = new StringBuilder(word + " ");
@@ -237,7 +290,7 @@ namespace BinaryKits.Zpl.Viewer.ElementDrawers
                 }
             }
 
-            lines.Add(line.ToString().Trim());
+            lines.Add((line.ToString().Trim(), true));
             return lines;
         }
 

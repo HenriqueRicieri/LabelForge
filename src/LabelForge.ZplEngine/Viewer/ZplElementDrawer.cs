@@ -118,7 +118,7 @@ namespace BinaryKits.Zpl.Viewer
 
             //add PDF canvas
             // - When drawing PDF we need the Bitmap as well to fix inverted coloring
-            Stream pdfStream = new MemoryStream();
+            using Stream pdfStream = new MemoryStream();
             using SKDocument document = SKDocument.CreatePdf(pdfStream);
 
             using SKCanvas pdfCanvas = document.BeginPage(
@@ -382,34 +382,34 @@ namespace BinaryKits.Zpl.Viewer
             skImageCanvasPdfInvertColorFix.Clear(SKColors.Transparent);
 
             //make an image of everything that was once colored
-            foreach (SKImage imageHistoryState in imageHistory)
+            using (SKPaint pdfPaint = new() { BlendMode = SKBlendMode.SrcOver })
             {
-                SKPaint pdfPaint = new()
+                foreach (SKImage imageHistoryState in imageHistory)
                 {
-                    BlendMode = SKBlendMode.SrcOver
-                };
-                skImageCanvasPdfInvertColorFix.DrawImage(imageHistoryState, 0f, 0f, pdfPaint);
+                    skImageCanvasPdfInvertColorFix.DrawImage(imageHistoryState, 0f, 0f, pdfPaint);
+                }
             }
 
             //subtract the parts that are transparent in the final image
-            SKImage finalSurfaceImage = surface.Snapshot();
-            SKPaint pdfFinalPaint = new()
+            using SKImage finalSurfaceImage = surface.Snapshot();
+            using SKPaint pdfFinalPaint = new()
             {
                 BlendMode = SKBlendMode.DstOut
             };
             skImageCanvasPdfInvertColorFix.DrawImage(finalSurfaceImage, 0f, 0f, pdfFinalPaint);
 
             //now invert the colors of the pixels that should be white place it on the canvas
-            SKImage pdfTransparentPartsImage = surfacePdfInvertColorFix.Snapshot();
-            SKBitmap pdfTransparentPartsBitmap = SKBitmap.FromImage(pdfTransparentPartsImage);
-            SKPaint pdfFinalPaintInverted = new();
+            using SKImage pdfTransparentPartsImage = surfacePdfInvertColorFix.Snapshot();
+            using SKBitmap pdfTransparentPartsBitmap = SKBitmap.FromImage(pdfTransparentPartsImage);
+            using SKPaint pdfFinalPaintInverted = new();
             float[] inverter = [
                 -1f,  0f,  0f, 0f, 1f,
                 0f, -1f,  0f, 0f, 1f,
                 0f,  0f, -1f, 0f, 1f,
                 0f,  0f,  0f, 1f, 0f
             ];
-            pdfFinalPaintInverted.ColorFilter = SKColorFilter.CreateColorMatrix(inverter);
+            using SKColorFilter colorFilter = SKColorFilter.CreateColorMatrix(inverter);
+            pdfFinalPaintInverted.ColorFilter = colorFilter;
             pdfFinalPaintInverted.BlendMode = SKBlendMode.SrcOver;
             skCanvas.DrawBitmap(pdfTransparentPartsBitmap, 0, 0, pdfFinalPaintInverted);
         }
@@ -433,7 +433,8 @@ namespace BinaryKits.Zpl.Viewer
                     0f,  0f, -1f, 0f, 1f,
                     0f,  0f,  0f, 1f, 0f
                 ];
-                paint.ColorFilter = SKColorFilter.CreateColorMatrix(inverter);
+                using SKColorFilter colorFilter = SKColorFilter.CreateColorMatrix(inverter);
+                paint.ColorFilter = colorFilter;
                 paint.BlendMode = SKBlendMode.Xor;
                 baseCanvas.DrawBitmap(bmToInvert, 0, 0, paint);
             }

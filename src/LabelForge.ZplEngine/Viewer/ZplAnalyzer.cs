@@ -87,14 +87,14 @@ namespace BinaryKits.Zpl.Viewer
             {
                 string currentCommand = zplCommands[i];
 
-                if (this.labelStartCommand.Equals(currentCommand.Trim(), StringComparison.OrdinalIgnoreCase))
+                if (IsBoundaryCommand(currentCommand, this.labelStartCommand))
                 {
                     elements.Clear();
                     this.virtualPrinter.ClearNextDownloadFormatName();
                     continue;
                 }
 
-                if (this.labelEndCommand.Equals(currentCommand.Trim(), StringComparison.OrdinalIgnoreCase))
+                if (IsBoundaryCommand(currentCommand, this.labelEndCommand))
                 {
                     labelInfos.Add(new LabelInfo
                     {
@@ -139,6 +139,24 @@ namespace BinaryKits.Zpl.Viewer
         {
         };
 
+        private static bool IsBoundaryCommand(string command, string boundary)
+        {
+            ReadOnlySpan<char> trimmed = command.AsSpan().TrimStart();
+            return trimmed.Length >= boundary.Length &&
+                   trimmed.Slice(0, boundary.Length).Equals(boundary.AsSpan(), StringComparison.OrdinalIgnoreCase);
+        }
+
+        private static bool IsControlCommandStart(string text, int index) =>
+            index + 2 < text.Length &&
+            char.IsAsciiLetter(text[index + 1]) &&
+            char.IsAsciiLetter(text[index + 2]);
+
+        private static bool IsInFieldData(StringBuilder buffer, char caret) =>
+            buffer.Length >= 3 &&
+            buffer[0] == caret &&
+            (buffer[1] == 'F' || buffer[1] == 'f') &&
+            (buffer[2] == 'D' || buffer[2] == 'd');
+
         private static string[] SplitZplCommands(string zplData)
         {
             if (string.IsNullOrWhiteSpace(zplData))
@@ -154,13 +172,15 @@ namespace BinaryKits.Zpl.Viewer
             for (int i = 0; i < cleanZpl.Length; i++)
             {
                 char c = cleanZpl[i];
-                if (c == caret || c == tilde)
+                bool startsCommand = c == caret ||
+                    (c == tilde && !IsInFieldData(buffer, caret) && IsControlCommandStart(cleanZpl, i));
+                if (startsCommand)
                 {
                     string command = buffer.ToString();
                     buffer.Clear();
 
                     // all commands have at least 3 chars, even ^A because of required font parameter
-                    if (command.Length > 2)
+                    if (command.Length > 2 && (command[0] == caret || command[0] == tilde))
                     {
                         PatchCommand(ref command, caret, tilde);
 
@@ -180,18 +200,22 @@ namespace BinaryKits.Zpl.Viewer
                         }
                     }
                     // likely invalid command
-                    else if (command.Trim().Length > 0)
+                    else if (command.Trim().Length > 0 && (command[0] == caret || command[0] == tilde))
                     {
-                        results.Add(command.Trim());
+                        string trimmed = command.Trim();
+                        if (trimmed.Length > 1)
+                        {
+                            results.Add(trimmed);
+                        }
                     }
-                    // no else case, multiple ^ or ~ in a row should not be valid commands to be processed
+                    // no else case, multiple ^ or ~ in a row or preamble text before the first command are ignored
                 }
 
                 buffer.Append(c);
             }
 
             string lastCommand = buffer.ToString();
-            if (lastCommand.Length > 0)
+            if (lastCommand.Length > 0 && (lastCommand[0] == caret || lastCommand[0] == tilde))
             {
                 PatchCommand(ref lastCommand, caret, tilde);
                 results.Add(lastCommand);

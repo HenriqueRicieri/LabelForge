@@ -210,17 +210,15 @@ public sealed class TextBlockTests
     }
 
     /// <summary>
-    /// A limitation, pinned so it stays a known quantity: BinaryKits draws every line a
-    /// block produces and ignores the maximum, while a printer stops at it. The property
-    /// is still modelled faithfully, because real labels set it to 1 on purpose and
-    /// raising it on their behalf would change what they print. The panel says so.
+    /// ^FB's line cap is honored in preview: lines past BlockMaxLines overwrite the last
+    /// line instead of flowing past the block, matching Zebra firmware behavior.
     /// </summary>
     [Fact]
-    public void Renderer_IgnoresTheLineCap()
+    public void Renderer_HonorsTheLineCap()
     {
         var renderer = new BinaryKitsRenderer();
 
-        int Ink(int maxLines)
+        (int Ink, int MaxY) Measure(int maxLines)
         {
             string zpl = new ZplGenerator().Generate(Label(new TextElement
             {
@@ -232,6 +230,7 @@ public sealed class TextBlockTests
             Assert.NotNull(bitmap);
 
             int ink = 0;
+            int maxY = -1;
             for (int y = 0; y < bitmap.Height; y++)
             {
                 for (int x = 0; x < bitmap.Width; x++)
@@ -239,13 +238,18 @@ public sealed class TextBlockTests
                     if (bitmap.GetPixel(x, y).Red < 128)
                     {
                         ink++;
+                        maxY = y;
                     }
                 }
             }
 
-            return ink;
+            return (ink, maxY);
         }
 
-        Assert.Equal(Ink(9), Ink(1));
+        (int ink9, int maxY9) = Measure(9);
+        (int ink1, int maxY1) = Measure(1);
+
+        Assert.True(ink1 < ink9, $"expected 1-line overprint ink ({ink1}) < 9-line ink ({ink9})");
+        Assert.True(maxY1 < maxY9 - 20, $"expected 1-line maxY ({maxY1}) well above 9-line maxY ({maxY9})");
     }
 }

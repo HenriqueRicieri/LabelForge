@@ -73,7 +73,8 @@ public static class ZplCommandReader
         {
             char prefix = zpl[i];
             if (prefix is not ('^' or '~') ||
-                prefix == '~' && !IsControlCommand(zpl, i))
+                (prefix == '^' && i + 1 < zpl.Length && zpl[i + 1] == '^') ||
+                (prefix == '~' && !IsControlCommand(zpl, i)))
             {
                 if (prefix == '\n')
                 {

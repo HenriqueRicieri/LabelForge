@@ -50,7 +50,7 @@ namespace BinaryKits.Zpl.Viewer.ElementDrawers
 
                 SKTypeface typeface = options.FontManager.FontLoader(font.FontName);
 
-                SKFont skFont = new(typeface, fontSize, scaleX);
+                using SKFont skFont = new(typeface, fontSize, scaleX);
                 using SKPaint skPaint = new()
                 {
                     IsAntialias = options.Antialias
@@ -147,7 +147,7 @@ namespace BinaryKits.Zpl.Viewer.ElementDrawers
                     }
                     else if (fieldJustification == FieldJustification.Auto)
                     {
-                        HarfBuzzSharp.Buffer buffer = new();
+                        using HarfBuzzSharp.Buffer buffer = new();
                         buffer.AddUtf16(displayText);
                         buffer.GuessSegmentProperties();
                         if (buffer.Direction == HarfBuzzSharp.Direction.RightToLeft)

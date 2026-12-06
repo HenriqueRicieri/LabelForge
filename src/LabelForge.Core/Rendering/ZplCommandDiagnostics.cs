@@ -71,11 +71,14 @@ public static class ZplCommandDiagnostics
         "^FX",
         "^XB",
         "^SZ",
+        "^CO",
+        "^ID",
         "^XA",
         "^XZ",
         "~TA",
         "~JS",
         "~JA",
+        "~JB",
         "~JC",
         "~HS",
         "~HI",
@@ -86,6 +89,8 @@ public static class ZplCommandDiagnostics
         "^PM",
         "^PO",
         "^MU",
+        "^IS",
+        "^IL",
     };
 
     /// <summary>Classifies a single ZPL command token such as "^PW800" or "^RFW,H".</summary>

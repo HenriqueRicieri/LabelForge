@@ -30,4 +30,22 @@ public sealed class ZplCommandReaderTests
         Assert.Contains(commands, command => command.Prefix == '~' && command.Code == "JS");
         Assert.Equal("text ~ here", Assert.Single(commands, command => command.Code == "FD").Parameters);
     }
+
+    [Fact]
+    public void ConsecutiveCaretsDoNotSwallowFollowingCommand()
+    {
+        const string zpl =
+            "^XA" +
+            "^FT20,60^A0N,24,24^^FH^FDfirst^FS" +
+            "^FT20,100^A0N,24,24^FH^^FDsecond^FS" +
+            "^XZ";
+
+        ZplDocumentImportResult imported = ZplDocumentImport.FromZpl(zpl);
+
+        Assert.Empty(imported.Warnings);
+        TextElement[] texts = imported.Document.Elements.OfType<TextElement>().ToArray();
+        Assert.Equal(2, texts.Length);
+        Assert.Equal("first", texts[0].Text);
+        Assert.Equal("second", texts[1].Text);
+    }
 }

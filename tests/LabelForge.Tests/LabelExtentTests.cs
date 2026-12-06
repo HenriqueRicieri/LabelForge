@@ -136,4 +136,17 @@ public sealed class LabelExtentTests
         string zpl = new LabelForge.Core.Zpl.ZplGenerator().Generate(result.Document);
         Assert.Contains("^FDbottom^FS", zpl, StringComparison.Ordinal);
     }
+
+    [Fact]
+    public void BaselineFieldNearBottomEdge_RemainsPrintableAfterMeasure()
+    {
+        ZplDocumentImportResult result = Import("^FT28,1685^BQN,2,7^FDMA,123456^FS");
+
+        Assert.All(
+            result.Document.Elements,
+            e => Assert.True(ElementPlacement.IsPrintable(e, result.Document)));
+
+        string zpl = new LabelForge.Core.Zpl.ZplGenerator().Generate(result.Document);
+        Assert.Contains("^BQ", zpl, StringComparison.Ordinal);
+    }
 }

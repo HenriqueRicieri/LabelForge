@@ -135,9 +135,6 @@
                 <TextBlock Classes="propLabel" Text="Maximum lines" IsVisible="{Binding IsBlock}" />
                 <NumericUpDown Value="{Binding BlockMaxLines}" Minimum="1" Maximum="9999"
                                Increment="1" FormatString="0" IsVisible="{Binding IsBlock}" />
-                <TextBlock Text="The preview always draws every line. A printer stops at this many."
-                           IsVisible="{Binding IsBlock}" Foreground="#D97706"
-                           TextWrapping="Wrap" FontSize="12" />
                 <TextBlock Classes="propLabel" Text="{Binding UnitSuffix, StringFormat='Line spacing ({0})'}" IsVisible="{Binding IsBlock}" />
                 <NumericUpDown Value="{Binding BlockLineSpacing}" Tag="{Binding BlockLineSpacing, Mode=OneWay}"
                                LostFocus="OnMeasuredInputLostFocus" Minimum="{Binding MinLineSpacing}" Maximum="{Binding MaxLineSpacing}"

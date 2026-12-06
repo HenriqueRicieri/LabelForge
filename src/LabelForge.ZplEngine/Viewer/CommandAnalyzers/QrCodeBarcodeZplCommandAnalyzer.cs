@@ -42,7 +42,7 @@ namespace BinaryKits.Zpl.Viewer.CommandAnalyzers
                 errorCorrection = this.ConvertErrorCorrectionLevel(zplDataParts[3]);
             }
 
-            if (zplDataParts.Length > 4 && int.TryParse(zplDataParts[4], out tmpint))
+            if (zplDataParts.Length > 4 && int.TryParse(zplDataParts[4], out tmpint) && tmpint >= 0 && tmpint <= 7)
             {
                 maskValue = tmpint;
             }

@@ -51,14 +51,14 @@ public static class LabelExtent
             any = true;
             if (HasMarker(content.Of(element), syntax))
             {
-                right = Math.Max(right, element.X);
-                bottom = Math.Max(bottom, element.Y);
+                right = Math.Max(right, element.X + 1);
+                bottom = Math.Max(bottom, element.Y + 1);
                 continue;
             }
 
             DotRect bounds = calculator.GetBounds(element);
-            right = Math.Max(right, bounds.X + bounds.Width);
-            bottom = Math.Max(bottom, bounds.Y + bounds.Height);
+            right = Math.Max(right, Math.Max(bounds.X + bounds.Width, element.X + 1));
+            bottom = Math.Max(bottom, Math.Max(bounds.Y + bounds.Height, element.Y + 1));
         }
 
         if (!any || right <= 0 || bottom <= 0)

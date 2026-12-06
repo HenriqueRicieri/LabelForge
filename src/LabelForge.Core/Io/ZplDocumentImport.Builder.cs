@@ -183,7 +183,7 @@ public static partial class ZplDocumentImport
             };
 
             return string.Format(
-                CultureInfo.CurrentCulture,
+                CultureInfo.InvariantCulture,
                 "The file states {0}, so it was measured from what the label draws: "
                 + "{1:0.#} by {2:0.#} mm at {3:0} dpi. Set the real size if you know it.",
                 missing,
