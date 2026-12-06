@@ -132,13 +132,13 @@ public sealed class AiBridgeClientPool : IDisposable
         try
         {
             using NamedPipeClientStream client = AiBridgeProtocol.CreateClientStream(pipeName);
-            using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-            timeoutCts.CancelAfter(_connectTimeoutMs);
-            await client.ConnectAsync(timeoutCts.Token).ConfigureAwait(false);
+            await client.ConnectAsync(_connectTimeoutMs, cancellationToken).ConfigureAwait(false);
 
+            using var ioCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            ioCts.CancelAfter(Math.Max(_connectTimeoutMs, 15000));
             string req = AiBridgeProtocol.SerializeRequest(method, parameters, transient: true);
-            await AiBridgeProtocol.WriteLineAsync(client, req, timeoutCts.Token).ConfigureAwait(false);
-            string? respLine = await AiBridgeProtocol.ReadBoundedLineAsync(client, timeoutCts.Token).ConfigureAwait(false);
+            await AiBridgeProtocol.WriteLineAsync(client, req, ioCts.Token).ConfigureAwait(false);
+            string? respLine = await AiBridgeProtocol.ReadBoundedLineAsync(client, ioCts.Token).ConfigureAwait(false);
             if (string.IsNullOrWhiteSpace(respLine))
             {
                 return AiBridgeResponse.Fail("Bridge closed without responding.", "disconnected");

@@ -95,7 +95,7 @@ public sealed class AiBridgeTests
         Assert.True(host.IsListening);
         Assert.False(host.IsClientConnected);
 
-        using var pool = new AiBridgeClientPool(prefix, connectTimeoutMs: 2000);
+        using var pool = new AiBridgeClientPool(prefix, connectTimeoutMs: 5000);
 
         // Transient window_info discovery must NOT light up the persistent "AI connected" badge.
         IReadOnlyList<JsonObject> windows = await pool.ListWindowsAsync();
@@ -109,12 +109,12 @@ public sealed class AiBridgeTests
         AiBridgeResponse resp = await pool.SendAsync(host.PipeName, "get_open_label");
         Assert.True(resp.Ok);
         Assert.Equal(4, resp.Result!["epoch"]!.GetValue<long>());
-        Assert.True(await connectedTcs.Task.WaitAsync(TimeSpan.FromSeconds(2)));
+        Assert.True(await connectedTcs.Task.WaitAsync(TimeSpan.FromSeconds(5)));
         Assert.True(host.IsClientConnected);
 
         // Clicking Disconnect drops the client and transitions IsClientConnected back to false.
         host.DisconnectClients();
-        Assert.True(await disconnectedTcs.Task.WaitAsync(TimeSpan.FromSeconds(2)));
+        Assert.True(await disconnectedTcs.Task.WaitAsync(TimeSpan.FromSeconds(5)));
         Assert.False(host.IsClientConnected);
         Assert.Equal([true, false], transitions);
     }

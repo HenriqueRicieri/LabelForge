@@ -198,6 +198,13 @@ public static class AiBridgeProtocol
         await stream.FlushAsync(cancellationToken).ConfigureAwait(false);
     }
 
+    internal static void WriteLine(Stream stream, string line)
+    {
+        byte[] bytes = Encoding.UTF8.GetBytes(line + "\n");
+        stream.Write(bytes, 0, bytes.Length);
+        stream.Flush();
+    }
+
     private static string ResolveCurrentUserToken()
     {
         if (OperatingSystem.IsWindows())
@@ -330,6 +337,51 @@ internal sealed class AiBridgeLineReader
     private int _count;
 
     public AiBridgeLineReader(Stream stream) => _stream = stream;
+
+    public string? ReadLine()
+    {
+        using var line = new MemoryStream();
+        while (true)
+        {
+            if (_offset >= _count)
+            {
+                _offset = 0;
+                _count = _stream.Read(_chunk, 0, _chunk.Length);
+                if (_count == 0)
+                {
+                    return line.Length == 0 ? null : Encoding.UTF8.GetString(line.ToArray());
+                }
+            }
+
+            int nl = Array.IndexOf(_chunk, (byte)'\n', _offset, _count - _offset);
+            int copyLen = nl >= 0 ? nl - _offset : _count - _offset;
+
+            if (line.Length + copyLen > AiBridgeProtocol.MaxMessageBytes)
+            {
+                throw new InvalidDataException($"Bridge message exceeded {AiBridgeProtocol.MaxMessageBytes} byte limit.");
+            }
+
+            if (copyLen > 0)
+            {
+                line.Write(_chunk, _offset, copyLen);
+            }
+
+            if (nl >= 0)
+            {
+                _offset = nl + 1;
+                byte[] bytes = line.ToArray();
+                int end = bytes.Length;
+                if (end > 0 && bytes[end - 1] == (byte)'\r')
+                {
+                    end--;
+                }
+
+                return Encoding.UTF8.GetString(bytes, 0, end);
+            }
+
+            _offset = _count;
+        }
+    }
 
     public async Task<string?> ReadLineAsync(CancellationToken cancellationToken)
     {

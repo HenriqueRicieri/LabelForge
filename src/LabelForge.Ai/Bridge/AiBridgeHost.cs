@@ -16,7 +16,7 @@ public sealed class AiBridgeHost : IDisposable
     private readonly object _gate = new();
     private readonly ConcurrentDictionary<int, ClientSession> _sessions = new();
     private CancellationTokenSource? _listenerCts;
-    private Task? _acceptTask;
+    private Thread? _acceptThread;
     private int _nextSessionId;
     private int _persistentClientCount;
     private bool _disposed;
@@ -57,29 +57,31 @@ public sealed class AiBridgeHost : IDisposable
 
             // Create the initial server instance synchronously so the named pipe exists in
             // \\.\pipe\ before Start() returns (eliminates discovery races under load).
-            // Run the accept loop on a dedicated LongRunning task so ThreadPool saturation
-            // never stalls incoming bridge connections.
+            // Run the accept loop synchronously on a dedicated OS thread so ThreadPool
+            // saturation never delays named-pipe accepts or request/response I/O.
             NamedPipeServerStream initialServer = AiBridgeProtocol.CreateServerStream(PipeName, maxInstances: 8);
             _listenerCts = new CancellationTokenSource();
             CancellationToken token = _listenerCts.Token;
-            _acceptTask = Task.Factory.StartNew(
-                () => AcceptLoopAsync(initialServer, token),
-                token,
-                TaskCreationOptions.LongRunning,
-                TaskScheduler.Default).Unwrap();
+            var acceptThread = new Thread(() => AcceptLoop(initialServer, token))
+            {
+                IsBackground = true,
+                Name = "LabelForge.AiBridge.Accept",
+            };
+            _acceptThread = acceptThread;
+            acceptThread.Start();
         }
     }
 
     public void Stop()
     {
         CancellationTokenSource? cts;
-        Task? acceptTask;
+        Thread? acceptThread;
         lock (_gate)
         {
             cts = _listenerCts;
-            acceptTask = _acceptTask;
+            acceptThread = _acceptThread;
             _listenerCts = null;
-            _acceptTask = null;
+            _acceptThread = null;
         }
 
         if (cts is not null)
@@ -90,9 +92,9 @@ public sealed class AiBridgeHost : IDisposable
 
         DisconnectClients();
 
-        if (acceptTask is not null)
+        if (acceptThread is not null && acceptThread != Thread.CurrentThread)
         {
-            try { acceptTask.Wait(TimeSpan.FromSeconds(2)); } catch { }
+            try { acceptThread.Join(TimeSpan.FromSeconds(2)); } catch { }
         }
     }
 
@@ -105,47 +107,78 @@ public sealed class AiBridgeHost : IDisposable
         }
     }
 
-    private async Task AcceptLoopAsync(NamedPipeServerStream? initialServer, CancellationToken token)
+    private void AcceptLoop(NamedPipeServerStream? initialServer, CancellationToken token)
     {
         NamedPipeServerStream? pending = initialServer;
-        while (!token.IsCancellationRequested)
+        try
         {
-            NamedPipeServerStream? server = pending;
-            pending = null;
-            try
+            while (!token.IsCancellationRequested)
             {
-                server ??= AiBridgeProtocol.CreateServerStream(PipeName, maxInstances: 8);
-                await server.WaitForConnectionAsync(token).ConfigureAwait(false);
-            }
-            catch (OperationCanceledException)
-            {
-                server?.Dispose();
-                break;
-            }
-            catch (ObjectDisposedException)
-            {
-                server?.Dispose();
-                break;
-            }
-            catch (IOException)
-            {
-                server?.Dispose();
-                await Task.Delay(50, token).ConfigureAwait(false);
-                continue;
-            }
+                NamedPipeServerStream? server = pending;
+                pending = null;
+                try
+                {
+                    server ??= AiBridgeProtocol.CreateServerStream(PipeName, maxInstances: 8);
+                    using CancellationTokenRegistration cancelReg = token.Register(() =>
+                    {
+                        try { server.Dispose(); } catch { }
+                    });
+                    server.WaitForConnection();
+                }
+                catch (OperationCanceledException)
+                {
+                    server?.Dispose();
+                    break;
+                }
+                catch (ObjectDisposedException)
+                {
+                    server?.Dispose();
+                    break;
+                }
+                catch (IOException)
+                {
+                    server?.Dispose();
+                    if (token.IsCancellationRequested || token.WaitHandle.WaitOne(50))
+                    {
+                        break;
+                    }
 
-            int id = Interlocked.Increment(ref _nextSessionId);
-            var session = new ClientSession(server, token);
-            _sessions[id] = session;
-            _ = Task.Factory.StartNew(
-                () => HandleSessionAsync(id, session),
-                CancellationToken.None,
-                TaskCreationOptions.LongRunning,
-                TaskScheduler.Default).Unwrap();
+                    continue;
+                }
+
+                // Immediately allocate the next listening instance BEFORE handing off the
+                // accepted connection so \\.\pipe\<PipeName> never vanishes momentarily when
+                // a transient client disconnects right before a follow-up request.
+                if (!token.IsCancellationRequested)
+                {
+                    try
+                    {
+                        pending = AiBridgeProtocol.CreateServerStream(PipeName, maxInstances: 8);
+                    }
+                    catch (IOException)
+                    {
+                        pending = null;
+                    }
+                }
+
+                int id = Interlocked.Increment(ref _nextSessionId);
+                var session = new ClientSession(server, token);
+                _sessions[id] = session;
+                var sessionThread = new Thread(() => HandleSession(id, session))
+                {
+                    IsBackground = true,
+                    Name = $"LabelForge.AiBridge.Session.{id}",
+                };
+                sessionThread.Start();
+            }
+        }
+        finally
+        {
+            pending?.Dispose();
         }
     }
 
-    private async Task HandleSessionAsync(int id, ClientSession session)
+    private void HandleSession(int id, ClientSession session)
     {
         bool countedAsPersistent = false;
         try
@@ -153,7 +186,7 @@ public sealed class AiBridgeHost : IDisposable
             var reader = new AiBridgeLineReader(session.Stream);
             while (!session.Token.IsCancellationRequested && session.Stream.IsConnected)
             {
-                string? line = await reader.ReadLineAsync(session.Token).ConfigureAwait(false);
+                string? line = reader.ReadLine();
                 if (line is null)
                 {
                     break;
@@ -190,9 +223,10 @@ public sealed class AiBridgeHost : IDisposable
                         }
 
                         JsonObject? parameters = req["params"] as JsonObject;
-                        response = await _target
+                        response = _target
                             .HandleRequestAsync(method, parameters, session.Token)
-                            .ConfigureAwait(false);
+                            .GetAwaiter()
+                            .GetResult();
                     }
                 }
                 catch (JsonException ex)
@@ -208,9 +242,7 @@ public sealed class AiBridgeHost : IDisposable
                     response = AiBridgeResponse.Fail(ex.Message, "internal_error");
                 }
 
-                await AiBridgeProtocol
-                    .WriteLineAsync(session.Stream, AiBridgeProtocol.SerializeResponse(response), session.Token)
-                    .ConfigureAwait(false);
+                AiBridgeProtocol.WriteLine(session.Stream, AiBridgeProtocol.SerializeResponse(response));
 
                 if (transient)
                 {
