@@ -22,12 +22,12 @@ public class ZplChecksTests
     [Fact]
     public void ReportsUnsupportedCommandAndPreviewGap()
     {
-        const string zpl = "^XA\n^PW800\n^LL480\n^PMY\n^RFW,H\n^FO40,40^GB100,40,2^FS\n^XZ";
+        const string zpl = "^XA\n^PW800\n^LL480\n^MUM\n^RFW,H\n^FO40,40^GB100,40,2^FS\n^XZ";
 
         ZplCheckResult result = ZplChecks.Run(zpl, dpmm: 8);
 
         Assert.Contains(result.Findings, f => f.Code == FindingCodes.ZplCommandUnsupported && f.Message.Contains("^RFW,H"));
-        Assert.Contains(result.Findings, f => f.Code == FindingCodes.ZplPreviewGap && f.Message.Contains("^PMY"));
+        Assert.Contains(result.Findings, f => f.Code == FindingCodes.ZplPreviewGap && f.Message.Contains("^MUM"));
     }
 
     [Fact]

@@ -37,6 +37,7 @@ namespace BinaryKits.Zpl.Viewer
                 new BarcodeUpcExtensionElementDrawer(),
                 new DataMatrixElementDrawer(),
                 new FieldBlockElementDrawer(),
+                new TextBlockElementDrawer(),
                 new GraphicBoxElementDrawer(),
                 new GraphicCircleElementDrawer(),
                 new GraphicDiagonalLineElementDrawer(),
@@ -136,12 +137,21 @@ namespace BinaryKits.Zpl.Viewer
             skCanvas.Clear(SKColors.Transparent);
             InternationalFont internationalFont = InternationalFont.ZCP850;
             SKPoint currentDefaultPosition = SKPoint.Empty;
+            bool printMirror = false;
+            bool invertOrientation = false;
 
             foreach (ZplElementBase element in elements)
             {
                 if (element is ZplChangeInternationalFont changeFont)
                 {
                     internationalFont = changeFont.InternationalFont;
+                    continue;
+                }
+
+                if (element is ZplLabelTransform labelTransform)
+                {
+                    printMirror = labelTransform.PrintMirror;
+                    invertOrientation = labelTransform.InvertOrientation;
                     continue;
                 }
 
@@ -155,6 +165,7 @@ namespace BinaryKits.Zpl.Viewer
                 {
                     //The inverse drawing is moved to the element drawer, so only collect imageHistory for the PDF 
                     if ((element is ZplFieldBlock
+                         || element is ZplTextBlock
                          || element is ZplTextField
                          || element is ZplGraphicCircle
                          || element is ZplGraphicEllipse
@@ -219,6 +230,11 @@ namespace BinaryKits.Zpl.Viewer
                         throw;
                     }
                 }
+            }
+
+            if (printMirror || invertOrientation)
+            {
+                ApplyLabelTransform(surface, labelImageWidth, labelImageHeight, printMirror, invertOrientation);
             }
 
             //check if we need to set a white background
@@ -305,12 +321,21 @@ namespace BinaryKits.Zpl.Viewer
             skCanvas.Clear(SKColors.Transparent);
             InternationalFont internationalFont = InternationalFont.ZCP850;
             SKPoint currentDefaultPosition = SKPoint.Empty;
+            bool printMirror = false;
+            bool invertOrientation = false;
 
             foreach (ZplElementBase element in elements)
             {
                 if (element is ZplChangeInternationalFont changeFont)
                 {
                     internationalFont = changeFont.InternationalFont;
+                    continue;
+                }
+
+                if (element is ZplLabelTransform labelTransform)
+                {
+                    printMirror = labelTransform.PrintMirror;
+                    invertOrientation = labelTransform.InvertOrientation;
                     continue;
                 }
 
@@ -365,6 +390,33 @@ namespace BinaryKits.Zpl.Viewer
                         throw;
                     }
                 }
+            }
+
+            if (printMirror || invertOrientation)
+            {
+                ApplyLabelTransform(surface, labelImageWidth, labelImageHeight, printMirror, invertOrientation);
+            }
+        }
+
+        private static void ApplyLabelTransform(SKSurface surface, int width, int height, bool mirror, bool invert)
+        {
+            using SKImage snapshot = surface.Snapshot();
+            SKCanvas canvas = surface.Canvas;
+            canvas.Clear(SKColors.Transparent);
+            using (new SKAutoCanvasRestore(canvas))
+            {
+                if (invert)
+                {
+                    canvas.RotateDegrees(180f, width / 2f, height / 2f);
+                }
+
+                if (mirror)
+                {
+                    canvas.Translate(width, 0f);
+                    canvas.Scale(-1f, 1f);
+                }
+
+                canvas.DrawImage(snapshot, 0f, 0f);
             }
         }
 

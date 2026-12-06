@@ -19,11 +19,19 @@ namespace BinaryKits.Zpl.Viewer
             List<LabelInfo> mergedLabelInfos = [];
             // Format label infos indexed by download format name
             Dictionary<string, LabelInfo> templateFormats = [];
+            Dictionary<string, ZplElementBase[]> savedImages = new(StringComparer.OrdinalIgnoreCase);
 
             foreach (LabelInfo rawLabelInfo in rawLabelInfos)
             {
-                List<ZplElementBase> elements = GetMergedElements(rawLabelInfo, templateFormats);
+                List<ZplElementBase> elements = GetMergedElements(rawLabelInfo, templateFormats, savedImages);
                 LabelInfo labelInfo = new() { ZplElements = elements.ToArray() };
+
+                if (!string.IsNullOrEmpty(rawLabelInfo.ImageSaveName))
+                {
+                    savedImages[rawLabelInfo.ImageSaveName] = elements
+                        .Where(e => e is not ZplLabelTransform and not ZplImageDelete)
+                        .ToArray();
+                }
 
                 if (rawLabelInfo.DownloadFormatName != null)
                 {
@@ -40,7 +48,8 @@ namespace BinaryKits.Zpl.Viewer
 
         private static List<ZplElementBase> GetMergedElements(
             LabelInfo rawLabelInfo,
-            Dictionary<string, LabelInfo> templateFormats)
+            Dictionary<string, LabelInfo> templateFormats,
+            Dictionary<string, ZplElementBase[]> savedImages)
         {
             List<ZplElementBase> elements = [];
 
@@ -61,6 +70,17 @@ namespace BinaryKits.Zpl.Viewer
                             elements[i] = fieldNumber.FormatElement;
                         }
                     }
+                }
+                else if (zplElement is ZplImageLoad imageLoad)
+                {
+                    if (savedImages.TryGetValue(imageLoad.ImageName, out ZplElementBase[] recalled))
+                    {
+                        elements.AddRange(recalled);
+                    }
+                }
+                else if (zplElement is ZplImageDelete imageDelete)
+                {
+                    savedImages.Remove(imageDelete.ImageName);
                 }
                 else
                 {

@@ -8,9 +8,13 @@ namespace BinaryKits.Zpl.Viewer
     public class VirtualPrinter
     {
         public LabelHome LabelHomePosition { get; private set; }
+        public int LabelShift { get; private set; }
+        public bool PrintMirror { get; private set; }
+        public bool PrintInvert { get; private set; }
         public LabelPosition NextElementPosition { get; private set; }
         public FieldDataBase NextElementFieldData { get; private set; }
         public FieldBlock NextElementFieldBlock { get; private set; }
+        public TextBlock NextElementTextBlock { get; private set; }
         public FieldOrientation FieldOrientation { get; private set; } = FieldOrientation.Normal;
         public FieldJustification FieldJustification { get; private set; } = FieldJustification.None;
         public int FontWidth { get; private set; } = 0;
@@ -30,6 +34,7 @@ namespace BinaryKits.Zpl.Viewer
         public BarcodeInfo BarcodeInfo { get; private set; }
 
         public string NextDownloadFormatName { get; private set; }
+        public string NextImageSaveName { get; private set; }
         public int? NextFieldNumber { get; private set; }
 
         public VirtualPrinter()
@@ -66,6 +71,16 @@ namespace BinaryKits.Zpl.Viewer
         public void ClearNextElementFieldBlock()
         {
             this.NextElementFieldBlock = null;
+        }
+
+        public void SetNextElementTextBlock(TextBlock textBlock)
+        {
+            this.NextElementTextBlock = textBlock;
+        }
+
+        public void ClearNextElementTextBlock()
+        {
+            this.NextElementTextBlock = null;
         }
 
         public void SetNextFont(
@@ -164,6 +179,31 @@ namespace BinaryKits.Zpl.Viewer
         public void SetLabelHome(int x, int y)
         {
             this.LabelHomePosition = new LabelHome(x, y);
+        }
+
+        public void SetLabelShift(int shift)
+        {
+            this.LabelShift = shift;
+        }
+
+        public void SetPrintMirror(bool mirror)
+        {
+            this.PrintMirror = mirror;
+        }
+
+        public void SetPrintInvert(bool invert)
+        {
+            this.PrintInvert = invert;
+        }
+
+        public void SetNextImageSaveName(string name)
+        {
+            this.NextImageSaveName = name;
+        }
+
+        public void ClearNextImageSaveName()
+        {
+            this.NextImageSaveName = null;
         }
 
         public void AddComment(string comment)

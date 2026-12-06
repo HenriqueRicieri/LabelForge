@@ -50,6 +50,7 @@ namespace BinaryKits.Zpl.Viewer
                 new DownloadGraphicsZplCommandAnalyzer(this.virtualPrinter, this.printerStorage),
                 new DownloadObjectsZplCommandAnaylzer(this.virtualPrinter, this.printerStorage),
                 new FieldBlockZplCommandAnalyzer(this.virtualPrinter),
+                new TextBlockZplCommandAnalyzer(this.virtualPrinter),
                 new FieldHexadecimalZplCommandAnalyzer(this.virtualPrinter),
                 new FieldOrientationZplCommandAnalyzer(this.virtualPrinter),
                 new FieldNumberCommandAnalyzer(this.virtualPrinter),
@@ -67,7 +68,13 @@ namespace BinaryKits.Zpl.Viewer
                 new GraphicSymbolZplCommandAnalyzer(this.virtualPrinter),
                 new Interleaved2of5BarcodeZplCommandAnalyzer(this.virtualPrinter),
                 new ImageMoveZplCommandAnalyzer(this.virtualPrinter),
+                new ImageSaveZplCommandAnalyzer(this.virtualPrinter),
+                new ImageLoadZplCommandAnalyzer(this.virtualPrinter),
+                new ImageDeleteZplCommandAnalyzer(this.virtualPrinter),
                 new LabelHomeZplCommandAnalyzer(this.virtualPrinter),
+                new LabelShiftZplCommandAnalyzer(this.virtualPrinter),
+                new PrintMirrorZplCommandAnalyzer(this.virtualPrinter),
+                new PrintOrientationZplCommandAnalyzer(this.virtualPrinter),
                 new MaxiCodeBarcodeZplCommandAnalyzer(this.virtualPrinter),
                 new QrCodeBarcodeZplCommandAnalyzer(this.virtualPrinter),
                 new UpcABarcodeZplCommandAnalyzer(this.virtualPrinter),
@@ -91,14 +98,21 @@ namespace BinaryKits.Zpl.Viewer
                 {
                     elements.Clear();
                     this.virtualPrinter.ClearNextDownloadFormatName();
+                    this.virtualPrinter.ClearNextImageSaveName();
                     continue;
                 }
 
                 if (IsBoundaryCommand(currentCommand, this.labelEndCommand))
                 {
+                    if (this.virtualPrinter.PrintMirror || this.virtualPrinter.PrintInvert)
+                    {
+                        elements.Add(new ZplLabelTransform(this.virtualPrinter.PrintMirror, this.virtualPrinter.PrintInvert));
+                    }
+
                     labelInfos.Add(new LabelInfo
                     {
                         DownloadFormatName = this.virtualPrinter.NextDownloadFormatName,
+                        ImageSaveName = this.virtualPrinter.NextImageSaveName,
                         ZplElements = elements.ToArray()
                     });
                     continue;

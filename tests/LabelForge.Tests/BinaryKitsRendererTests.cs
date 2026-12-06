@@ -145,4 +145,122 @@ public sealed class BinaryKitsRendererTests
         Assert.Empty(justified.Errors);
         Assert.NotEqual(left.Png, justified.Png);
     }
+
+    [Fact]
+    public void Render_HonorsPrintOrientationInvertAndLabelShift()
+    {
+        var renderer = new BinaryKitsRenderer();
+
+        // 60x40 mm at 8 dpmm = 480x320 dots. Box at (20,20) 80x40 -> (20..99, 20..59).
+        // ^POI rotates 180 degrees -> (380..459, 260..299).
+        RenderResult inverted = renderer.Render(
+            "^XA^POI^FO20,20^GB80,40,40,B^FS^XZ", 60, 40, 8);
+        Assert.Empty(inverted.Errors);
+        Assert.Empty(inverted.UnknownCommands);
+        using (SKBitmap bmp = SKBitmap.Decode(inverted.Png))
+        {
+            (int minX, int minY, int maxX, int maxY, int ink) = InkBounds(bmp);
+            Assert.Equal(3200, ink);
+            Assert.Equal(380, minX);
+            Assert.Equal(459, maxX);
+            Assert.Equal(260, minY);
+            Assert.Equal(299, maxY);
+        }
+
+        // ^LS50 shifts horizontal X by +50 dots -> (70..149, 20..59).
+        RenderResult shifted = renderer.Render(
+            "^XA^LS50^FO20,20^GB80,40,40,B^FS^XZ", 60, 40, 8);
+        Assert.Empty(shifted.Errors);
+        Assert.Empty(shifted.UnknownCommands);
+        using (SKBitmap bmp = SKBitmap.Decode(shifted.Png))
+        {
+            (int minX, int minY, int maxX, int maxY, int ink) = InkBounds(bmp);
+            Assert.Equal(3200, ink);
+            Assert.Equal(70, minX);
+            Assert.Equal(149, maxX);
+            Assert.Equal(20, minY);
+            Assert.Equal(59, maxY);
+        }
+    }
+
+    [Fact]
+    public void Render_HonorsImageSaveLoadAndDeleteAcrossBlocks()
+    {
+        const string zpl =
+            "^XA\n" +
+            "^FO30,30^GB100,50,50,B^FS\n" +
+            "^ISSTRNWARE,N^FS\n" +
+            "^XZ\n" +
+            "^XA\n" +
+            "^ILSTRNWARE^FS\n" +
+            "^XZ\n" +
+            "^XA\n" +
+            "^IDSTRNWARE\n" +
+            "^XZ\n" +
+            "^XA\n" +
+            "^ILSTRNWARE^FS\n" +
+            "^XZ";
+
+        var renderer = new BinaryKitsRenderer();
+        RenderResult savedBlock = renderer.Render(zpl, 60, 40, 8, labelIndex: 0);
+        RenderResult loadedBlock = renderer.Render(zpl, 60, 40, 8, labelIndex: 1);
+        RenderResult afterDeleteBlock = renderer.Render(zpl, 60, 40, 8, labelIndex: 3);
+
+        Assert.Equal(4, savedBlock.LabelCount);
+        Assert.Empty(savedBlock.Errors);
+        Assert.Empty(savedBlock.UnknownCommands);
+        Assert.Equal(savedBlock.Png, loadedBlock.Png);
+
+        using SKBitmap afterBmp = SKBitmap.Decode(afterDeleteBlock.Png);
+        (_, _, _, _, int afterInk) = InkBounds(afterBmp);
+        Assert.Equal(0, afterInk);
+    }
+
+    [Fact]
+    public void Render_AndImport_SupportTextBlockWithHeightClipping()
+    {
+        var renderer = new BinaryKitsRenderer();
+        const string zpl =
+            "^XA^FO20,20^A0N,24,24^TBN,140,30^FDalpha beta gamma delta epsilon zeta^FS^XZ";
+
+        RenderResult rendered = renderer.Render(zpl, 60, 40, 8);
+        Assert.Empty(rendered.Errors);
+        Assert.Empty(rendered.UnknownCommands);
+        using (SKBitmap bmp = SKBitmap.Decode(rendered.Png))
+        {
+            (_, int minY, _, int maxY, int ink) = InkBounds(bmp);
+            Assert.True(ink > 0);
+            Assert.True(minY >= 20);
+            Assert.True(maxY <= 50, $"expected ^TB height=30 to clip ink at y<=50, got {maxY}");
+        }
+
+        LabelForge.Core.Io.ZplDocumentImportResult imported =
+            LabelForge.Core.Io.ZplDocumentImport.FromZpl(zpl);
+        LabelForge.Core.Model.TextElement text =
+            Assert.IsType<LabelForge.Core.Model.TextElement>(Assert.Single(imported.Document.Elements));
+        Assert.Equal(140, text.BlockWidthDots);
+        Assert.True(text.IsBlock);
+        Assert.Contains(imported.Warnings, w => w.Contains("^TB", StringComparison.Ordinal));
+    }
+
+    private static (int MinX, int MinY, int MaxX, int MaxY, int Ink) InkBounds(SKBitmap bmp)
+    {
+        int minX = int.MaxValue, minY = int.MaxValue, maxX = -1, maxY = -1, ink = 0;
+        for (int y = 0; y < bmp.Height; y++)
+        {
+            for (int x = 0; x < bmp.Width; x++)
+            {
+                if (bmp.GetPixel(x, y).Red < 128)
+                {
+                    ink++;
+                    if (x < minX) minX = x;
+                    if (y < minY) minY = y;
+                    if (x > maxX) maxX = x;
+                    if (y > maxY) maxY = y;
+                }
+            }
+        }
+
+        return (minX, minY, maxX, maxY, ink);
+    }
 }

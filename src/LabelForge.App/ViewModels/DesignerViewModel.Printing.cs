@@ -168,14 +168,11 @@ public partial class DesignerViewModel
     }
 
     /// <summary>
-    /// What the canvas cannot show about a mirrored label, said rather than pretended.
-    ///
-    /// Measured both ways: a printer mirrors, the offline engine ignores ^PM outright. The
-    /// mode's own purpose makes the unmirrored canvas the useful picture anyway, since
-    /// mirroring is for stock read through its face.
+    /// Explains why the designer canvas stays right-reading when ^PM mirror is enabled
+    /// (editing handles backwards would be disorienting; ZPL Viewer previews the mirrored output).
     /// </summary>
     public string MirrorHint => Document.Print.Mirror
-        ? "The preview cannot mirror: it draws the side this label is meant to be read from."
+        ? "The designer canvas stays right-reading while editing; open in ZPL Viewer to preview the mirrored (^PMY) print output."
         : string.Empty;
 
     /// <summary>Whether the prepeel control has anything to act on.</summary>

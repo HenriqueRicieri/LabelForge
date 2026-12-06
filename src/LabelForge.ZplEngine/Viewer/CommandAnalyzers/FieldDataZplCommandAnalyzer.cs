@@ -127,6 +127,13 @@ namespace BinaryKits.Zpl.Viewer.CommandAnalyzers
 
             bool reversePrint = this.VirtualPrinter.NextElementFieldReverse || this.VirtualPrinter.LabelReverse;
 
+            if (this.VirtualPrinter.NextElementTextBlock != null)
+            {
+                TextBlock textBlock = this.VirtualPrinter.NextElementTextBlock;
+                ZplFont tbFont = new(font.FontWidth, font.FontHeight, font.FontName, textBlock.FieldOrientation);
+                return new ZplTextBlock(text, x, y, textBlock.Width, textBlock.Height, tbFont, hexadecimalIndicator: hexadecimalIndicator, reversePrint: reversePrint, bottomToTop: bottomToTop, useDefaultPosition: useDefaultPosition);
+            }
+
             if (this.VirtualPrinter.NextElementFieldBlock != null)
             {
                 int width = this.VirtualPrinter.NextElementFieldBlock.WidthOfTextBlockLine;

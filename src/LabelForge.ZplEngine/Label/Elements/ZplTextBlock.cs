@@ -1,18 +1,13 @@
-using System;
 using System.Collections.Generic;
 
 namespace BinaryKits.Zpl.Label.Elements
 {
-    /// <summary>
-    /// The ^TB command prints a text block with defined width and height.
-    /// The text block has an automatic word-wrap function. 
-    /// If the text exceeds the block height, the text is truncated. Does not support \n
-    /// </summary>
+    // ^TB - Text Block
     public class ZplTextBlock : ZplTextField
     {
-        public int Width { get; private set; }
+        public int Width { get; }
 
-        public int Height { get; private set; }
+        public int Height { get; }
 
         public ZplTextBlock(
             string text,
@@ -21,28 +16,24 @@ namespace BinaryKits.Zpl.Label.Elements
             int width,
             int height,
             ZplFont font,
-            NewLineConversionMethod newLineConversion = NewLineConversionMethod.ToSpace,
-            char? hexadecimalIndicator = null)
-            : base(text, positionX, positionY, font, newLineConversion, hexadecimalIndicator)
+            NewLineConversionMethod newLineConversion = NewLineConversionMethod.ToZplNewLine,
+            char? hexadecimalIndicator = null,
+            bool reversePrint = false,
+            bool bottomToTop = false,
+            bool useDefaultPosition = false)
+            : base(text, positionX, positionY, font, newLineConversion, hexadecimalIndicator, reversePrint, bottomToTop, useDefaultPosition: useDefaultPosition)
         {
-            Width = width;
-            Height = height;
-
-            if (newLineConversion == NewLineConversionMethod.ToZplNewLine)
-            {
-                throw new NotSupportedException("ToZplNewLine is not supported, use ZplFieldBlock");
-            }
+            this.Width = width;
+            this.Height = height;
         }
 
-        ///<inheritdoc/>
         public override IEnumerable<string> Render(ZplRenderOptions context)
         {
-            var result = new List<string>();
-            result.AddRange(Font.Render(context));
-            result.AddRange(RenderPosition(context));
-            result.Add($"^TB{RenderFieldOrientation(Font.FieldOrientation)},{context.Scale(Width)},{context.Scale(Height)}");
-            result.Add(RenderFieldDataSection());
-
+            List<string> result = [];
+            result.AddRange(this.Font.Render(context));
+            result.AddRange(this.RenderPosition(context));
+            result.Add($"^TB{this.RenderFieldOrientation(this.Font.FieldOrientation)},{context.Scale(this.Width)},{context.Scale(this.Height)}");
+            result.Add(this.RenderFieldDataSection());
             return result;
         }
     }

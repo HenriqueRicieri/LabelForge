@@ -359,15 +359,11 @@ public sealed class MirrorAndReverseTests
     }
 
     /// <summary>
-    /// A limitation, pinned so it stays known and so the panel keeps saying it: the
-    /// offline engine ignores ^PM outright, where a printer flips the printable area.
-    /// Measured against Labelary at 8 dpmm on a 2 inch label, the same 80 by 40 block
-    /// draws at x 20..99 unmirrored and x 306..385 mirrored, which is 406 dots less the
-    /// far edge of the ink. Nothing here can produce that picture, so the canvas draws
-    /// the unmirrored side and the properties panel says which side that is.
+    /// LabelForge.ZplEngine mirrors the printable area horizontally on ^PMY: on a 60 mm
+    /// (480 dot) label, an 80 by 40 block at x 20..99 reflects to x 380..459 with identical ink.
     /// </summary>
     [Fact]
-    public void Renderer_IgnoresTheMirror()
+    public void Renderer_MirrorsPrintableArea()
     {
         LabelDocument doc = Doc(new BoxElement
         {
@@ -379,7 +375,11 @@ public sealed class MirrorAndReverseTests
         (int Ink, int MinX, int MaxX) mirrored = InkSpan(doc);
 
         Assert.Equal(3200, plain.Ink);
-        Assert.Equal(plain, mirrored);
+        Assert.Equal(20, plain.MinX);
+        Assert.Equal(99, plain.MaxX);
+        Assert.Equal(plain.Ink, mirrored.Ink);
+        Assert.Equal(380, mirrored.MinX);
+        Assert.Equal(459, mirrored.MaxX);
     }
 
     /// <summary>

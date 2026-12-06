@@ -43,6 +43,8 @@ namespace BinaryKits.Zpl.Viewer.CommandAnalyzers
                 y += this.VirtualPrinter.LabelHomePosition.Y;
             }
 
+            x += this.VirtualPrinter.LabelShift;
+
             this.VirtualPrinter.SetNextElementPosition(x, y);
 
             return null;

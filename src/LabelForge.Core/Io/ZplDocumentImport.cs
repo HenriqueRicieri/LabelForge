@@ -57,7 +57,7 @@ public static partial class ZplDocumentImport
     {
         "XA", "XZ", "CI", "FS", "FH", "LH", "PW", "LL", "BY", "PQ", "MD", "PR", "MM", "LT",
         "PM", "LR",
-        "DG", "FO", "FT", "FD", "FB", "FR", "SN", "GB", "GE", "GC", "GD", "GF", "XG",
+        "DG", "FO", "FT", "FD", "FB", "TB", "FR", "SN", "GB", "GE", "GC", "GD", "GF", "XG",
         "BC", "B3", "BE", "BU", "BX", "BQ", "B7",
     };
 
@@ -465,6 +465,22 @@ public static partial class ZplDocumentImport
                         _ => TextJustification.Left,
                     };
                     _blockIndent = command.Int(4);
+                    return;
+
+                case "TB":
+                    if (command.Arg(0).Length > 0)
+                    {
+                        _orientation = ToOrientation(command.Arg(0));
+                    }
+
+                    _blockWidth = Math.Max(command.Int(1, 1), 1);
+                    int tbHeight = Math.Max(command.Int(2, 1), 1);
+                    int lineH = Math.Max(_fontHeight > 0 ? _fontHeight : 30, 1);
+                    _blockMaxLines = Math.Max(tbHeight / lineH, 1);
+                    _blockSpacing = 0;
+                    _justification = TextJustification.Left;
+                    _blockIndent = 0;
+                    Warn("^TB text block was imported as a wrapped text block (^FB): overflow clipping is approximated by maximum lines.");
                     return;
 
                 case "BY":

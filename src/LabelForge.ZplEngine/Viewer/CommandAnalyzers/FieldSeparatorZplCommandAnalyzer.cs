@@ -28,6 +28,7 @@ namespace BinaryKits.Zpl.Viewer.CommandAnalyzers
 
             this.VirtualPrinter.ClearNextElementPosition();
             this.VirtualPrinter.ClearNextElementFieldBlock();
+            this.VirtualPrinter.ClearNextElementTextBlock();
             this.VirtualPrinter.ClearNextElementFieldData();
             this.VirtualPrinter.ClearNextElementFieldReverse();
             this.VirtualPrinter.ClearNextElementFieldHexadecimalIndicator();
