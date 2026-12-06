@@ -44,9 +44,15 @@ User-visible changes on `main` since `v0.3.0`, updated through 2026-12-06.
 ### Architecture and maintainability
 
 - Split `ZplDocumentImport.cs` into 4 focused partial modules (`ZplDocumentImport.cs`,
-  `.Builder.cs`, `.Fields.cs`, `.Graphics.cs`) and `DesignerCanvas.cs` into 8 focused partial
+  `.Builder.cs`, `.Fields.cs`, `.Graphics.cs`), `DesignerCanvas.cs` into 8 focused partial
   modules (`Viewport`, `Rendering`, `Pointer`, `Selection`, `Gestures`, `ResizeRotate`,
-  `Keyboard`) with zero behavior change.
+  `Keyboard`), `DesignerViewModel.cs` into 6 focused partial modules (`MediaAndCatalogs`,
+  `Printing`, `FileIo`, `Editing`, `PreflightAndRendering`), and `DesignerView.axaml.cs` into
+  4 focused partial modules (`FileIo`, `Dialogs`, `Shortcuts`) with zero behavior change.
+- Hardened the local AI bridge named-pipe host and client (`AiBridgeHost`, `AiBridgeClient`)
+  using dedicated accept/session threads, pre-allocated listening pipe instances to prevent
+  brief pipe disappearance between transient probes and follow-up calls, and non-starving
+  connect timeouts.
 
 ## 0.8.0 (2026-12-06)
 
