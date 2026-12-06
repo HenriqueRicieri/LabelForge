@@ -6,7 +6,8 @@
         Width="760" Height="480"
         MinWidth="560" MinHeight="340"
         WindowStartupLocation="CenterOwner"
-        Icon="/Assets/labelforge.ico">
+        Icon="/Assets/labelforge.ico"
+        Background="{DynamicResource AppPanelBackground}">
 
     <Grid RowDefinitions="Auto,*,Auto" Margin="14" RowSpacing="10">
         <DockPanel Grid.Row="0" LastChildFill="False">

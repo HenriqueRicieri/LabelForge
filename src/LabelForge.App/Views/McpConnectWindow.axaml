@@ -5,7 +5,8 @@
         Width="620" Height="440"
         MinWidth="520" MinHeight="380"
         WindowStartupLocation="CenterOwner"
-        Icon="/Assets/labelforge.ico">
+        Icon="/Assets/labelforge.ico"
+        Background="{DynamicResource AppPanelBackground}">
 
     <Grid RowDefinitions="Auto,*,Auto" Margin="16" RowSpacing="10">
         <StackPanel Grid.Row="0" Spacing="4">
