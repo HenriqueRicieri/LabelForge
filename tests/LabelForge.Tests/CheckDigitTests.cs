@@ -98,27 +98,23 @@ public sealed class CheckDigitTests
     }
 
     /// <summary>
-    /// ^B2's check-digit parameter is ignored by the offline renderer: the same eight
-    /// digits draw byte-identically whether the command asks for one or not. A printer
-    /// does not ignore it, and the extra digit makes the count odd, so it also gets the
-    /// leading zero - two more digits, one more pair of bars, a symbol 36 dots wider than
-    /// the preview at this size.
-    ///
-    /// The footprint deliberately follows the printer rather than the ink. A box that is
-    /// wider than the preview is visible and explained; a box that says a label fits when
-    /// the printed symbol does not is the failure that matters, and it is silent.
+    /// LabelForge.ZplEngine honors ^B2's check-digit parameter (e=Y): appending the Mod 10
+    /// digit and left-padding with zero when the resulting count is odd, so the rendered ink
+    /// width (198 dots for 8 digits -> 0123456784) matches the printer and ElementBoundsCalculator.
     /// </summary>
     [Fact]
-    public void TheRendererIgnoresTheCheckDigit_SoTheFootprintFollowsThePrinter()
+    public void TheRendererHonorsTheCheckDigit_AndMatchesThePrinterFootprint()
     {
         RenderResult plain = Render(Itf("12345678"));
         RenderResult asked = Render(Itf("12345678", checkDigit: true));
 
-        Assert.Equal(plain.Png, asked.Png);
+        Assert.NotEqual(plain.Png, asked.Png);
 
         var bounds = new ElementBoundsCalculator();
         Assert.Equal(162, bounds.GetBounds(Itf("12345678")).Width);
         Assert.Equal(198, bounds.GetBounds(Itf("12345678", checkDigit: true)).Width);
+        Assert.Equal(162, InkColumns(plain).Width);
+        Assert.Equal(198, InkColumns(asked).Width);
 
         // The order is the printer's: the digit is worked out over the data, and the zero
         // that evens the count is added afterwards, so it is not part of what was checked.

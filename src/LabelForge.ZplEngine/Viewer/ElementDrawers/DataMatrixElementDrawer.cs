@@ -4,7 +4,8 @@ using BinaryKits.Zpl.Viewer.Helpers;
 
 using SkiaSharp;
 
-using System.Text.RegularExpressions;
+using System;
+using System.Text;
 
 using ZXing;
 using ZXing.Common;
@@ -18,8 +19,6 @@ namespace BinaryKits.Zpl.Viewer.ElementDrawers
     /// </summary>
     public class DataMatrixElementDrawer : BarcodeDrawerBase
     {
-        private static readonly Regex gs1Regex = new(@"^_1(.+)$", RegexOptions.Compiled);
-
         ///<inheritdoc/>
         public override bool CanDraw(ZplElementBase element)
         {
@@ -56,34 +55,94 @@ namespace BinaryKits.Zpl.Viewer.ElementDrawers
                     content = content.ReplaceHexEscapes(hexIndicator, internationalFont);
                 }
 
-                // support hand-rolled GS1
+                // Honor ZPL ^BX escape character (default '_') for GS1 FNC1 (^BX...,,,,g):
+                // leading <esc>1 enables GS1 mode, mid-payload <esc>1 becomes ASCII 29 (GS),
+                // and doubled <esc><esc> unescapes to a literal escape character.
                 bool gs1Mode = false;
-                Match gs1Match = gs1Regex.Match(content);
-                if (gs1Match.Success)
+                char esc = dataMatrix.EscapeCharacter == '\0' ? '_' : dataMatrix.EscapeCharacter;
+                string fnc1Token = string.Concat(esc, "1");
+                if (content.StartsWith(fnc1Token, StringComparison.Ordinal))
                 {
-                    content = gs1Match.Groups[1].Value;
                     gs1Mode = true;
+                    content = DecodeDataMatrixEscapes(content.Substring(2), esc);
+                }
+                else if (esc == '_' && content.StartsWith("~1", StringComparison.Ordinal))
+                {
+                    // Legacy Zebra firmware default (~1) when g was omitted.
+                    gs1Mode = true;
+                    content = DecodeDataMatrixEscapes(content.Substring(2), '~');
+                }
+                else if (content.Length > 0 && content[0] == '\u001D')
+                {
+                    gs1Mode = true;
+                    content = content.Substring(1);
                 }
 
                 DataMatrixWriter writer = new();
-                DatamatrixEncodingOptions encodingOptions = new()
+                SymbolShapeHint preferredShape = dataMatrix.AspectRatio == 2
+                    ? SymbolShapeHint.FORCE_RECTANGLE
+                    : SymbolShapeHint.FORCE_SQUARE;
+
+                BitMatrix result;
+                try
                 {
-                    SymbolShape = SymbolShapeHint.FORCE_SQUARE,
-                    CompactEncoding = gs1Mode,
-                    GS1Format = gs1Mode
-                };
-                BitMatrix result = writer.encode(content, BarcodeFormat.DATA_MATRIX, 0, 0, encodingOptions.Hints);
+                    DatamatrixEncodingOptions encodingOptions = new()
+                    {
+                        SymbolShape = preferredShape,
+                        CompactEncoding = gs1Mode,
+                        GS1Format = gs1Mode
+                    };
+                    result = writer.encode(content, BarcodeFormat.DATA_MATRIX, 0, 0, encodingOptions.Hints);
+                }
+                catch (ArgumentException) when (preferredShape == SymbolShapeHint.FORCE_RECTANGLE)
+                {
+                    // Payload exceeds classic ISO/IEC 16022 rectangular capacity (16x48); fall back to square as printers do.
+                    DatamatrixEncodingOptions fallbackOptions = new()
+                    {
+                        SymbolShape = SymbolShapeHint.FORCE_SQUARE,
+                        CompactEncoding = gs1Mode,
+                        GS1Format = gs1Mode
+                    };
+                    result = writer.encode(content, BarcodeFormat.DATA_MATRIX, 0, 0, fallbackOptions.Hints);
+                }
 
                 using SKBitmap resizedImage = BitMatrixToSKBitmap(result, dataMatrix.Height);
-                {
-                    byte[] png = resizedImage.Encode(SKEncodedImageFormat.Png, 100).ToArray();
-                    this.DrawBarcode(png, x, y, resizedImage.Width, resizedImage.Height, dataMatrix.FieldOrigin != null, dataMatrix.FieldOrientation);
-                }
+                using SKData encodedPng = resizedImage.Encode(SKEncodedImageFormat.Png, 100);
+                this.DrawBarcode(encodedPng.ToArray(), x, y, resizedImage.Width, resizedImage.Height, dataMatrix.FieldOrigin != null, dataMatrix.FieldOrientation);
 
                 return this.CalculateNextDefaultPosition(x, y, resizedImage.Width, resizedImage.Height, dataMatrix.FieldOrigin != null, dataMatrix.FieldOrientation, currentPosition);
             }
 
             return currentPosition;
+        }
+
+        private static string DecodeDataMatrixEscapes(string raw, char esc)
+        {
+            var sb = new StringBuilder(raw.Length);
+            for (int i = 0; i < raw.Length; i++)
+            {
+                if (raw[i] == esc && i + 1 < raw.Length)
+                {
+                    char next = raw[i + 1];
+                    if (next == '1')
+                    {
+                        sb.Append('\u001D');
+                        i++;
+                        continue;
+                    }
+
+                    if (next == esc)
+                    {
+                        sb.Append(esc);
+                        i++;
+                        continue;
+                    }
+                }
+
+                sb.Append(raw[i]);
+            }
+
+            return sb.ToString();
         }
     }
 }

@@ -12,6 +12,10 @@ namespace BinaryKits.Zpl.Label.Elements
       
         public QualityLevel QualityLevel { get; protected set; }
 
+        public char EscapeCharacter { get; protected set; }
+
+        public int AspectRatio { get; protected set; }
+
         /// <summary>
         /// Data Matrix Bar Code
         /// </summary>
@@ -24,6 +28,8 @@ namespace BinaryKits.Zpl.Label.Elements
         /// <param name="hexadecimalIndicator"></param>
         /// <param name="bottomToTop"></param>
         /// <param name="useDefaultPosition"></param>
+        /// <param name="escapeCharacter"></param>
+        /// <param name="aspectRatio"></param>
         public ZplDataMatrix(
             string content,
             int positionX,
@@ -33,11 +39,15 @@ namespace BinaryKits.Zpl.Label.Elements
             FieldOrientation fieldOrientation = FieldOrientation.Normal,
             char? hexadecimalIndicator = null,
             bool bottomToTop = false,
-            bool useDefaultPosition = false)
+            bool useDefaultPosition = false,
+            char escapeCharacter = '_',
+            int aspectRatio = 1)
             : base(content, positionX, positionY, fieldOrientation, hexadecimalIndicator, bottomToTop, useDefaultPosition)
         {
             Height = height;
             QualityLevel = qualityLevel;
+            EscapeCharacter = escapeCharacter;
+            AspectRatio = aspectRatio;
         }
 
         protected string RenderQualityLevel()

@@ -412,10 +412,58 @@ public sealed class Gs1Tests
             LabelForge.Core.Checks.LabelChecks.Run(doc, new LabelForge.Core.Checks.LabelCheckOptions { PrinterProfile = newPrinter }),
             f => f.Code == LabelForge.Core.Checks.FindingCodes.PrinterFirmware);
 
-        // Offline preview renders cleanly without errors.
+        // Offline preview renders rectangular Data Matrix with exact 18x8 aspect (wider than tall).
+        var singleRectDoc = new LabelDocument { WidthMm = 80, HeightMm = 50, Dpmm = 8 };
+        singleRectDoc.Elements.Add(plainRect);
+        RenderResult rectRendered = new BinaryKitsRenderer().Render(new ZplGenerator().Generate(singleRectDoc), 80, 50, 8);
+        Assert.Empty(rectRendered.Errors);
+        (int rectW, int rectH) = InkSize(rectRendered);
+        Assert.Equal(18 * 4, rectW);
+        Assert.Equal(8 * 4, rectH);
+
+        // Multi-AI GS1 DataMatrix with variable-length AI 10 followed by AI 21 encodes true GS (0x1D) separator.
+        var gs1Doc = new LabelDocument { WidthMm = 80, HeightMm = 50, Dpmm = 8 };
+        gs1Doc.Elements.Add(new DataMatrixElement
+        {
+            X = 40,
+            Y = 40,
+            ModuleSizeDots = 5,
+            IsGs1 = true,
+            Data = "_1010789123456789510LOT99_121SER77",
+        });
+        LabelForge.Core.Checks.BarcodeDecodeReport decodeReport = LabelForge.Core.Checks.BarcodeDecodeCheck.Run(gs1Doc);
+        Assert.True(decodeReport.AllPassed, decodeReport.Summary);
+        string decoded = decodeReport.Items[0].DecodedPayload ?? string.Empty;
+        Assert.Contains('\u001D', decoded);
+        Assert.DoesNotContain("_1", decoded, StringComparison.Ordinal);
+
+        // Full multi-element document renders cleanly without errors.
         RenderResult rendered = new BinaryKitsRenderer().Render(zpl, 80, 50, 8);
         Assert.Empty(rendered.Errors);
         Assert.True(InkWidth(rendered) > 0);
+    }
+
+    private static (int Width, int Height) InkSize(RenderResult result)
+    {
+        using SKBitmap? bitmap = SKBitmap.Decode(result.Png);
+        Assert.NotNull(bitmap);
+
+        int minX = int.MaxValue, maxX = -1, minY = int.MaxValue, maxY = -1;
+        for (int y = 0; y < bitmap.Height; y++)
+        {
+            for (int x = 0; x < bitmap.Width; x++)
+            {
+                if (bitmap.GetPixel(x, y).Red < 128)
+                {
+                    if (x < minX) minX = x;
+                    if (x > maxX) maxX = x;
+                    if (y < minY) minY = y;
+                    if (y > maxY) maxY = y;
+                }
+            }
+        }
+
+        return maxX < minX ? (0, 0) : (maxX - minX + 1, maxY - minY + 1);
     }
 
     private static int InkWidth(RenderResult result)

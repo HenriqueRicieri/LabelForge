@@ -29,12 +29,26 @@ namespace BinaryKits.Zpl.Viewer.CommandAnalyzers
                 qualityLevel = this.ConvertQualityLevel(zplDataParts[2]);
             }
 
+            char escapeCharacter = '_';
+            if (zplDataParts.Length > 6 && zplDataParts[6].Length > 0)
+            {
+                escapeCharacter = zplDataParts[6][0];
+            }
+
+            int aspectRatio = 1;
+            if (zplDataParts.Length > 7 && int.TryParse(zplDataParts[7].Trim(), out int parsedAspect))
+            {
+                aspectRatio = parsedAspect;
+            }
+
             //The field data are processing in the FieldDataZplCommandAnalyzer
             this.VirtualPrinter.SetNextElementFieldData(new DataMatrixFieldData
             {
                 FieldOrientation = fieldOrientation,
                 Height = height,
-                QualityLevel = qualityLevel
+                QualityLevel = qualityLevel,
+                EscapeCharacter = escapeCharacter,
+                AspectRatio = aspectRatio
             });
 
             return null;

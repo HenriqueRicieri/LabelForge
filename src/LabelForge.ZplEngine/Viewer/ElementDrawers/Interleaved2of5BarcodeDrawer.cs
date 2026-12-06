@@ -41,20 +41,29 @@ namespace BinaryKits.Zpl.Viewer.ElementDrawers
                     content = content.ReplaceHexEscapes(hexIndicator, internationalFont);
                 }
 
+                if (barcode.Mod10CheckDigit && IsAsciiDigits(content))
+                {
+                    content += ComputeMod10CheckDigit(content);
+                    if (content.Length % 2 != 0)
+                    {
+                        content = "0" + content;
+                    }
+                }
+
                 ITFWriter writer = new();
                 bool[] result = writer.encode(content);
                 int narrow = barcode.ModuleWidth;
                 int wide = (int)Math.Floor(barcode.WideBarToNarrowBarWidthRatio * narrow);
                 result = AdjustWidths(result, wide, narrow);
                 using SKBitmap resizedImage = BoolArrayToSKBitmap(result, barcode.Height);
-                byte[] png = resizedImage.Encode(SKEncodedImageFormat.Png, 100).ToArray();
-                this.DrawBarcode(png, x, y, resizedImage.Width, resizedImage.Height, barcode.FieldOrigin != null, barcode.FieldOrientation);
+                using SKData encodedPng = resizedImage.Encode(SKEncodedImageFormat.Png, 100);
+                this.DrawBarcode(encodedPng.ToArray(), x, y, resizedImage.Width, resizedImage.Height, barcode.FieldOrigin != null, barcode.FieldOrientation);
 
                 if (barcode.PrintInterpretationLine)
                 {
                     float labelFontSize = Math.Min(barcode.ModuleWidth * 10f, 100f);
                     SKTypeface labelTypeFace = options.FontManager.FontLoader("A");
-                    SKFont labelFont = new(labelTypeFace, labelFontSize);
+                    using SKFont labelFont = new(labelTypeFace, labelFontSize);
                     this.DrawInterpretationLine(content, labelFont, x, y, resizedImage.Width, resizedImage.Height, barcode.FieldOrigin != null, barcode.FieldOrientation, barcode.PrintInterpretationLineAboveCode, options);
                 }
 
@@ -62,6 +71,38 @@ namespace BinaryKits.Zpl.Viewer.ElementDrawers
             }
 
             return currentPosition;
+        }
+
+        private static bool IsAsciiDigits(string value)
+        {
+            if (string.IsNullOrEmpty(value))
+            {
+                return false;
+            }
+
+            for (int i = 0; i < value.Length; i++)
+            {
+                if (value[i] < '0' || value[i] > '9')
+                {
+                    return false;
+                }
+            }
+
+            return true;
+        }
+
+        private static char ComputeMod10CheckDigit(string digits)
+        {
+            int sum = 0;
+            bool triple = true;
+            for (int i = digits.Length - 1; i >= 0; i--)
+            {
+                int d = digits[i] - '0';
+                sum += triple ? d * 3 : d;
+                triple = !triple;
+            }
+
+            return (char)('0' + ((10 - (sum % 10)) % 10));
         }
     }
 }

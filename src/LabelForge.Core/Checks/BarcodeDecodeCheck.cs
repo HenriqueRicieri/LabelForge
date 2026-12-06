@@ -267,8 +267,8 @@ public static class BarcodeDecodeCheck
                               rawData.Length == 11 && rawData.All(char.IsAsciiDigit) =>
             rawData + BarcodeCheckDigit.ModuloTen(rawData),
         BarcodeElement b when b.Symbology == BarcodeSymbology.Interleaved2of5 &&
-                              rawData.Length % 2 == 1 && rawData.All(char.IsAsciiDigit) =>
-            "0" + rawData,
+                              rawData.Length > 0 && rawData.All(char.IsAsciiDigit) =>
+            Interleaved2of5.Encoded(rawData, b.AddCheckDigit),
         DataMatrixElement { IsGs1: true } =>
             StripDataMatrixGs1Escapes(Gs1Payload.NormalizeDataMatrix(rawData, Gs1Payload.DataMatrixEscape, markers)),
         _ => rawData,

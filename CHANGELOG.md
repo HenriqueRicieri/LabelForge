@@ -38,8 +38,15 @@ User-visible changes on `main` since `v0.3.0`, updated through 2026-12-06.
   images, paints, and data buffers.
 - Fixed `GraphicDiagonalLineElementDrawer` to render 1-dot diagonals (`^GD` thickness 1) visibly
   with a 1 px stroke instead of a sub-pixel filled parallelogram that rasterized to zero ink.
-- Removed obsolete preview-gap warnings for white `^GE` and 1-dot `^GD` from properties, ZPL
-  import, and MCP/assistant guidance.
+- Added rectangular Data Matrix (`^BX` aspect ratio `a=2`, with automatic square fallback above
+  ISO/IEC 16022 16x48 capacity) and full GS1 DataMatrix escape handling (`g` escape character,
+  leading FNC1, mid-payload `_1` -> ASCII 29 GS, and doubled escape unescaping) in
+  `DataMatrixZplCommandAnalyzer` and `DataMatrixElementDrawer`.
+- Wired `^B2` Interleaved 2 of 5 Mod-10 check digit (`e=Y`) into `FieldDataZplCommandAnalyzer`
+  and `Interleaved2of5BarcodeDrawer` (matching `ElementBoundsCalculator` and zebra printer
+  zero-padding behavior), and disposed intermediate `SKData`/`SKFont` instances.
+- Removed obsolete preview-gap warnings for white `^GE`, 1-dot `^GD`, `^BX a=2` / GS1 `_1`, and
+  `^B2 e=Y` from properties, ZPL import, and MCP/assistant guidance.
 
 ### Architecture and maintainability
 
