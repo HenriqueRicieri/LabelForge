@@ -1,7 +1,7 @@
 # Project status
 
 Updated 2026-12-07. Milestones 1 (`v0.4.0`), 2 (`v0.5.0`), 3 (`v0.6.0`), 4 (`v0.7.0`), and
-Milestone 5 (`v0.8.0` and `v0.9.0`) are implemented on `main`, published on GitHub Releases,
+Milestone 5 (`v0.8.0`, `v0.9.0` and `v0.10.0`) are implemented on `main`, published on GitHub Releases,
 and verified by 1,650 Release unit tests (`-warnaserror`), 25/25 deterministic evals, and
 eleven CI jobs (including `ai-bridge` and `ai-assistant`).
 
@@ -44,7 +44,7 @@ ruler guide gestures, save/reopen and exports. Full native/package evidence live
 
 ## Git and distribution
 
-- Default branch `main`; tags `v0.2.0`, `v0.3.0`, `v0.5.0`, `v0.6.0`, `v0.7.0`, `v0.8.0` and `v0.9.0` exist. Automated Windows releases publish `Setup.exe`, `Portable.zip`, Velopack feed files and `SHA256SUMS.txt` on GitHub Releases via `.github/workflows/release.yml`.
+- Default branch `main`; tags `v0.2.0`, `v0.3.0`, `v0.5.0`, `v0.6.0`, `v0.7.0`, `v0.8.0`, `v0.9.0` and `v0.10.0` exist. Automated Windows releases publish `Setup.exe`, `Portable.zip`, Velopack feed files, `SHA256SUMS.txt` and GitHub Build Provenance Attestations on GitHub Releases via `.github/workflows/release.yml`.
 - `scripts/pack-windows.ps1` builds self-contained win-x64 Velopack packages pinned to the .NET 10.0.13 runtime (including companion `LabelForge.Mcp.exe`), with runtime/font/native notice verification before packing.
 - User data lives in `%LocalAppData%/LabelForge.UserData`, outside the installation directory.
 

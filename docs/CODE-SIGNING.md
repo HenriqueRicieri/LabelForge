@@ -44,7 +44,7 @@ The repository already satisfies standard open-source code signing requirements:
   verification (`check-third-party-notices.ps1` and `check-velopack-notices.ps1`), and GitHub
   Build Provenance Attestations.
 - **Public releases**: Automated GitHub Releases published from `v*` tags on `main`
-  (`v0.5.0`, `v0.6.0`, `v0.7.0`, `v0.8.0`, `v0.9.0`).
+  (`v0.5.0`, `v0.6.0`, `v0.7.0`, `v0.8.0`, `v0.9.0`, `v0.10.0`).
 
 ## SignPath onboarding steps (when eligible)
 

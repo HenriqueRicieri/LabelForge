@@ -2,7 +2,7 @@
 
 User-visible changes on `main` since `v0.3.0`, updated through 2026-12-07.
 
-## Unreleased
+## 0.10.0 (2026-12-07)
 
 ### Offline ZPL engine and import fidelity
 

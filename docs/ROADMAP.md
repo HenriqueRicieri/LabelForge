@@ -1,9 +1,9 @@
 # Roadmap
 
-Updated 2026-12-07 against `main` (latest published GitHub Release: `v0.9.0`).
+Updated 2026-12-07 against `main` (latest published GitHub Release: `v0.10.0`).
 
 Milestones 1 through 5 are implemented and published on GitHub Releases (`v0.5.0`, `v0.6.0`,
-`v0.7.0`, `v0.8.0` and `v0.9.0`), including automated Windows packaging via Velopack and the
+`v0.7.0`, `v0.8.0`, `v0.9.0` and `v0.10.0`), including automated Windows packaging via Velopack and the
 companion `LabelForge.Mcp.exe` offline MCP server.
 
 Scope decisions already taken:
@@ -51,7 +51,7 @@ Ordered chronologically as implemented and published on GitHub Releases.
 - **Offline MCP server (`LabelForge.Mcp`) (done):** stdio server (`src/LabelForge.Ai` + `src/LabelForge.Mcp`) wrapping the shared Core renderer, checks, importer, generator, CSV batch validation, and offline barcode decode check with no network calls or API keys required, plus `Help > Connect an AI assistant...` in the desktop app.
 - **Deterministic eval harness (done):** C# evaluation suite (`tools/LabelForge.Evals`) grading 20 synthetic and adversarial label tasks against `LabelForge.Core` checks and geometry, with baseline results in [docs/evals/README.md](evals/README.md).
 
-### Milestone 5: `v0.8.0` / `v0.9.0` (Renderer independence, live AI, in-app assistant and signing prep)
+### Milestone 5: `v0.8.0` / `v0.9.0` / `v0.10.0` (Renderer independence, live AI, in-app assistant, ZPL Viewer workflow and provenance)
 
 - **Renderer independence behind `IZplRenderer` (done):** replaced the transitive `BinaryKits.Zpl.*` / `SixLabors.ImageSharp` NuGet packages with an internal MIT-derived SkiaSharp-backed engine (`src/LabelForge.ZplEngine`), removing `SixLabors.ImageSharp` and all six NuGet audit suppressions in `Directory.Build.props` (see [ADR 0001](adr/0001-renderer-independence.md)). Follow-up engine fidelity fixes cover white `^GE`/`^FR ^GE`, 1-dot `^GD`, rectangular `^BX` with full GS1 mid-payload FNC1, `^B2 e=Y`, `^FB` line cap and justification, comment-tolerant `^XA`/`^XZ` block boundaries, and bare `~` parameter preservation.
 - **Windows code signing and release verification (`J12`, pipeline prepared; Authenticode signing deferred pending public adoption):** added `SECURITY.md`, `docs/CODE-SIGNING.md`, split `-SkipPack`/`-SkipPublish` support in `scripts/pack-windows.ps1`, GitHub Build Provenance Attestations (`actions/attest-build-provenance@v4`) on all release assets, and opt-in SignPath signing + Authenticode verification hooks in `.github/workflows/release.yml`. SignPath Foundation declined the initial application on 2026-12-07 due to early-stage public visibility and invited reapplication once broader community adoption is established.
