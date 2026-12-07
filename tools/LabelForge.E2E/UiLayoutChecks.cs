@@ -634,6 +634,18 @@ internal static class UiLayoutChecks
                 }
             }
 
+            // Every tool icon in the rail (regular buttons and split buttons alike) must
+            // share the same horizontal center axis so split arrows never shift icons left.
+            double[] toolIconCenters = railTools.GetVisualDescendants()
+                .OfType<PathIcon>()
+                .Where(p => p.FindAncestorOfType<ToggleButton>() is null &&
+                            p.FindAncestorOfType<Avalonia.Controls.Primitives.ScrollBar>() is null)
+                .Select(p => p.TranslatePoint(new Point(p.Bounds.Width / 2, 0), railTools)!.Value.X)
+                .ToArray();
+            Check("all creation rail tool icons align on one vertical center axis",
+                toolIconCenters.Length == 6 &&
+                toolIconCenters.Max() - toolIconCenters.Min() <= 0.5);
+
             // One split button holds the three 2D symbols; its menu arms each, and the
             // button shows the armed state for all three.
             var codes = railTools.GetVisualDescendants().OfType<SplitButton>()

@@ -19,14 +19,14 @@
 
         <!-- Labeled creation tools remain readable without relying on hover. -->
         <Style Selector="Button.tool">
-            <Setter Property="Width" Value="64" />
-            <Setter Property="Height" Value="42" />
+            <Setter Property="Width" Value="76" />
+            <Setter Property="Height" Value="44" />
             <Setter Property="Padding" Value="0" />
             <Setter Property="Background" Value="Transparent" />
             <Setter Property="BorderThickness" Value="1" />
             <Setter Property="BorderBrush" Value="Transparent" />
-            <Setter Property="CornerRadius" Value="3" />
-            <Setter Property="HorizontalContentAlignment" Value="Center" />
+            <Setter Property="CornerRadius" Value="6" />
+            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
             <Setter Property="VerticalContentAlignment" Value="Center" />
         </Style>
         <Style Selector="Button.tool PathIcon">
@@ -36,21 +36,74 @@
         <Style Selector="Button.tool TextBlock">
             <Setter Property="FontSize" Value="10" />
             <Setter Property="TextAlignment" Value="Center" />
+            <Setter Property="HorizontalAlignment" Value="Center" />
         </Style>
         <Style Selector="Button.tool.armed">
             <Setter Property="Background" Value="#2E2563EB" />
             <Setter Property="BorderBrush" Value="#2563EB" />
         </Style>
+        <!-- Split tools balance the 14 px right arrow with 14 px left padding on the primary
+             face so every icon and caption in the rail shares the exact same vertical axis. -->
         <Style Selector="SplitButton.tool">
-            <Setter Property="Width" Value="64" />
-            <Setter Property="Height" Value="42" />
+            <Setter Property="Width" Value="76" />
+            <Setter Property="Height" Value="44" />
             <Setter Property="Padding" Value="0" />
             <Setter Property="Background" Value="Transparent" />
-            <Setter Property="CornerRadius" Value="3" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="BorderBrush" Value="Transparent" />
+            <Setter Property="CornerRadius" Value="6" />
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Border Background="{TemplateBinding Background}"
+                            BorderBrush="{TemplateBinding BorderBrush}"
+                            BorderThickness="{TemplateBinding BorderThickness}"
+                            CornerRadius="{TemplateBinding CornerRadius}">
+                        <Grid ColumnDefinitions="*,14">
+                            <Button Name="PART_PrimaryButton"
+                                    Grid.Column="0"
+                                    Background="Transparent"
+                                    BorderThickness="0"
+                                    CornerRadius="5,0,0,5"
+                                    Padding="14,0,0,0"
+                                    HorizontalAlignment="Stretch"
+                                    VerticalAlignment="Stretch"
+                                    HorizontalContentAlignment="Stretch"
+                                    VerticalContentAlignment="Center"
+                                    Content="{TemplateBinding Content}"
+                                    ContentTemplate="{TemplateBinding ContentTemplate}" />
+                            <Button Name="PART_SecondaryButton"
+                                    Grid.Column="1"
+                                    Background="Transparent"
+                                    BorderThickness="0"
+                                    CornerRadius="0,5,5,0"
+                                    Padding="0"
+                                    HorizontalAlignment="Stretch"
+                                    VerticalAlignment="Stretch"
+                                    HorizontalContentAlignment="Center"
+                                    VerticalContentAlignment="Center">
+                                <Path Data="M1,1 L4,4 L7,1"
+                                      Stroke="{TemplateBinding Foreground}"
+                                      StrokeThickness="1.35"
+                                      StrokeLineCap="Round"
+                                      StrokeJoin="Round"
+                                      Width="8" Height="5"
+                                      Opacity="0.6"
+                                      HorizontalAlignment="Center"
+                                      VerticalAlignment="Center" />
+                            </Button>
+                        </Grid>
+                    </Border>
+                </ControlTemplate>
+            </Setter>
+        </Style>
+        <Style Selector="SplitButton.tool PathIcon">
+            <Setter Property="Width" Value="16" />
+            <Setter Property="Height" Value="16" />
         </Style>
         <Style Selector="SplitButton.tool TextBlock">
             <Setter Property="FontSize" Value="10" />
             <Setter Property="TextAlignment" Value="Center" />
+            <Setter Property="HorizontalAlignment" Value="Center" />
         </Style>
         <Style Selector="SplitButton.tool.armed">
             <Setter Property="Background" Value="#2E2563EB" />
@@ -62,7 +115,7 @@
             <Setter Property="Background" Value="Transparent" />
             <Setter Property="BorderThickness" Value="1" />
             <Setter Property="BorderBrush" Value="{DynamicResource AppSeparator}" />
-            <Setter Property="CornerRadius" Value="3" />
+            <Setter Property="CornerRadius" Value="6" />
         </Style>
         <Style Selector="ToggleButton.toolMode:checked:pointerover /template/ ContentPresenter#PART_ContentPresenter">
             <Setter Property="Background" Value="#452563EB" />
@@ -716,20 +769,15 @@
                         Click="OnToggleInspector" ToolTip.Tip="Open the inspector" />
             </Grid>
         </Border>
-        <Grid Name="WorkspaceGrid" Grid.Row="4" ColumnDefinitions="84,*,4,320">
+        <Grid Name="WorkspaceGrid" Grid.Row="4" ColumnDefinitions="88,*,4,320">
             <GridSplitter Name="InspectorSplitter" Grid.Column="2" Width="4" HorizontalAlignment="Stretch"
                           ResizeDirection="Columns" ResizeBehavior="PreviousAndNext"
                           Background="{DynamicResource AppSeparator}" />
         <!-- Creation tools -->
-        <Border Name="CreationRail" Grid.Column="0" Background="{DynamicResource AppToolbarBackground}" Width="84" Padding="4,10">
-            <Border.Resources>
-                <!-- The theme's 32 px dropdown half left the split tools' captions about
-                     30 px and cut "Shapes" off; a narrow arrow keeps them readable. -->
-                <x:Double x:Key="SplitButtonSecondaryButtonSize">16</x:Double>
-            </Border.Resources>
+        <Border Name="CreationRail" Grid.Column="0" Background="{DynamicResource AppToolbarBackground}" Width="88" Padding="6,10">
             <ScrollViewer Name="CreationScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-            <StackPanel Spacing="2" HorizontalAlignment="Center">
-                <ToggleButton Name="RepeatToolButton" Classes="toolMode" Width="64" Height="30" Padding="0"
+            <StackPanel Spacing="4" HorizontalAlignment="Center">
+                <ToggleButton Name="RepeatToolButton" Classes="toolMode" Width="76" Height="30" Padding="0"
                               HorizontalContentAlignment="Center" VerticalContentAlignment="Center"
                               IsChecked="{Binding RepeatInsert, Mode=TwoWay}"
                               ToolTip.Tip="Keep the current creation tool active after each field. Escape stops it."
@@ -743,14 +791,14 @@
                 <Border Height="1" Margin="4,4" Background="{DynamicResource AppSeparator}" />
                 <Button Classes="tool" Classes.armed="{Binding IsTextArmed}"
                         Command="{Binding AddTextCommand}" ToolTip.Tip="Add text" AutomationProperties.Name="text">
-                    <StackPanel Spacing="2" HorizontalAlignment="Center">
+                    <StackPanel Spacing="2" HorizontalAlignment="Stretch">
                         <PathIcon Data="M2,2 L14,2 L14,5 L9.4,5 L9.4,14 L6.6,14 L6.6,5 L2,5 Z" HorizontalAlignment="Center" />
                         <TextBlock Text="Text" />
                     </StackPanel>
                 </Button>
                 <SplitButton x:Name="ShapesButton" Classes="tool" Classes.armed="{Binding IsShapeArmed}"
                              Command="{Binding AddShapeCommand}" ToolTip.Tip="Shapes" AutomationProperties.Name="Shapes">
-                    <StackPanel Spacing="2" HorizontalAlignment="Center">
+                    <StackPanel Spacing="2" HorizontalAlignment="Stretch">
                         <PathIcon Width="16" Height="16" Data="{Binding ShapeIcon}" HorizontalAlignment="Center" />
                         <TextBlock Text="Shapes" />
                     </StackPanel>
@@ -764,14 +812,14 @@
                 </SplitButton>
                 <Button Classes="tool" Classes.armed="{Binding IsLineArmed}"
                         Command="{Binding AddLineCommand}" ToolTip.Tip="Add line" AutomationProperties.Name="line">
-                    <StackPanel Spacing="2" HorizontalAlignment="Center">
+                    <StackPanel Spacing="2" HorizontalAlignment="Stretch">
                         <PathIcon Data="M2.2,12.4 L12.4,2.2 L13.8,3.6 L3.6,13.8 Z" HorizontalAlignment="Center" />
                         <TextBlock Text="Line" />
                     </StackPanel>
                 </Button>
                 <Button Classes="tool" Classes.armed="{Binding IsBarcodeArmed}"
                         Command="{Binding AddBarcodeCommand}" ToolTip.Tip="Add barcode" AutomationProperties.Name="barcode">
-                    <StackPanel Spacing="2" HorizontalAlignment="Center">
+                    <StackPanel Spacing="2" HorizontalAlignment="Stretch">
                         <PathIcon Data="M2,3 L3.4,3 L3.4,13 L2,13 Z M4.6,3 L5.6,3 L5.6,13 L4.6,13 Z M7,3 L9.4,3 L9.4,13 L7,13 Z M10.6,3 L11.6,3 L11.6,13 L10.6,13 Z M12.8,3 L14,3 L14,13 L12.8,13 Z" HorizontalAlignment="Center" />
                         <TextBlock Text="Barcode" />
                     </StackPanel>
@@ -782,7 +830,7 @@
                 <SplitButton x:Name="Codes2DButton" Classes="tool" Classes.armed="{Binding IsCode2DArmed}"
                              Command="{Binding AddQrCommand}" ToolTip.Tip="Add QR code (more 2D codes in the arrow)"
                              AutomationProperties.Name="QR code">
-                    <StackPanel Spacing="2" HorizontalAlignment="Center">
+                    <StackPanel Spacing="2" HorizontalAlignment="Stretch">
                         <PathIcon Data="M2,2 L7,2 L7,7 L2,7 Z M3.6,3.6 L5.4,3.6 L5.4,5.4 L3.6,5.4 Z M9,2 L14,2 L14,7 L9,7 Z M10.6,3.6 L12.4,3.6 L12.4,5.4 L10.6,5.4 Z M2,9 L7,9 L7,14 L2,14 Z M3.6,10.6 L5.4,10.6 L5.4,12.4 L3.6,12.4 Z M9,9 L11,9 L11,11 L9,11 Z M12,9 L14,9 L14,11 L12,11 Z M9,12 L11,12 L11,14 L9,14 Z M12,12 L14,12 L14,14 L12,14 Z" HorizontalAlignment="Center" />
                         <TextBlock Text="QR code" />
                     </StackPanel>
@@ -796,7 +844,7 @@
                 </SplitButton>
                 <Button Classes="tool" Classes.armed="{Binding IsImageArmed}"
                         Click="OnAddImage" ToolTip.Tip="Add image (PNG, JPEG, BMP)" AutomationProperties.Name="image (PNG, JPEG, BMP)">
-                    <StackPanel Spacing="2" HorizontalAlignment="Center">
+                    <StackPanel Spacing="2" HorizontalAlignment="Stretch">
                         <PathIcon Data="M2,3 L14,3 L14,13 L2,13 Z M3.4,4.4 L12.6,4.4 L12.6,11.6 L3.4,11.6 Z M4.8,5.6 L6.8,5.6 L6.8,7.6 L4.8,7.6 Z M4.2,11 L7.6,7.4 L9.4,9.6 L10.9,7.9 L12,11 Z" HorizontalAlignment="Center" />
                         <TextBlock Text="Image" />
                     </StackPanel>

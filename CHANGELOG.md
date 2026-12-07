@@ -2,6 +2,14 @@
 
 User-visible changes on `main` since `v0.3.0`, updated through 2026-12-07.
 
+## Unreleased
+
+### Designer UI
+
+- Aligned all creation rail tools (`Text`, `Shapes`, `Line`, `Barcode`, `QR code`, `Image`) on a
+  single vertical center axis with a balanced `SplitButton` template and subtle dropdown chevrons
+  so split tools no longer shift left relative to single-action tools.
+
 ## 0.10.0 (2026-12-07)
 
 ### Offline ZPL engine and import fidelity
