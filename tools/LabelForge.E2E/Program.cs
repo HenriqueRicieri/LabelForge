@@ -628,9 +628,65 @@ if (args.FirstOrDefault() == "snapshot" && args.Length >= 3)
     {
         d.Selection.Set(pick);
     }
+    var options = args.Skip(3).ToArray();
+    var csvArg = options.FirstOrDefault(a => a.StartsWith("csv=", StringComparison.OrdinalIgnoreCase));
+    if (csvArg is not null)
+    {
+        var csvPath = csvArg["csv=".Length..];
+        if (vm.SelectedTab == 1)
+        {
+            vm.Viewer.LoadCsvFile(csvPath);
+        }
+        else
+        {
+            d.LoadCsvFile(csvPath);
+        }
+    }
     Pump(300);
-    window.FindControl<DesignerView>("DesignerPane")?.FindControl<DesignerCanvas>("Canvas")?.ResetView();
-    Pump(300);
+    var designerView = window.FindControl<DesignerView>("DesignerPane");
+    var tabArg = options.FirstOrDefault(a => a.StartsWith("tab=", StringComparison.OrdinalIgnoreCase));
+    if (tabArg is not null && designerView?.FindControl<TabControl>("InspectorTabs") is { } inspectorTabs)
+    {
+        int tabIndex = tabArg["tab=".Length..].ToLowerInvariant() switch
+        {
+            "properties" => 0,
+            "elements" => 1,
+            "data" => 2,
+            "preflight" => 3,
+            "assistant" => 4,
+            _ => -1,
+        };
+        if (tabIndex >= 0 && tabIndex < inspectorTabs.ItemCount)
+        {
+            inspectorTabs.SelectedIndex = tabIndex;
+        }
+    }
+    if (options.Any(a => a.Equals("expand-zpl", StringComparison.OrdinalIgnoreCase))
+        && designerView?.FindControl<Expander>("ZplPanel") is { } zplPanel)
+    {
+        zplPanel.IsExpanded = true;
+    }
+    if (options.Any(a => a.Equals("verify-barcodes", StringComparison.OrdinalIgnoreCase)))
+    {
+        d.VerifyBarcodesCommand.Execute(null);
+        Pump(400);
+    }
+    var compareArg = options.FirstOrDefault(a => a.StartsWith("compare=", StringComparison.OrdinalIgnoreCase));
+    if (compareArg is not null && vm.SelectedTab == 1)
+    {
+        var otherPath = compareArg["compare=".Length..];
+        var otherRead = LabelForge.Core.Io.ZplTextFile.Read(File.ReadAllBytes(otherPath));
+        var diffTask = vm.Viewer.CompareWithZplAsync(otherRead.Text, Path.GetFileName(otherPath));
+        for (int i = 0; i < 60 && !diffTask.IsCompleted; i++)
+        {
+            Pump(100);
+        }
+        diffTask.GetAwaiter().GetResult();
+        vm.Viewer.ShowLabelDiffOverlay = true;
+        Pump(300);
+    }
+    designerView?.FindControl<DesignerCanvas>("Canvas")?.ResetView();
+    Pump(350);
     AvaloniaHeadlessPlatform.ForceRenderTimerTick();
     window.CaptureRenderedFrame()?.Save(args[2], Avalonia.Media.Imaging.PngBitmapEncoderOptions.Default);
     d.ShutDown();
