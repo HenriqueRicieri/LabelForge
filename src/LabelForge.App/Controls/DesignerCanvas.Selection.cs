@@ -166,14 +166,14 @@ public sealed partial class DesignerCanvas
         var menu = new MenuFlyout();
         var insert = new MenuItem
         {
-            Header = "Insert guide at " + CmText(guideDots, doc),
+            Header = Localization.Localizer.F("Ruler.InsertGuideAt", CmText(guideDots, doc)),
         };
         insert.Click += (_, _) => InsertGuide(doc, axis, guideDots);
         menu.Items.Add(insert);
 
         if (doc.VerticalGuides.Count + doc.HorizontalGuides.Count > 0)
         {
-            var removeAll = new MenuItem { Header = "Remove all guides" };
+            var removeAll = new MenuItem { Header = Localization.Localizer.T("Ruler.RemoveAllGuides") };
             removeAll.Click += (_, _) =>
             {
                 doc.VerticalGuides.Clear();
@@ -192,7 +192,7 @@ public sealed partial class DesignerCanvas
     {
         IList<int> guides = axis == GuideAxis.Vertical ? doc.VerticalGuides : doc.HorizontalGuides;
         var menu = new MenuFlyout();
-        var remove = new MenuItem { Header = "Remove guide at " + CmText(guides[index], doc) };
+        var remove = new MenuItem { Header = Localization.Localizer.F("Ruler.RemoveGuideAt", CmText(guides[index], doc)) };
         remove.Click += (_, _) =>
         {
             if (index < guides.Count)

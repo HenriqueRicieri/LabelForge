@@ -4,6 +4,7 @@ using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Markup.Xaml;
 using Avalonia.Platform.Storage;
+using LabelForge.App.Localization;
 using LabelForge.App.Services;
 
 namespace LabelForge.App.Views;
@@ -23,7 +24,7 @@ public partial class AboutWindow : Window
     public AboutWindow(string version)
     {
         InitializeComponent();
-        this.FindControl<TextBlock>("VersionText")!.Text = $"Version {version}";
+        this.FindControl<TextBlock>("VersionText")!.Text = Localizer.F("About.Version", version);
     }
 
     private void InitializeComponent() => AvaloniaXamlLoader.Load(this);

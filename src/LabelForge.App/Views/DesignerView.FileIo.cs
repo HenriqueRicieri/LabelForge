@@ -10,6 +10,7 @@ using Avalonia.Interactivity;
 using Avalonia.Platform.Storage;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using LabelForge.App.Localization;
 using LabelForge.App.Services;
 using LabelForge.App.ViewModels;
 using LabelForge.Core.Io;
@@ -69,11 +70,11 @@ public partial class DesignerView
 
         var files = await top.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
         {
-            Title = "Add image",
+            Title = Localizer.T("Picker.AddImage"),
             AllowMultiple = false,
             FileTypeFilter =
             [
-                new FilePickerFileType("Images") { Patterns = ["*.png", "*.jpg", "*.jpeg", "*.bmp", "*.gif", "*.webp"] },
+                new FilePickerFileType(Localizer.T("Picker.Images")) { Patterns = ["*.png", "*.jpg", "*.jpeg", "*.bmp", "*.gif", "*.webp"] },
             ],
         });
 
@@ -135,7 +136,7 @@ public partial class DesignerView
 
             if (Core.Imaging.ImageRasterizer.Probe(data) is not { } size)
             {
-                vm.StatusText = $"Could not read {Path.GetFileName(path)} as an image";
+                vm.StatusText = Localizer.F("Status.CouldNotReadImage", Path.GetFileName(path));
                 return;
             }
 
@@ -150,7 +151,7 @@ public partial class DesignerView
         {
             if (ViewModel == vm && vm.Document == document)
             {
-                vm.StatusText = $"Could not read the image: {ex.Message}";
+                vm.StatusText = Localizer.F("Status.CouldNotReadImageErr", ex.Message);
             }
         }
     }
@@ -159,7 +160,7 @@ public partial class DesignerView
     /// CP1252 file keeps its accents instead of collecting replacement characters.</summary>
     private async void OnImportZpl(object? sender, RoutedEventArgs e)
     {
-        if (!await ConfirmDiscardAsync() || await PickZplFile("Import a ZPL label") is not { } picked)
+        if (!await ConfirmDiscardAsync() || await PickZplFile(Localizer.T("Picker.ImportZpl")) is not { } picked)
         {
             return;
         }
@@ -172,7 +173,7 @@ public partial class DesignerView
         }
         catch (Exception ex)
         {
-            vm.StatusText = $"Could not read the file: {ex.Message}";
+            vm.StatusText = Localizer.F("Status.CouldNotReadFile", ex.Message);
         }
     }
 
@@ -229,15 +230,15 @@ public partial class DesignerView
 
         var files = await top.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
         {
-            Title = "Import a field list or a script",
+            Title = Localizer.T("Picker.ImportCatalog"),
             AllowMultiple = false,
             FileTypeFilter =
             [
-                new FilePickerFileType("Field lists and scripts")
+                new FilePickerFileType(Localizer.T("Picker.CatalogFiles"))
                 {
                     Patterns = ["*.csv", "*.tsv", "*.txt", "*.cs"],
                 },
-                new FilePickerFileType("All files") { Patterns = ["*"] },
+                new FilePickerFileType(Localizer.T("Picker.AllFiles")) { Patterns = ["*"] },
             ],
         });
 
@@ -253,7 +254,7 @@ public partial class DesignerView
         }
         catch (Exception ex)
         {
-            vm.StatusText = $"Could not read the file: {ex.Message}";
+            vm.StatusText = Localizer.F("Status.CouldNotReadFile", ex.Message);
         }
     }
 
@@ -262,7 +263,7 @@ public partial class DesignerView
     /// its accents on the way in even though only the graphics are used here.</summary>
     private async void OnImportGraphics(object? sender, RoutedEventArgs e)
     {
-        if (await PickZplFile("Import graphics from a ZPL file") is not { } picked)
+        if (await PickZplFile(Localizer.T("Picker.ImportGraphics")) is not { } picked)
         {
             return;
         }
@@ -275,7 +276,7 @@ public partial class DesignerView
         }
         catch (Exception ex)
         {
-            vm.StatusText = $"Could not read the file: {ex.Message}";
+            vm.StatusText = Localizer.F("Status.CouldNotReadFile", ex.Message);
         }
     }
 
@@ -294,8 +295,8 @@ public partial class DesignerView
             AllowMultiple = false,
             FileTypeFilter =
             [
-                new FilePickerFileType("ZPL files") { Patterns = ["*.zpl", "*.ZPL", "*.prn", "*.txt"] },
-                new FilePickerFileType("All files") { Patterns = ["*"] },
+                new FilePickerFileType(Localizer.T("Picker.ZplFiles")) { Patterns = ["*.zpl", "*.ZPL", "*.prn", "*.txt"] },
+                new FilePickerFileType(Localizer.T("Picker.AllFiles")) { Patterns = ["*"] },
             ],
         });
 
@@ -321,7 +322,7 @@ public partial class DesignerView
 
         var files = await top.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
         {
-            Title = "Open label",
+            Title = Localizer.T("Picker.OpenLabel"),
             AllowMultiple = false,
             FileTypeFilter = [LflType],
         });
@@ -361,7 +362,7 @@ public partial class DesignerView
 
         var file = await top.StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
         {
-            Title = "Save label",
+            Title = Localizer.T("Picker.SaveLabel"),
             DefaultExtension = "lfl",
             SuggestedFileName = "label.lfl",
             FileTypeChoices = [LflType],
@@ -379,7 +380,7 @@ public partial class DesignerView
 
         var file = await top.StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
         {
-            Title = "Export ZPL",
+            Title = Localizer.T("Picker.ExportZpl"),
             DefaultExtension = "zpl",
             SuggestedFileName = "label.zpl",
             FileTypeChoices = [new FilePickerFileType("ZPL") { Patterns = ["*.zpl"] }],
@@ -394,11 +395,11 @@ public partial class DesignerView
             try
             {
                 await LabelForge.Core.Io.ZplTextFile.WriteFileAsync(path, vm.GeneratedZpl);
-                vm.StatusText = $"Exported {Path.GetFileName(path)}";
+                vm.StatusText = Localizer.F("Status.Exported", Path.GetFileName(path));
             }
             catch (Exception ex)
             {
-                vm.StatusText = $"Could not export: {ex.Message}";
+                vm.StatusText = Localizer.F("Status.CouldNotExport", ex.Message);
             }
         }
     }
@@ -421,7 +422,7 @@ public partial class DesignerView
 
         var file = await top.StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
         {
-            Title = "Export the print job",
+            Title = Localizer.T("Picker.ExportPrintJob"),
             DefaultExtension = "zpl",
             SuggestedFileName = "print-job.zpl",
             FileTypeChoices = [new FilePickerFileType("ZPL") { Patterns = ["*.zpl"] }],
@@ -443,11 +444,11 @@ public partial class DesignerView
                 ? " " + string.Join(" ", job.Warnings)
                 : string.Empty;
             vm.StatusText =
-                $"Exported {Path.GetFileName(path)}: {vm.DescribeJob(job)}.{warnings}";
+                Localizer.F("Status.ExportedJob", Path.GetFileName(path), vm.DescribeJob(job), warnings);
         }
         catch (Exception ex)
         {
-            vm.StatusText = $"Could not export the print job: {ex.Message}";
+            vm.StatusText = Localizer.F("Status.CouldNotExportJob", ex.Message);
         }
     }
 
@@ -460,10 +461,10 @@ public partial class DesignerView
 
         var file = await top.StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
         {
-            Title = "Export PDF",
+            Title = Localizer.T("Picker.ExportPdf"),
             DefaultExtension = "pdf",
             SuggestedFileName = "label.pdf",
-            FileTypeChoices = [new FilePickerFileType("PDF document") { Patterns = ["*.pdf"] }],
+            FileTypeChoices = [new FilePickerFileType(Localizer.T("Picker.PdfDoc")) { Patterns = ["*.pdf"] }],
         });
 
         if (file?.TryGetLocalPath() is { } path)
@@ -472,11 +473,11 @@ public partial class DesignerView
             {
                 byte[] pdf = await vm.RenderPdfAsync();
                 await File.WriteAllBytesAsync(path, pdf);
-                vm.StatusText = $"Exported {Path.GetFileName(path)}";
+                vm.StatusText = Localizer.F("Status.Exported", Path.GetFileName(path));
             }
             catch (Exception ex)
             {
-                vm.StatusText = $"Could not export: {ex.Message}";
+                vm.StatusText = Localizer.F("Status.CouldNotExport", ex.Message);
             }
         }
     }
@@ -490,10 +491,10 @@ public partial class DesignerView
 
         var file = await top.StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
         {
-            Title = "Export PNG",
+            Title = Localizer.T("Picker.ExportPng"),
             DefaultExtension = "png",
             SuggestedFileName = "label.png",
-            FileTypeChoices = [new FilePickerFileType("PNG image") { Patterns = ["*.png"] }],
+            FileTypeChoices = [new FilePickerFileType(Localizer.T("Picker.PngImage")) { Patterns = ["*.png"] }],
         });
 
         if (file?.TryGetLocalPath() is { } path)
@@ -502,11 +503,11 @@ public partial class DesignerView
             {
                 byte[] png = await vm.RenderPngAsync();
                 await File.WriteAllBytesAsync(path, png);
-                vm.StatusText = $"Exported {Path.GetFileName(path)}";
+                vm.StatusText = Localizer.F("Status.Exported", Path.GetFileName(path));
             }
             catch (Exception ex)
             {
-                vm.StatusText = $"Could not export: {ex.Message}";
+                vm.StatusText = Localizer.F("Status.CouldNotExport", ex.Message);
             }
         }
     }

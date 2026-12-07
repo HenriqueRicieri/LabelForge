@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using LabelForge.App.Localization;
 using LabelForge.Core.Printing;
 
 namespace LabelForge.App.ViewModels;
@@ -47,17 +48,17 @@ public partial class NetworkPrinterViewModel : ViewModelBase
         string endpoint = $"{host}:{port}";
         IsBusy = true;
         LastIdentified = null;
-        StatusText = $"Identifying {endpoint} (~HI)...";
+        StatusText = Localizer.F("NetPrint.Identifying", endpoint);
         try
         {
             PrinterIdentity identity = await RawNetworkPrinter.QueryIdentityAsync(host, port);
             LastIdentified = identity;
             string extras = string.IsNullOrWhiteSpace(identity.Options) ? string.Empty : $", {identity.Options}";
-            StatusText = $"{endpoint}: {identity.Model}, firmware {identity.Firmware}, {identity.Dpi} dpi ({identity.Memory}{extras}).";
+            StatusText = Localizer.F("NetPrint.Identified", endpoint, identity.Model, identity.Firmware, identity.Dpi, identity.Memory, extras);
         }
         catch (Exception ex)
         {
-            StatusText = $"{endpoint}: could not identify printer. {ex.Message}";
+            StatusText = Localizer.F("NetPrint.IdentifyFailed", endpoint, ex.Message);
         }
         finally
         {
@@ -76,15 +77,15 @@ public partial class NetworkPrinterViewModel : ViewModelBase
         int port = (int)Port;
         string endpoint = $"{host}:{port}";
         IsBusy = true;
-        StatusText = $"Checking {endpoint}...";
+        StatusText = Localizer.F("NetPrint.Checking", endpoint);
         try
         {
             PrinterStatus status = await RawNetworkPrinter.QueryStatusAsync(host, port);
-            StatusText = $"{endpoint}: {DescribeStatus(status)}.";
+            StatusText = Localizer.F("NetPrint.StatusResult", endpoint, DescribeStatus(status));
         }
         catch (Exception ex)
         {
-            StatusText = $"{endpoint}: status unknown. {ex.Message}";
+            StatusText = Localizer.F("NetPrint.StatusUnknown", endpoint, ex.Message);
         }
         finally
         {
@@ -103,13 +104,15 @@ public partial class NetworkPrinterViewModel : ViewModelBase
         string endpoint = $"{host}:{port}";
         bool checkStatus = CheckBeforeSending;
         IsBusy = true;
-        StatusText = checkStatus ? $"Checking and sending to {endpoint}..." : $"Sending to {endpoint}...";
+        StatusText = checkStatus
+            ? Localizer.F("NetPrint.CheckingAndSending", endpoint)
+            : Localizer.F("NetPrint.Sending", endpoint);
         try
         {
             if (!checkStatus)
             {
                 await RawNetworkPrinter.SendAsync(host, port, zpl);
-                StatusText = $"Sent to {endpoint}{jobSummary}. Status was not checked; printing completion is not confirmed.";
+                StatusText = Localizer.F("NetPrint.SentUnchecked", endpoint, jobSummary);
                 return true;
             }
 
@@ -117,18 +120,18 @@ public partial class NetworkPrinterViewModel : ViewModelBase
             StatusText = result.Delivery switch
             {
                 PrintDelivery.NotSent => result.Before is { } before
-                    ? $"Not sent to {endpoint}. Printer: {DescribeStatus(before)}."
-                    : $"Not sent to {endpoint}. Status unknown. {result.Error}",
-                PrintDelivery.Uncertain => $"Delivery to {endpoint} is uncertain. Check the printer before resending. {result.Error}",
+                    ? Localizer.F("NetPrint.NotSentStatus", endpoint, DescribeStatus(before))
+                    : Localizer.F("NetPrint.NotSentUnknown", endpoint, result.Error),
+                PrintDelivery.Uncertain => Localizer.F("NetPrint.Uncertain", endpoint, result.Error),
                 _ => result.After is { } after
-                    ? $"Sent to {endpoint}{jobSummary}. Printer after send: {DescribeStatus(after)}. Printing completion is not confirmed."
-                    : $"Sent to {endpoint}{jobSummary}. Status after send is unknown; check the printer before resending. {result.Error}"
+                    ? Localizer.F("NetPrint.SentAfter", endpoint, jobSummary, DescribeStatus(after))
+                    : Localizer.F("NetPrint.SentAfterUnknown", endpoint, jobSummary, result.Error)
             };
             return result.Delivery == PrintDelivery.Sent;
         }
         catch (Exception ex)
         {
-            StatusText = $"Send to {endpoint} failed; delivery is not confirmed. {ex.Message}";
+            StatusText = Localizer.F("NetPrint.SendFailed", endpoint, ex.Message);
             return false;
         }
         finally
@@ -143,46 +146,46 @@ public partial class NetworkPrinterViewModel : ViewModelBase
         {
             return true;
         }
-        StatusText = "Enter the printer address first";
+        StatusText = Localizer.T("NetPrint.EnterAddress");
         return false;
     }
 
     private static string DescribeStatus(PrinterStatus status)
     {
         var parts = new List<string>();
-        foreach ((PrinterFaults flag, string text) in FaultNames)
+        foreach ((PrinterFaults flag, string key) in FaultKeys)
         {
             if ((status.Faults & flag) != 0)
             {
-                parts.Add(text);
+                parts.Add(Localizer.T(key));
             }
         }
         if (status.IsReady)
         {
-            parts.Add("ready");
+            parts.Add(Localizer.T("NetPrint.Ready"));
         }
         if (status.LabelWaiting)
         {
-            parts.Add("label waiting to be removed");
+            parts.Add(Localizer.T("NetPrint.LabelWaiting"));
         }
         if (status.FormatsQueued > 0 || status.LabelsRemaining > 0)
         {
-            parts.Add($"{status.FormatsQueued} formats queued, {status.LabelsRemaining} labels remaining");
+            parts.Add(Localizer.F("NetPrint.Queued", status.FormatsQueued, status.LabelsRemaining));
         }
         return string.Join(", ", parts);
     }
 
-    private static readonly (PrinterFaults, string)[] FaultNames =
+    private static readonly (PrinterFaults, string)[] FaultKeys =
     [
-        (PrinterFaults.PaperOut, "paper out"),
-        (PrinterFaults.Paused, "paused"),
-        (PrinterFaults.HeadOpen, "head open"),
-        (PrinterFaults.RibbonOut, "ribbon out"),
-        (PrinterFaults.BufferFull, "receive buffer full"),
-        (PrinterFaults.DiagnosticMode, "communications diagnostic mode"),
-        (PrinterFaults.PartialFormat, "incomplete label format in buffer"),
-        (PrinterFaults.CorruptMemory, "corrupt printer memory"),
-        (PrinterFaults.UnderTemperature, "head temperature too low"),
-        (PrinterFaults.OverTemperature, "head temperature too high")
+        (PrinterFaults.PaperOut, "NetPrint.Fault.PaperOut"),
+        (PrinterFaults.Paused, "NetPrint.Fault.Paused"),
+        (PrinterFaults.HeadOpen, "NetPrint.Fault.HeadOpen"),
+        (PrinterFaults.RibbonOut, "NetPrint.Fault.RibbonOut"),
+        (PrinterFaults.BufferFull, "NetPrint.Fault.BufferFull"),
+        (PrinterFaults.DiagnosticMode, "NetPrint.Fault.DiagnosticMode"),
+        (PrinterFaults.PartialFormat, "NetPrint.Fault.PartialFormat"),
+        (PrinterFaults.CorruptMemory, "NetPrint.Fault.CorruptMemory"),
+        (PrinterFaults.UnderTemperature, "NetPrint.Fault.UnderTemp"),
+        (PrinterFaults.OverTemperature, "NetPrint.Fault.OverTemp")
     ];
 }

@@ -8,6 +8,7 @@ using System.Threading.Tasks;
 using Avalonia.Media.Imaging;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using LabelForge.App.Localization;
 using LabelForge.Core.Io;
 using LabelForge.Core.Rendering;
 using LabelForge.Core.Templating;
@@ -44,7 +45,7 @@ public partial class ViewerViewModel : ViewModelBase
     public System.Collections.Generic.IReadOnlyList<DensityOption> Densities => DensityOption.Standard;
 
     /// <summary>Label numbers ("Label 1".."Label N") shown when a file has several blocks.</summary>
-    public ObservableCollection<string> LabelOptions { get; } = ["Label 1"];
+    public ObservableCollection<string> LabelOptions { get; } = [Localizer.F("Viewer.LabelNumber", 1)];
 
     [ObservableProperty]
     public partial string ZplText { get; set; } = SampleZpl;
@@ -94,7 +95,7 @@ public partial class ViewerViewModel : ViewModelBase
     public partial bool HasErrors { get; set; }
 
     [ObservableProperty]
-    public partial string ErrorText { get; set; } = "No errors";
+    public partial string ErrorText { get; set; } = Localizer.T("Viewer.NoErrors");
 
     [ObservableProperty]
     public partial string InfoText { get; set; } = string.Empty;
@@ -160,7 +161,7 @@ public partial class ViewerViewModel : ViewModelBase
         _suppressSizeRender = false;
         LoadZpl(zpl ?? string.Empty);
         _openedFilePath = null;
-        DocumentName = string.IsNullOrWhiteSpace(documentName) ? "Designer label" : documentName;
+        DocumentName = string.IsNullOrWhiteSpace(documentName) ? Localizer.T("Viewer.DesignerLabel") : documentName;
     }
 
     /// <summary>Loads a job captured by the virtual printer using the exact same byte
@@ -173,7 +174,37 @@ public partial class ViewerViewModel : ViewModelBase
         DocumentName = $"capture-{job.Id}.zpl";
     }
 
-    public void ShutDown() => VirtualPrinter.Dispose();
+    public void ShutDown()
+    {
+        Localizer.Instance.LanguageChanged -= OnLanguageChanged;
+        VirtualPrinter.Dispose();
+    }
+
+    private ZplCommandSummary? _lastCommandSummary;
+
+    private void OnLanguageChanged(string _)
+    {
+        OnPropertyChanged(nameof(CsvRecordLabel));
+        OnPropertyChanged(nameof(CsvToolbarButtonText));
+        OnPropertyChanged(nameof(OutboundDescription));
+        if (!HasErrors)
+        {
+            ErrorText = Localizer.T("Viewer.NoErrors");
+        }
+
+        if (_lastCommandSummary is { } summary)
+        {
+            InfoText = FormatCommandStatusLine(summary);
+            InfoToolTip = FormatCommandDetailsTooltip(summary);
+        }
+
+        _suppressLabelRender = true;
+        for (int i = 0; i < LabelOptions.Count; i++)
+        {
+            LabelOptions[i] = Localizer.F("Viewer.LabelNumber", i + 1);
+        }
+        _suppressLabelRender = false;
+    }
 
     private string? _openedFilePath;
     private readonly LabelForge.Core.Printing.PrintLogStore _printLogs;
@@ -200,12 +231,12 @@ public partial class ViewerViewModel : ViewModelBase
     public bool CanNextCsvRecord => _csvTable is { Rows.Count: > 0 } && _csvRecordIndex + 1 < _csvTable.Rows.Count;
 
     public string CsvRecordLabel => _csvTable is { Rows.Count: > 0 } && _csvRecordIndex >= 0
-        ? $"Record {_csvRecordIndex + 1} / {_csvTable.Rows.Count}"
-        : "No CSV loaded";
+        ? Localizer.F("Csv.RecordOf", _csvRecordIndex + 1, _csvTable.Rows.Count)
+        : Localizer.T("Csv.NoCsvLoaded");
 
     public string CsvToolbarButtonText => _csvTable is { Rows.Count: > 0 } && _csvRecordIndex >= 0
         ? $"CSV {_csvRecordIndex + 1}/{_csvTable.Rows.Count}"
-        : "Data...";
+        : Localizer.T("Csv.ToolbarButton");
 
     /// <summary>Catalog field and script macro completions available to the ZPL editor.</summary>
     public IReadOnlyList<FieldSuggestionItem> GetFieldCompletions() =>
@@ -223,7 +254,7 @@ public partial class ViewerViewModel : ViewModelBase
         }
         catch (Exception ex)
         {
-            StatusText = $"Could not load CSV: {ex.Message}";
+            StatusText = Localizer.F("Csv.LoadError", ex.Message);
             return false;
         }
     }
@@ -239,7 +270,7 @@ public partial class ViewerViewModel : ViewModelBase
         }
         catch (Exception ex)
         {
-            StatusText = $"Could not parse CSV: {ex.Message}";
+            StatusText = Localizer.F("Csv.ParseError", ex.Message);
             return false;
         }
     }
@@ -248,7 +279,7 @@ public partial class ViewerViewModel : ViewModelBase
     {
         if (table.Rows.Count == 0)
         {
-            StatusText = "CSV contains no data rows.";
+            StatusText = Localizer.T("Csv.NoRows");
             return false;
         }
 
@@ -320,13 +351,13 @@ public partial class ViewerViewModel : ViewModelBase
             _openedFilePath = path;
             DocumentName = Path.GetFileName(path);
             EncodingNote = string.Empty;
-            StatusText = $"Saved {DocumentName}";
+            StatusText = Localizer.F("Status.Saved", DocumentName);
             return true;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException
                                        or System.Security.SecurityException or ArgumentException)
         {
-            StatusText = $"Could not save {Path.GetFileName(path)}: {ex.Message}";
+            StatusText = Localizer.F("Viewer.SaveError", Path.GetFileName(path), ex.Message);
             return false;
         }
     }
@@ -412,7 +443,7 @@ public partial class ViewerViewModel : ViewModelBase
         }
         catch (Exception ex)
         {
-            NetworkPrinter.StatusText = $"Print failed: {ex.Message}";
+            NetworkPrinter.StatusText = Localizer.F("Print.Failed", ex.Message);
         }
         StatusText = NetworkPrinter.StatusText;
     }
@@ -439,6 +470,7 @@ public partial class ViewerViewModel : ViewModelBase
             importToDesigner: job => ImportIntoDesignerRequested?.Invoke(job.Decode().Text, $"capture-{job.Id}.zpl"),
             compareWithCurrent: job => _ = CompareWithZplAsync(job.Decode().Text, $"capture-{job.Id}.zpl"));
         SelectedDensity = Densities[0];
+        Localizer.Instance.LanguageChanged += OnLanguageChanged;
         ScheduleRender();
     }
 
@@ -463,7 +495,7 @@ public partial class ViewerViewModel : ViewModelBase
         LoadZpl(
             read.Text,
             read.Recovered
-                ? $"Not valid UTF-8; read as {read.EncodingName}. Saving writes UTF-8."
+                ? Localizer.F("Viewer.EncodingRecovered", read.EncodingName)
                 : string.Empty);
 
     /// <summary>
@@ -489,7 +521,7 @@ public partial class ViewerViewModel : ViewModelBase
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException
                                        or System.Security.SecurityException or ArgumentException)
         {
-            EncodingNote = $"Could not open {Path.GetFileName(path)}: {ex.Message}";
+            EncodingNote = Localizer.F("Status.CouldNotOpenFile", Path.GetFileName(path), ex.Message);
             return null;
         }
     }
@@ -608,7 +640,7 @@ public partial class ViewerViewModel : ViewModelBase
         else
         {
             PreviewImage = null;
-            StatusText = "no image";
+            StatusText = Localizer.T("Viewer.NoImage");
         }
 
         previous?.Dispose();
@@ -617,15 +649,63 @@ public partial class ViewerViewModel : ViewModelBase
 
         HasErrors = result.Errors.Count > 0;
         ErrorText = HasErrors
-            ? $"{result.Errors.Count} error(s): {string.Join("; ", result.Errors.Take(3))}"
-            : "No errors";
+            ? Localizer.F("Viewer.ErrorsPrefix", result.Errors.Count, string.Join("; ", result.Errors.Take(3)))
+            : Localizer.T("Viewer.NoErrors");
 
         ZplCommandSummary commands = ZplCommandDiagnostics.Classify(result.UnknownCommands);
-        InfoText = ZplCommandDiagnostics.FormatStatusLine(commands);
-        InfoToolTip = ZplCommandDiagnostics.FormatDetailsTooltip(commands);
+        _lastCommandSummary = commands;
+        InfoText = FormatCommandStatusLine(commands);
+        InfoToolTip = FormatCommandDetailsTooltip(commands);
 
         RebuildDiagnosticItems(result, commands);
     }
+
+    private static string FormatCommandStatusLine(ZplCommandSummary summary, int maxListed = 12)
+    {
+        var parts = new List<string>();
+        if (summary.Unsupported.Count > 0)
+        {
+            parts.Add(Localizer.F("Viewer.Cmd.UnsupportedLine", summary.Unsupported.Count, FormatCommandList(summary.Unsupported, maxListed)));
+        }
+
+        if (summary.NotDrawnInPreview.Count > 0)
+        {
+            parts.Add(Localizer.F("Viewer.Cmd.NotDrawnLine", FormatCommandList(summary.NotDrawnInPreview, maxListed)));
+        }
+
+        return parts.Count > 0 ? string.Join(" · ", parts) : Localizer.T("Viewer.Cmd.AllSupported");
+    }
+
+    private static string FormatCommandDetailsTooltip(ZplCommandSummary summary, int maxListed = 24)
+    {
+        var lines = new List<string>();
+        if (summary.Unsupported.Count > 0)
+        {
+            lines.Add(Localizer.F("Viewer.Cmd.TipUnsupported", FormatCommandList(summary.Unsupported, maxListed)));
+        }
+
+        if (summary.NotDrawnInPreview.Count > 0)
+        {
+            lines.Add(Localizer.F("Viewer.Cmd.TipNotDrawn", FormatCommandList(summary.NotDrawnInPreview, maxListed)));
+        }
+
+        if (summary.HandledByApp.Count > 0)
+        {
+            lines.Add(Localizer.F("Viewer.Cmd.TipHandledByApp", FormatCommandList(summary.HandledByApp, maxListed)));
+        }
+
+        if (summary.PrinterControl.Count > 0)
+        {
+            lines.Add(Localizer.F("Viewer.Cmd.TipPrinterControl", FormatCommandList(summary.PrinterControl, maxListed)));
+        }
+
+        return lines.Count > 0 ? string.Join(Environment.NewLine, lines) : Localizer.T("Viewer.Cmd.TipAllRendered");
+    }
+
+    private static string FormatCommandList(IReadOnlyList<string> items, int maxListed) =>
+        items.Count <= maxListed
+            ? string.Join(", ", items)
+            : Localizer.F("Viewer.Cmd.More", string.Join(", ", items.Take(maxListed)), items.Count - maxListed);
 
     private void RebuildDiagnosticItems(RenderResult result, ZplCommandSummary commands)
     {
@@ -648,7 +728,7 @@ public partial class ViewerViewModel : ViewModelBase
             ZplCommandSpan? span = ZplAnnotator.LocateCommandToken(annotations, token);
             DiagnosticItems.Add(new ViewerDiagnosticItem(
                 "Unsupported",
-                $"{token}: not supported by the offline preview",
+                Localizer.F("Viewer.DiagUnsupported", token),
                 span?.Line ?? 1,
                 span?.Offset ?? 0,
                 span?.Length ?? 0));
@@ -659,7 +739,7 @@ public partial class ViewerViewModel : ViewModelBase
             ZplCommandSpan? span = ZplAnnotator.LocateCommandToken(annotations, token);
             DiagnosticItems.Add(new ViewerDiagnosticItem(
                 "Preview",
-                $"{token}: honored by the printer, not drawn by offline preview",
+                Localizer.F("Viewer.DiagNotDrawn", token),
                 span?.Line ?? 1,
                 span?.Offset ?? 0,
                 span?.Length ?? 0));
@@ -684,7 +764,7 @@ public partial class ViewerViewModel : ViewModelBase
 
         while (LabelOptions.Count < count)
         {
-            LabelOptions.Add($"Label {LabelOptions.Count + 1}");
+            LabelOptions.Add(Localizer.F("Viewer.LabelNumber", LabelOptions.Count + 1));
         }
 
         LabelCount = count;
@@ -718,9 +798,9 @@ public partial class ViewerViewModel : ViewModelBase
     /// Shown next to the button rather than in a help page, because the moment of
     /// deciding is the only moment it is any use.</summary>
     public string OutboundDescription =>
-        $"This sends {ZplTextFile.ToBytes(_substitutor.Substitute(ZplText ?? string.Empty)).Length:N0} "
-        + "bytes derived from the editor to labelary.com over the internet, with template "
-        + "markers replaced by sample values. Do not send a label whose contents are confidential.";
+        Localizer.F(
+            "Viewer.OutboundDescription",
+            ZplTextFile.ToBytes(_substitutor.Substitute(ZplText ?? string.Empty)).Length.ToString("N0", System.Globalization.CultureInfo.InvariantCulture));
 
     /// <summary>
     /// Renders the same ZPL at Labelary and reports how the two differ.
@@ -796,7 +876,7 @@ public partial class ViewerViewModel : ViewModelBase
         {
             if (revision == _comparisonRevision)
             {
-                ComparisonSummary = $"The comparison could not be made: {ex.Message}";
+                ComparisonSummary = Localizer.F("Viewer.CompareFailed", ex.Message);
                 HasComparison = true;
             }
         }

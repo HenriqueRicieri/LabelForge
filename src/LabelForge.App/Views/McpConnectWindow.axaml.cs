@@ -5,6 +5,7 @@ using System.Text.Json.Nodes;
 using Avalonia.Controls;
 using Avalonia.Input.Platform;
 using Avalonia.Interactivity;
+using LabelForge.App.Localization;
 
 namespace LabelForge.App.Views;
 
@@ -68,11 +69,11 @@ public partial class McpConnectWindow : Window
         try
         {
             await Clipboard.SetTextAsync(JsonSnippetBox.Text);
-            CopyStatusLabel.Text = "Copied MCP JSON snippet to clipboard.";
+            CopyStatusLabel.Text = Localizer.T("Mcp.CopiedJson");
         }
         catch
         {
-            CopyStatusLabel.Text = "Could not access the clipboard.";
+            CopyStatusLabel.Text = Localizer.T("Mcp.ClipboardError");
         }
     }
 
@@ -84,11 +85,11 @@ public partial class McpConnectWindow : Window
         try
         {
             await Clipboard.SetTextAsync(CliSnippetBox.Text);
-            CopyStatusLabel.Text = "Copied Claude Code command to clipboard.";
+            CopyStatusLabel.Text = Localizer.T("Mcp.CopiedCli");
         }
         catch
         {
-            CopyStatusLabel.Text = "Could not access the clipboard.";
+            CopyStatusLabel.Text = Localizer.T("Mcp.ClipboardError");
         }
     }
 

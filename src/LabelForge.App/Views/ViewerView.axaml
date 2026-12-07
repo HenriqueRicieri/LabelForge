@@ -3,6 +3,7 @@
         xmlns:vm="using:LabelForge.App.ViewModels"
         xmlns:rend="using:LabelForge.Core.Rendering"
         xmlns:aedit="using:AvaloniaEdit"
+        xmlns:loc="using:LabelForge.App.Localization"
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         mc:Ignorable="d" d:DesignWidth="1150" d:DesignHeight="720"
@@ -32,30 +33,30 @@
         <Border DockPanel.Dock="Top" Padding="10,6" Background="{DynamicResource AppToolbarBackground}">
             <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
                 <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-                    <Button Content="Open..." Click="OnOpenFile" VerticalAlignment="Center"
-                            ToolTip.Tip="Open a .zpl file (Ctrl+O)" />
-                    <Button Name="ImportIntoDesignerButton" Content="Edit in Designer"
+                    <Button Content="{loc:T Viewer.Open}" Click="OnOpenFile" VerticalAlignment="Center"
+                            ToolTip.Tip="{loc:T Viewer.Open.Tip}" />
+                    <Button Name="ImportIntoDesignerButton" Content="{loc:T Viewer.EditInDesigner}"
                             Command="{Binding ImportIntoDesignerCommand}" VerticalAlignment="Center"
-                            ToolTip.Tip="Import this ZPL into the visual Designer tab" />
+                            ToolTip.Tip="{loc:T Viewer.EditInDesigner.Tip}" />
                 </StackPanel>
                 <WrapPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
-                    <CheckBox Content="Auto size" IsChecked="{Binding AutoSize}" Margin="0,0,12,4"
+                    <CheckBox Content="{loc:T Viewer.AutoSize}" IsChecked="{Binding AutoSize}" Margin="0,0,12,4"
                               VerticalAlignment="Center"
-                              ToolTip.Tip="Read the label size from ^PW / ^LL in the ZPL" />
+                              ToolTip.Tip="{loc:T Viewer.AutoSize.Tip}" />
                     <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,0,12,4">
-                        <TextBlock Text="Width (cm)" VerticalAlignment="Center" />
+                        <TextBlock Text="{loc:T Setup.WidthCm}" VerticalAlignment="Center" />
                         <NumericUpDown Value="{Binding WidthCm}" Minimum="0.5" Maximum="60"
                                        Increment="0.1" FormatString="0.###" Width="110"
                                        IsEnabled="{Binding !AutoSize}" />
                     </StackPanel>
                     <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,0,12,4">
-                        <TextBlock Text="Height (cm)" VerticalAlignment="Center" />
+                        <TextBlock Text="{loc:T Setup.HeightCm}" VerticalAlignment="Center" />
                         <NumericUpDown Value="{Binding HeightCm}" Minimum="0.5" Maximum="100"
                                        Increment="0.1" FormatString="0.###" Width="110"
                                        IsEnabled="{Binding !AutoSize}" />
                     </StackPanel>
                     <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,0,12,4">
-                        <TextBlock Text="Density" VerticalAlignment="Center" />
+                        <TextBlock Text="{loc:T Setup.Density}" VerticalAlignment="Center" />
                         <ComboBox ItemsSource="{Binding Densities}"
                                   SelectedItem="{Binding SelectedDensity}" Width="100" />
                     </StackPanel>
@@ -63,25 +64,25 @@
                                MaxWidth="180" TextTrimming="CharacterEllipsis" Margin="0,0,0,4"
                                ToolTip.Tip="{Binding StatusText}" Opacity="0.6" />
                 </WrapPanel>
-                <Button Grid.Column="2" Content="Print..." VerticalAlignment="Center" ToolTip.Tip="Send to a network printer (sample data is substituted, matching the preview)">
+                <Button Grid.Column="2" Content="{loc:T Print.Button}" VerticalAlignment="Center" ToolTip.Tip="{loc:T Viewer.Print.Tip}">
                     <Button.Flyout>
                         <Flyout Placement="Bottom">
                             <ScrollViewer MaxHeight="540" HorizontalScrollBarVisibility="Disabled">
                                 <StackPanel Spacing="6" Width="260">
-                                    <TextBlock Text="Printer address (TCP 9100)" FontSize="12" Opacity="0.8" />
+                                    <TextBlock Text="{loc:T Print.PrinterAddress}" FontSize="12" Opacity="0.8" />
                                     <TextBox Text="{Binding NetworkPrinter.Host}" IsEnabled="{Binding !NetworkPrinter.IsBusy}" PlaceholderText="192.168.0.50" />
-                                    <TextBlock Text="Port" FontSize="12" Opacity="0.8" />
+                                    <TextBlock Text="{loc:T Print.Port}" FontSize="12" Opacity="0.8" />
                                     <NumericUpDown Value="{Binding NetworkPrinter.Port}" IsEnabled="{Binding !NetworkPrinter.IsBusy}" Minimum="1" Maximum="65535"
                                                    Increment="1" FormatString="0" />
                                     <CheckBox IsChecked="{Binding NetworkPrinter.CheckBeforeSending}"
                                               IsEnabled="{Binding !NetworkPrinter.IsBusy}">
-                                        <TextBlock Text="Check status before and after sending" TextWrapping="Wrap" FontSize="12" />
+                                        <TextBlock Text="{loc:T Print.CheckBeforeSending}" TextWrapping="Wrap" FontSize="12" />
                                     </CheckBox>
-                                    <TextBlock Text="If status is unavailable, check the printer yourself before turning this off."
+                                    <TextBlock Text="{loc:T Print.CheckBeforeSending.Hint}"
                                                FontSize="11" Opacity="0.7" TextWrapping="Wrap" />
-                                    <Button Content="Check status" Command="{Binding NetworkPrinter.CheckStatusCommand}"
+                                    <Button Content="{loc:T Print.CheckStatus}" Command="{Binding NetworkPrinter.CheckStatusCommand}"
                                             HorizontalAlignment="Stretch" />
-                                    <Button Content="Send to printer" Command="{Binding PrintCommand}"
+                                    <Button Content="{loc:T Print.SendToPrinter}" Command="{Binding PrintCommand}"
                                             IsEnabled="{Binding !NetworkPrinter.IsBusy}" HorizontalAlignment="Stretch" />
                                     <TextBlock Text="{Binding NetworkPrinter.StatusText}" FontSize="12" TextWrapping="Wrap"
                                                IsVisible="{Binding NetworkPrinter.StatusText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
@@ -102,9 +103,9 @@
                 <TextBlock Text="{Binding InfoText}" VerticalAlignment="Center"
                            ToolTip.Tip="{Binding InfoToolTip}"
                            FontSize="12" Opacity="0.75" TextWrapping="Wrap" />
-                <Button Name="DiagnosticsButton" Content="Go to line..." Padding="8,2" FontSize="11"
+                <Button Name="DiagnosticsButton" Content="{loc:T Viewer.GoToLine}" Padding="8,2" FontSize="11"
                         IsVisible="{Binding HasDiagnosticItems}" VerticalAlignment="Center"
-                        ToolTip.Tip="Jump the ZPL editor to a diagnostic line">
+                        ToolTip.Tip="{loc:T Viewer.GoToLine.Tip}">
                     <Button.Flyout>
                         <Flyout Placement="Top">
                             <ScrollViewer MaxHeight="240" Width="380" HorizontalScrollBarVisibility="Disabled">
@@ -146,14 +147,14 @@
                         BorderBrush="{DynamicResource AppSeparator}" BorderThickness="0,0,0,1">
                     <DockPanel>
                         <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="6">
-                            <Button Name="FormatZplButton" Content="Format" Padding="8,2" FontSize="11"
+                            <Button Name="FormatZplButton" Content="{loc:T Viewer.Format}" Padding="8,2" FontSize="11"
                                     Click="OnFormatZpl"
-                                    ToolTip.Tip="Pretty-print minified ZPL into readable lines (Ctrl+Z to undo)" />
-                            <Button Name="SaveZplButton" Content="Save" Padding="8,2" FontSize="11"
+                                    ToolTip.Tip="{loc:T Viewer.Format.Tip}" />
+                            <Button Name="SaveZplButton" Content="{loc:T Common.Save}" Padding="8,2" FontSize="11"
                                     Click="OnSaveFile"
-                                    ToolTip.Tip="Save ZPL file (Ctrl+S; Ctrl+Shift+S for Save As)" />
+                                    ToolTip.Tip="{loc:T Viewer.Save.Tip}" />
                         </StackPanel>
-                        <TextBlock Text="ZPL source" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center" />
+                        <TextBlock Text="{loc:T Viewer.ZplSource}" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center" />
                     </DockPanel>
                 </Border>
                 <aedit:TextEditor Grid.Row="1"
@@ -169,16 +170,16 @@
             <Grid Grid.Column="2" RowDefinitions="Auto,Auto,*">
                 <Border Grid.Row="0" Padding="8,5" Background="{DynamicResource AppToolbarBackground}"
                         BorderBrush="{DynamicResource AppSeparator}" BorderThickness="0,0,0,1">
-                    <TextBlock Text="Preview" FontSize="12" FontWeight="SemiBold" />
+                    <TextBlock Text="{loc:T Viewer.Preview}" FontSize="12" FontWeight="SemiBold" />
                 </Border>
 
                 <!-- Preview toolbar -->
                 <WrapPanel Grid.Row="1" Orientation="Horizontal" Margin="6,4,6,4">
                     <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,0,10,4">
-                        <Button Content="Fit" Click="OnFit" ToolTip.Tip="Fit to window (Ctrl+9)" />
-                        <Button Content="100%" Click="OnActual" ToolTip.Tip="Actual size (Ctrl+0)" />
-                        <Button Content="&#8722;" Click="OnZoomOut" ToolTip.Tip="Zoom out (Ctrl+-)" Width="34" />
-                        <Button Content="+" Click="OnZoomIn" ToolTip.Tip="Zoom in (Ctrl++)" Width="34" />
+                        <Button Content="{loc:T Viewer.Fit}" Click="OnFit" ToolTip.Tip="{loc:T Viewer.Fit.Tip}" />
+                        <Button Content="100%" Click="OnActual" ToolTip.Tip="{loc:T Viewer.Actual.Tip}" />
+                        <Button Content="&#8722;" Click="OnZoomOut" ToolTip.Tip="{loc:T Viewer.ZoomOut.Tip}" Width="34" />
+                        <Button Content="+" Click="OnZoomIn" ToolTip.Tip="{loc:T Viewer.ZoomIn.Tip}" Width="34" />
                         <TextBlock Name="ZoomLabel" Text="100%" VerticalAlignment="Center"
                                    MinWidth="46" Opacity="0.7" />
                     </StackPanel>
@@ -186,54 +187,54 @@
                               SelectedIndex="{Binding SelectedLabelIndex}"
                               IsVisible="{Binding HasMultipleLabels}"
                               MinWidth="100" Margin="0,0,10,4"
-                              ToolTip.Tip="This file has several labels; pick one" />
+                              ToolTip.Tip="{loc:T Viewer.LabelPicker.Tip}" />
 
                     <Button Name="ViewerDataButton" Content="{Binding CsvToolbarButtonText}"
                             Margin="0,0,8,4"
-                            ToolTip.Tip="Preview this ZPL with rows from a CSV file or export a template CSV">
+                            ToolTip.Tip="{loc:T Viewer.DataBtn.Tip}">
                         <Button.Flyout>
                             <Flyout Placement="Bottom">
                                 <StackPanel Spacing="6" Width="280">
-                                    <TextBlock Text="CSV preview data" FontWeight="SemiBold" />
-                                    <TextBlock Text="Preview rows from a CSV file (UTF-8 or CP1252) without changing the ZPL source."
+                                    <TextBlock Text="{loc:T Viewer.CsvHeading}" FontWeight="SemiBold" />
+                                    <TextBlock Text="{loc:T Viewer.CsvDesc}"
                                                TextWrapping="Wrap" FontSize="11" Opacity="0.75" />
                                     <StackPanel Orientation="Horizontal" Spacing="6">
-                                        <Button Content="Load CSV..." Click="OnLoadViewerCsv" Padding="10,4" FontSize="12" />
-                                        <Button Content="Clear" Command="{Binding ClearCsvCommand}"
+                                        <Button Content="{loc:T Data.LoadCsv}" Click="OnLoadViewerCsv" Padding="10,4" FontSize="12" />
+                                        <Button Content="{loc:T Common.Clear}" Command="{Binding ClearCsvCommand}"
                                                 IsVisible="{Binding HasCsvLoaded}" Padding="8,4" FontSize="12" />
                                     </StackPanel>
                                     <StackPanel IsVisible="{Binding HasCsvLoaded}" Spacing="6">
                                         <TextBlock Text="{Binding CsvSourceName}" FontSize="11" Opacity="0.7"
                                                    TextTrimming="CharacterEllipsis" />
                                         <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="6">
-                                            <Button Grid.Column="0" Content="Prev" Command="{Binding PreviousCsvRecordCommand}"
+                                            <Button Grid.Column="0" Content="{loc:T Common.Prev}" Command="{Binding PreviousCsvRecordCommand}"
                                                     IsEnabled="{Binding CanPreviousCsvRecord}" Padding="8,3" FontSize="12" />
                                             <TextBlock Grid.Column="1" Text="{Binding CsvRecordLabel}"
                                                        HorizontalAlignment="Center" VerticalAlignment="Center"
                                                        FontSize="12" FontWeight="SemiBold" />
-                                            <Button Grid.Column="2" Content="Next" Command="{Binding NextCsvRecordCommand}"
+                                            <Button Grid.Column="2" Content="{loc:T Common.Next}" Command="{Binding NextCsvRecordCommand}"
                                                     IsEnabled="{Binding CanNextCsvRecord}" Padding="8,3" FontSize="12" />
                                         </Grid>
                                     </StackPanel>
                                     <Rectangle Height="1" Fill="{DynamicResource AppSeparator}" Margin="0,2" />
-                                    <Button Content="Export template CSV..." Click="OnExportViewerTemplateCsv"
+                                    <Button Content="{loc:T Viewer.ExportTemplateCsv}" Click="OnExportViewerTemplateCsv"
                                             HorizontalAlignment="Stretch" Padding="8,4" FontSize="12"
-                                            ToolTip.Tip="Generate a ready-to-edit CSV with columns for every ##marker## in this ZPL" />
+                                            ToolTip.Tip="{loc:T Viewer.ExportTemplateCsv.Tip}" />
                                 </StackPanel>
                             </Flyout>
                         </Button.Flyout>
                     </Button>
 
-                    <Button Name="ViewerExportButton" Content="Export..."
+                    <Button Name="ViewerExportButton" Content="{loc:T Viewer.Export}"
                             Margin="0,0,8,4"
-                            ToolTip.Tip="Export the rendered label as PNG or PDF, or save a copy of the ZPL">
+                            ToolTip.Tip="{loc:T Viewer.Export.Tip}">
                         <Button.Flyout>
                             <Flyout Placement="Bottom">
                                 <StackPanel Spacing="6" Width="210">
-                                    <Button Content="Export PNG..." Click="OnExportViewerPng" HorizontalAlignment="Stretch" />
-                                    <Button Content="Export PDF..." Click="OnExportViewerPdf" HorizontalAlignment="Stretch" />
+                                    <Button Content="{loc:T Viewer.ExportPng}" Click="OnExportViewerPng" HorizontalAlignment="Stretch" />
+                                    <Button Content="{loc:T Viewer.ExportPdf}" Click="OnExportViewerPdf" HorizontalAlignment="Stretch" />
                                     <Rectangle Height="1" Fill="{DynamicResource AppSeparator}" Margin="0,2" />
-                                    <Button Content="Save ZPL As..." Click="OnSaveFileAs" HorizontalAlignment="Stretch" />
+                                    <Button Content="{loc:T Viewer.SaveZplAs}" Click="OnSaveFileAs" HorizontalAlignment="Stretch" />
                                 </StackPanel>
                             </Flyout>
                         </Button.Flyout>
@@ -241,37 +242,37 @@
 
                     <Button Name="VirtualPrinterButton" Content="{Binding VirtualPrinter.ToolbarButtonText}"
                             Margin="0,0,8,4"
-                            ToolTip.Tip="Listen locally on TCP 9100 to capture ZPL jobs sent by print services or a Windows RAW queue">
+                            ToolTip.Tip="{loc:T Viewer.VirtualPrinter.Tip}">
                         <Button.Flyout>
                             <Flyout Placement="Bottom">
                                 <ScrollViewer MaxHeight="520" HorizontalScrollBarVisibility="Disabled">
                                     <StackPanel Spacing="6" Width="330">
-                                        <TextBlock Text="Virtual Zebra printer (TCP 9100)" FontWeight="SemiBold" />
+                                        <TextBlock Text="{loc:T Viewer.VirtualPrinterHeading}" FontWeight="SemiBold" />
                                         <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
-                                            <TextBlock Grid.Column="0" Text="Port" VerticalAlignment="Center" FontSize="12" />
+                                            <TextBlock Grid.Column="0" Text="{loc:T Print.Port}" VerticalAlignment="Center" FontSize="12" />
                                             <NumericUpDown Grid.Column="1" Value="{Binding VirtualPrinter.Port}"
                                                            IsEnabled="{Binding !VirtualPrinter.IsListening}"
                                                            Minimum="1" Maximum="65535" Increment="1" FormatString="0" />
                                             <Button Grid.Column="2" Content="{Binding VirtualPrinter.ToggleButtonText}"
                                                     Command="{Binding VirtualPrinter.ToggleListeningCommand}" />
                                         </Grid>
-                                        <CheckBox Content="Allow LAN connections (requires firewall rule)"
+                                        <CheckBox Content="{loc:T Viewer.AllowLan}"
                                                   IsChecked="{Binding VirtualPrinter.AllowLan}"
                                                   IsEnabled="{Binding !VirtualPrinter.IsListening}"
                                                   FontSize="12" />
                                         <TextBlock Text="{Binding VirtualPrinter.StatusText}"
                                                    TextWrapping="Wrap" FontSize="12" Opacity="0.85" />
-                                        <TextBlock Text="Windows queue tip: add a Standard TCP/IP port to 127.0.0.1:9100 using Generic / Text Only or ZDesigner in RAW mode."
+                                        <TextBlock Text="{loc:T Viewer.WindowsQueueTip}"
                                                    TextWrapping="Wrap" FontSize="11" Opacity="0.65" />
 
                                         <Rectangle Height="1" Fill="{DynamicResource AppSeparator}" Margin="0,4" />
                                         <DockPanel>
-                                            <Button DockPanel.Dock="Right" Content="Clear" Padding="8,2" FontSize="11"
+                                            <Button DockPanel.Dock="Right" Content="{loc:T Common.Clear}" Padding="8,2" FontSize="11"
                                                     IsVisible="{Binding VirtualPrinter.HasCaptures}"
                                                     Command="{Binding VirtualPrinter.ClearCapturesCommand}" />
-                                            <TextBlock Text="Captured jobs (local only)" FontWeight="SemiBold" FontSize="12" VerticalAlignment="Center" />
+                                            <TextBlock Text="{loc:T Viewer.CapturedJobs}" FontWeight="SemiBold" FontSize="12" VerticalAlignment="Center" />
                                         </DockPanel>
-                                        <TextBlock Text="No jobs captured yet. Start listening and send a ZPL job to port 9100."
+                                        <TextBlock Text="{loc:T Viewer.NoCaptures}"
                                                    IsVisible="{Binding !VirtualPrinter.HasCaptures}"
                                                    TextWrapping="Wrap" FontSize="11" Opacity="0.65" />
                                         <ItemsControl ItemsSource="{Binding VirtualPrinter.Captures}">
@@ -282,13 +283,13 @@
                                                         <StackPanel Spacing="4">
                                                             <TextBlock Text="{Binding Summary}" FontSize="11" FontWeight="SemiBold" />
                                                             <StackPanel Orientation="Horizontal" Spacing="6">
-                                                                <Button Content="Open" Padding="8,2" FontSize="11"
+                                                                <Button Content="{loc:T Common.Open}" Padding="8,2" FontSize="11"
                                                                         Command="{Binding OpenCommand}" />
-                                                                <Button Content="Compare" Padding="8,2" FontSize="11"
+                                                                <Button Content="{loc:T Viewer.CompareBtn}" Padding="8,2" FontSize="11"
                                                                         Command="{Binding CompareCommand}" />
-                                                                <Button Content="Import" Padding="8,2" FontSize="11"
+                                                                <Button Content="{loc:T Viewer.ImportBtn}" Padding="8,2" FontSize="11"
                                                                         Command="{Binding ImportCommand}" />
-                                                                <Button Content="Save .zpl..." Padding="8,2" FontSize="11"
+                                                                <Button Content="{loc:T Viewer.SaveCapturedZpl}" Padding="8,2" FontSize="11"
                                                                         Tag="{Binding Job}" Click="OnSaveCapturedJob" />
                                                             </StackPanel>
                                                         </StackPanel>
@@ -306,40 +307,40 @@
                          deliberate: a live comparison would put the label on the wire on
                          every keystroke. Each press is one send the user asked for, with
                          what leaves the machine written above the button they press. -->
-                    <Button Content="Compare..." Margin="0,0,8,4" IsEnabled="{Binding !IsComparing}"
-                            ToolTip.Tip="Render the same ZPL at Labelary and compare (sends the label over the internet)">
+                    <Button Content="{loc:T Viewer.Compare}" Margin="0,0,8,4" IsEnabled="{Binding !IsComparing}"
+                            ToolTip.Tip="{loc:T Viewer.Compare.Tip}">
                         <Button.Flyout>
                             <Flyout Placement="Bottom">
                                 <StackPanel Spacing="8" Width="290">
-                                    <TextBlock Text="Compare two labels (offline)" FontWeight="SemiBold" />
-                                    <TextBlock Text="Pick another .zpl file (or use Compare on a Virtual printer capture) for a 3-color pixel overlay and ZPL diff."
+                                    <TextBlock Text="{loc:T Viewer.CompareOfflineHeading}" FontWeight="SemiBold" />
+                                    <TextBlock Text="{loc:T Viewer.CompareOfflineDesc}"
                                                TextWrapping="Wrap" FontSize="12" Opacity="0.85" />
-                                    <Button Content="Compare with ZPL file..." Click="OnCompareWithFile"
+                                    <Button Content="{loc:T Viewer.CompareWithFile}" Click="OnCompareWithFile"
                                             HorizontalAlignment="Stretch" />
 
                                     <Rectangle Height="1" Fill="{DynamicResource AppSeparator}" Margin="0,4" />
-                                    <TextBlock Text="Compare with Labelary" FontWeight="SemiBold" />
+                                    <TextBlock Text="{loc:T Viewer.CompareLabelaryHeading}" FontWeight="SemiBold" />
                                     <TextBlock Text="{Binding OutboundDescription}"
                                                TextWrapping="Wrap" FontSize="12" Opacity="0.85" />
                                     <TextBlock TextWrapping="Wrap" FontSize="12" Foreground="#D97706"
-                                               Text="Labelary renders what a printer prints, so it is the reference when the offline preview and it disagree." />
-                                    <Button Content="Send and compare" Command="{Binding CompareCommand}"
+                                               Text="{loc:T Viewer.CompareLabelaryWarn}" />
+                                    <Button Content="{loc:T Viewer.SendAndCompare}" Command="{Binding CompareCommand}"
                                             HorizontalAlignment="Stretch" />
                                 </StackPanel>
                             </Flyout>
                         </Button.Flyout>
                     </Button>
 
-                    <CheckBox Content="Overlay" IsChecked="{Binding ShowLabelDiffOverlay}"
+                    <CheckBox Content="{loc:T Viewer.Overlay}" IsChecked="{Binding ShowLabelDiffOverlay}"
                               IsVisible="{Binding HasLabelDiff}" VerticalAlignment="Center" Margin="0,0,8,4"
-                              ToolTip.Tip="3-color overlay: gray = same, blue = current only, red = other only" />
-                    <Button Content="Close diff" Margin="0,0,8,4" Command="{Binding ClearLabelDiffCommand}"
+                              ToolTip.Tip="{loc:T Viewer.Overlay.Tip}" />
+                    <Button Content="{loc:T Viewer.CloseDiff}" Margin="0,0,8,4" Command="{Binding ClearLabelDiffCommand}"
                             IsVisible="{Binding HasLabelDiff}" />
 
-                    <Button Content="Close compare" Margin="0,0,8,4" Command="{Binding ClearComparisonCommand}"
+                    <Button Content="{loc:T Viewer.CloseCompare}" Margin="0,0,8,4" Command="{Binding ClearComparisonCommand}"
                             IsVisible="{Binding HasComparison}" />
 
-                    <TextBlock Text="Comparing..." VerticalAlignment="Center" Opacity="0.7"
+                    <TextBlock Text="{loc:T Viewer.Comparing}" VerticalAlignment="Center" Opacity="0.7"
                                IsVisible="{Binding IsComparing}" />
                 </WrapPanel>
 
@@ -354,7 +355,7 @@
                                                 VerticalAlignment="Center">
                             <StackPanel Orientation="Horizontal" Spacing="12">
                                 <StackPanel Spacing="4" IsVisible="{Binding !HasLabelDiff}">
-                                    <TextBlock Text="Offline (this app)" FontSize="11" Opacity="0.7"
+                                    <TextBlock Text="{loc:T Viewer.OfflineThisApp}" FontSize="11" Opacity="0.7"
                                                HorizontalAlignment="Center"
                                                IsVisible="{Binding HasComparison}" />
                                     <Image Name="PreviewImageControl"
@@ -369,13 +370,13 @@
                                 <!-- Offline two-label comparison (I14): 3-color overlay or side-by-side -->
                                 <StackPanel Spacing="4" IsVisible="{Binding HasLabelDiff}">
                                     <StackPanel Spacing="4" IsVisible="{Binding ShowLabelDiffOverlay}">
-                                        <TextBlock Text="Overlay (gray = same · blue = current · red = other)" FontSize="11" Opacity="0.75"
+                                        <TextBlock Text="{loc:T Viewer.OverlayLegend}" FontSize="11" Opacity="0.75"
                                                    HorizontalAlignment="Center" />
                                         <Image Source="{Binding LabelDiffOverlayImage}" Stretch="None" />
                                     </StackPanel>
                                     <StackPanel Orientation="Horizontal" Spacing="12" IsVisible="{Binding ShowLabelDiffSideBySide}">
                                         <StackPanel Spacing="4">
-                                            <TextBlock Text="Current" FontSize="11" Opacity="0.7" HorizontalAlignment="Center" />
+                                            <TextBlock Text="{loc:T Viewer.Current}" FontSize="11" Opacity="0.7" HorizontalAlignment="Center" />
                                             <Image Source="{Binding PreviewImage}" Stretch="None" />
                                         </StackPanel>
                                         <StackPanel Spacing="4">
@@ -393,7 +394,7 @@
                     <ScrollViewer MaxHeight="160" HorizontalScrollBarVisibility="Auto">
                         <StackPanel Spacing="6" Margin="6">
                             <StackPanel Spacing="2" IsVisible="{Binding HasLabelDiffMarkers}">
-                                <TextBlock Text="Matched template markers (best effort):" FontWeight="SemiBold" FontSize="11" />
+                                <TextBlock Text="{loc:T Viewer.MatchedMarkers}" FontWeight="SemiBold" FontSize="11" />
                                 <ItemsControl ItemsSource="{Binding LabelDiffMarkers}">
                                     <ItemsControl.ItemTemplate>
                                         <DataTemplate x:DataType="rend:MarkerValueMatch">

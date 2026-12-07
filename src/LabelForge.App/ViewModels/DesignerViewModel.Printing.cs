@@ -13,6 +13,7 @@ using Avalonia.Media.Imaging;
 using Avalonia.Platform;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using LabelForge.App.Localization;
 using LabelForge.Core.Editing;
 using LabelForge.Core.Io;
 using LabelForge.Core.Model;
@@ -172,7 +173,7 @@ public partial class DesignerViewModel
     /// (editing handles backwards would be disorienting; ZPL Viewer previews the mirrored output).
     /// </summary>
     public string MirrorHint => Document.Print.Mirror
-        ? "The designer canvas stays right-reading while editing; open in ZPL Viewer to preview the mirrored (^PMY) print output."
+        ? Localizer.T("Print.MirrorHint")
         : string.Empty;
 
     /// <summary>Whether the prepeel control has anything to act on.</summary>
@@ -196,8 +197,8 @@ public partial class DesignerViewModel
             }
 
             return PrintSettings.Cuts(Document.Print.MediaHandling)
-                ? "The printer cuts after each group and carries on without pausing."
-                : "Nothing will cut this: pick the cutter or delayed cutter mode above.";
+                ? Localizer.T("Print.CutHintActive")
+                : Localizer.T("Print.CutHintNoCutter");
         }
     }
 
@@ -226,15 +227,17 @@ public partial class DesignerViewModel
 
     private readonly Core.Printers.UserPrinterStore _userPrinterStore;
 
-    public sealed record TextEncodingOption(TextEncodingMode Mode, string Label)
+    public sealed record TextEncodingOption(TextEncodingMode Mode, string LabelKey)
     {
+        public string Label => Localizer.T(LabelKey);
+
         public override string ToString() => Label;
     }
 
     public IReadOnlyList<TextEncodingOption> TextEncodings { get; } =
     [
-        new(TextEncodingMode.Utf8, "UTF-8 (^CI28, firmware x.14+)"),
-        new(TextEncodingMode.Legacy850, "Legacy CP850 (^CI0 + ^FH_, older printers)"),
+        new(TextEncodingMode.Utf8, "Opt.Encoding.Utf8"),
+        new(TextEncodingMode.Legacy850, "Opt.Encoding.Legacy850"),
     ];
 
     [ObservableProperty]
@@ -287,7 +290,7 @@ public partial class DesignerViewModel
         Core.Printers.PrinterProfile profile = id.ToProfile();
         Core.Printers.UserPrinterResult result = _userPrinterStore.Add(profile);
         RefreshPrinters(result.Entries, selectId: profile.Id);
-        Notify(result.Error ?? $"Saved printer profile '{profile.ModelName}' ({profile.Firmware}).");
+        Notify(result.Error ?? Localizer.F("Print.SavedProfileWithFw", profile.ModelName, profile.Firmware));
     }
 
     [RelayCommand]
@@ -296,7 +299,7 @@ public partial class DesignerViewModel
         string name = NewPrinterName.Trim();
         if (name.Length == 0)
         {
-            Notify("Enter a printer name first.");
+            Notify(Localizer.T("Print.PrinterNameRequired"));
             return;
         }
 
@@ -325,14 +328,14 @@ public partial class DesignerViewModel
         NewPrinterFirmware = string.Empty;
         NewPrinterOlderThan14 = false;
         RefreshPrinters(result.Entries, selectId: profile.Id);
-        Notify(result.Error ?? $"Saved printer profile '{profile.ModelName}'.");
+        Notify(result.Error ?? Localizer.F("Print.SavedProfile", profile.ModelName));
     }
 
     private void RemoveUserPrinter(Core.Printers.PrinterProfile profile)
     {
         Core.Printers.UserPrinterResult result = _userPrinterStore.Remove(profile.Id);
         RefreshPrinters(result.Entries);
-        Notify(result.Error ?? $"Removed printer profile '{profile.ModelName}'.");
+        Notify(result.Error ?? Localizer.F("Print.RemovedProfile", profile.ModelName));
     }
 
     private void RefreshPrinters(IReadOnlyList<Core.Printers.PrinterProfile> saved, string? selectId = null)
@@ -421,7 +424,7 @@ public partial class DesignerViewModel
             OnPropertyChanged();
             if (_settingsStore.Save(_settings) is { } error)
             {
-                Notify($"Could not save the setting: {error}");
+                Notify(Localizer.F("Status.CouldNotSaveSettings", error));
             }
         }
     }
@@ -463,7 +466,7 @@ public partial class DesignerViewModel
         {
             if (string.IsNullOrWhiteSpace(entry.DocumentPath) || entry.DocumentPath == "unsaved" || !File.Exists(entry.DocumentPath))
             {
-                throw new InvalidOperationException("No stored ZPL or existing source file is available for this entry.");
+                throw new InvalidOperationException(Localizer.T("Print.NoStoredZpl"));
             }
 
             zpl = entry.DocumentPath.EndsWith(".lfl", StringComparison.OrdinalIgnoreCase)
@@ -492,12 +495,12 @@ public partial class DesignerViewModel
         }
         else
         {
-            throw new PlatformNotSupportedException("Windows print queues require Windows.");
+            throw new PlatformNotSupportedException(Localizer.T("Print.WindowsOnly"));
         }
 
         int copies = Core.Printing.PrintLogStore.ExtractCopiesFromZpl(zpl);
         PrintLogs.Record("Reprint", entry.DocumentPath, entry.Printer, Math.Max(copies, entry.Copies), zpl, KeepPrintLogZpl);
-        return $"Reprinted to {entry.Printer}.";
+        return Localizer.F("Print.ReprintedTo", entry.Printer);
     }
 
     /// <summary>When enabled in the Print flyout, stamps a small corner "TEST" marker onto
@@ -520,7 +523,7 @@ public partial class DesignerViewModel
         }
         catch (Exception ex)
         {
-            NetworkPrinter.StatusText = $"Print failed: {ex.Message}";
+            NetworkPrinter.StatusText = Localizer.F("Print.Failed", ex.Message);
         }
         StatusText = NetworkPrinter.StatusText;
     }
@@ -547,27 +550,27 @@ public partial class DesignerViewModel
     {
         if (!OperatingSystem.IsWindows())
         {
-            StatusText = "Windows printing is only available on Windows";
+            StatusText = Localizer.T("Print.WindowsPrintOnly");
             return;
         }
 
         if (SelectedWindowsPrinter is not { Length: > 0 } name)
         {
-            StatusText = "Pick a Windows printer first";
+            StatusText = Localizer.T("Print.PickWindowsPrinter");
             return;
         }
 
         try
         {
-            StatusText = $"Spooling to {name}...";
+            StatusText = Localizer.F("Print.Spooling", name);
             PrintJobResult job = PrintJob.Build(Document, DateTime.Now, draftTestMark: IsTestPrint);
             await SendToWindowsPrinterAsync(name, job.Zpl);
             PrintLogs.Record("Designer", CurrentFilePath ?? "unsaved", name, job.Labels, job.Zpl, KeepPrintLogZpl);
-            StatusText = $"Sent to {name}{DescribeRun(job)}";
+            StatusText = Localizer.F("Print.SentTo", name, DescribeRun(job));
         }
         catch (Exception ex)
         {
-            StatusText = $"Print failed: {ex.Message}";
+            StatusText = Localizer.F("Print.Failed", ex.Message);
         }
     }
 
@@ -591,10 +594,11 @@ public partial class DesignerViewModel
     public string DescribeJob(PrintJobResult job)
     {
         ArgumentNullException.ThrowIfNull(job);
-        string labels = job.Labels == 1 ? "1 label" : $"{job.Labels} labels";
-        string blocks = CountBlocks(job.Zpl) == 1 ? "one block" : $"{CountBlocks(job.Zpl)} blocks";
-        string numbering = job.CountedByPrinter ? ", serialized by the printer" : string.Empty;
-        return $"{labels} in {blocks}{numbering}";
+        string labels = job.Labels == 1 ? Localizer.T("Print.LabelOne") : Localizer.F("Print.LabelMany", job.Labels);
+        int blockCount = CountBlocks(job.Zpl);
+        string blocks = blockCount == 1 ? Localizer.T("Print.BlockOne") : Localizer.F("Print.BlockMany", blockCount);
+        string numbering = job.CountedByPrinter ? Localizer.T("Print.SerializedByPrinter") : string.Empty;
+        return Localizer.F("Print.DescribeJob", labels, blocks, numbering);
     }
 
     private static int CountBlocks(string zpl)
@@ -618,17 +622,17 @@ public partial class DesignerViewModel
         }
 
         string capped = job.Labels < Document.Print.Copies
-            ? $", capped from {Document.Print.Copies}"
+            ? Localizer.F("Print.CappedFrom", Document.Print.Copies)
             : string.Empty;
-        string numbering = job.CountedByPrinter ? ", serialized by the printer" : string.Empty;
+        string numbering = job.CountedByPrinter ? Localizer.T("Print.SerializedByPrinter") : string.Empty;
 
         // A run that produced more than was asked for is not a bug and not a cap; it is
         // the web, and saying so is the difference between a surprise and a fact.
         int columns = Core.Model.AcrossLayout.Columns(Document);
         string across = columns > 1
-            ? $", {columns} across in {Core.Model.AcrossLayout.Rows(Document.Print.Copies, columns)} rows"
+            ? Localizer.F("Print.RunAcross", columns, Core.Model.AcrossLayout.Rows(Document.Print.Copies, columns))
             : string.Empty;
-        return $" ({job.Labels} labels{across}{numbering}{capped})";
+        return Localizer.F("Print.RunSummary", job.Labels, across, numbering, capped);
     }
 
     /// <summary>Guarded so the platform-specific spooler call has a Windows-only context;

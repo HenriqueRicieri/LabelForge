@@ -1,7 +1,8 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:loc="using:LabelForge.App.Localization"
         x:Class="LabelForge.App.Views.AboutWindow"
-        Title="About LabelForge"
+        Title="{loc:T About.Title}"
         Width="440" SizeToContent="Height"
         CanResize="False" CanMinimize="False" CanMaximize="False" ShowInTaskbar="False"
         WindowStartupLocation="CenterOwner"
@@ -16,18 +17,18 @@
             </StackPanel>
         </StackPanel>
         <TextBlock Margin="0,12,0,0" TextWrapping="Wrap" Opacity="0.85"
-                   Text="Visual designer for Zebra printer labels, with an offline ZPL viewer." />
+                   Text="{loc:T About.Desc1}" />
         <TextBlock TextWrapping="Wrap" Opacity="0.85"
-                   Text="Free and open source under the MIT License. Bundled components keep their own licenses." />
+                   Text="{loc:T About.Desc2}" />
         <StackPanel Margin="0,10,0,0" Spacing="6">
-            <Button Name="GitHubButton" Content="Source on GitHub" Click="OnGitHub"
+            <Button Name="GitHubButton" Content="{loc:T About.GitHub}" Click="OnGitHub"
                     HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" />
-            <Button Name="LicenseButton" Content="MIT License" Click="OnLicense"
+            <Button Name="LicenseButton" Content="{loc:T About.License}" Click="OnLicense"
                     HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" />
-            <Button Name="NoticesButton" Content="Third-party notices" Click="OnNotices"
+            <Button Name="NoticesButton" Content="{loc:T About.Notices}" Click="OnNotices"
                     HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" />
         </StackPanel>
-        <Button Name="CloseAboutButton" Content="Close" HorizontalAlignment="Right" MinWidth="88"
+        <Button Name="CloseAboutButton" Content="{loc:T Common.Close}" HorizontalAlignment="Right" MinWidth="88"
                 HorizontalContentAlignment="Center" Margin="0,14,0,0" IsCancel="True" IsDefault="True"
                 Click="OnClose" />
     </StackPanel>

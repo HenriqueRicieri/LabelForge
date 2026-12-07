@@ -10,6 +10,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using LabelForge.Ai;
 using LabelForge.Ai.Assistant;
+using LabelForge.App.Localization;
 using LabelForge.Core.Checks;
 using LabelForge.Core.Model;
 using LabelForge.Core.Rendering;
@@ -17,8 +18,10 @@ using LabelForge.Core.Settings;
 
 namespace LabelForge.App.ViewModels;
 
-public sealed record AiProviderOption(AiProviderKind Kind, string DisplayName)
+public sealed record AiProviderOption(AiProviderKind Kind, string LabelKey)
 {
+    public string DisplayName => Localizer.T(LabelKey);
+
     public override string ToString() => DisplayName;
 }
 
@@ -49,8 +52,8 @@ public sealed partial class AiAssistantViewModel : ViewModelBase, IDisposable
 
     public IReadOnlyList<AiProviderOption> Providers { get; } =
     [
-        new(AiProviderKind.Anthropic, "Anthropic (Claude)"),
-        new(AiProviderKind.OpenAiCompatible, "OpenAI-compatible"),
+        new(AiProviderKind.Anthropic, "Ai.Provider.Anthropic"),
+        new(AiProviderKind.OpenAiCompatible, "Ai.Provider.OpenAi"),
     ];
 
     public ObservableCollection<AiModelOption> AvailableModels { get; } = [];
@@ -127,8 +130,8 @@ public sealed partial class AiAssistantViewModel : ViewModelBase, IDisposable
     public bool ShowCustomEndpoint => SelectedProvider.Kind == AiProviderKind.OpenAiCompatible;
 
     public string ApiKeyStatusText => HasApiKey
-        ? $"Key saved for {AiModelCatalog.DisplayName(SelectedProvider.Kind)} (Windows DPAPI)."
-        : $"No API key saved for {AiModelCatalog.DisplayName(SelectedProvider.Kind)}.";
+        ? Localizer.F("Ai.KeySaved", AiModelCatalog.DisplayName(SelectedProvider.Kind))
+        : Localizer.F("Ai.KeyNotSaved", AiModelCatalog.DisplayName(SelectedProvider.Kind));
 
     public AssistantProposal? PendingProposal => _pendingProposal;
 
@@ -173,7 +176,15 @@ public sealed partial class AiAssistantViewModel : ViewModelBase, IDisposable
             _initializing = false;
         }
 
+        Localizer.Instance.LanguageChanged += OnLanguageChanged;
         RefreshDisclosure();
+    }
+
+    private void OnLanguageChanged(string _)
+    {
+        OnPropertyChanged(nameof(ApiKeyStatusText));
+        OnPropertyChanged(nameof(Providers));
+        OnPropertyChanged(nameof(SelectedProvider));
     }
 
     partial void OnSelectedProviderChanged(AiProviderOption value)
@@ -249,7 +260,7 @@ public sealed partial class AiAssistantViewModel : ViewModelBase, IDisposable
         if (_pendingProposal is not null)
         {
             ClearProposal();
-            StatusNote = "Pending assistant proposal was cleared because a different label was opened.";
+            StatusNote = Localizer.T("Ai.ProposalCleared");
         }
 
         RefreshDisclosure();
@@ -261,7 +272,7 @@ public sealed partial class AiAssistantViewModel : ViewModelBase, IDisposable
         string key = ApiKeyInput.Trim();
         if (string.IsNullOrEmpty(key))
         {
-            StatusNote = "Paste an API key before clicking Save key.";
+            StatusNote = Localizer.T("Ai.PasteKeyFirst");
             return;
         }
 
@@ -270,13 +281,13 @@ public sealed partial class AiAssistantViewModel : ViewModelBase, IDisposable
         ApiKeyInput = string.Empty;
         if (error is not null)
         {
-            StatusNote = $"Could not save API key: {error}";
+            StatusNote = Localizer.F("Ai.SaveKeyError", error);
             return;
         }
 
         HasApiKey = _secretStore.HasSecret(secretName);
         IsSettingsExpanded = false;
-        StatusNote = $"Saved API key for {AiModelCatalog.DisplayName(SelectedProvider.Kind)} using Windows DPAPI.";
+        StatusNote = Localizer.F("Ai.SaveKeySuccess", AiModelCatalog.DisplayName(SelectedProvider.Kind));
         OnPropertyChanged(nameof(ShowEmptyState));
         _notify(StatusNote);
     }
@@ -289,13 +300,13 @@ public sealed partial class AiAssistantViewModel : ViewModelBase, IDisposable
         ApiKeyInput = string.Empty;
         if (error is not null)
         {
-            StatusNote = $"Could not clear API key: {error}";
+            StatusNote = Localizer.F("Ai.ClearKeyError", error);
             return;
         }
 
         HasApiKey = false;
         IsSettingsExpanded = true;
-        StatusNote = $"Removed saved API key for {AiModelCatalog.DisplayName(SelectedProvider.Kind)}.";
+        StatusNote = Localizer.F("Ai.ClearKeySuccess", AiModelCatalog.DisplayName(SelectedProvider.Kind));
         OnPropertyChanged(nameof(ShowEmptyState));
         _notify(StatusNote);
     }
@@ -319,8 +330,8 @@ public sealed partial class AiAssistantViewModel : ViewModelBase, IDisposable
         {
             HasApiKey = false;
             IsSettingsExpanded = true;
-            StatusNote = $"API key is missing for {AiModelCatalog.DisplayName(SelectedProvider.Kind)}. Add your key in Assistant settings.";
-            Messages.Add(new AssistantChatEntry("Error", StatusNote, IsError: true));
+            StatusNote = Localizer.F("Ai.MissingKey", AiModelCatalog.DisplayName(SelectedProvider.Kind));
+            Messages.Add(new AssistantChatEntry(Localizer.T("Ai.RoleError"), StatusNote, IsError: true));
             OnPropertyChanged(nameof(ShowEmptyState));
             return;
         }
@@ -333,9 +344,9 @@ public sealed partial class AiAssistantViewModel : ViewModelBase, IDisposable
         bool includeImage = IncludeLabelImage;
         string? endpoint = string.IsNullOrWhiteSpace(CustomEndpoint) ? null : CustomEndpoint.Trim();
 
-        Messages.Add(new AssistantChatEntry("You", prompt));
+        Messages.Add(new AssistantChatEntry(Localizer.T("Ai.RoleYou"), prompt));
         PromptText = string.Empty;
-        StatusNote = $"Thinking ({modelId})...";
+        StatusNote = Localizer.F("Ai.Thinking", modelId);
         ClearProposal();
         IsBusy = true;
         OnPropertyChanged(nameof(ShowEmptyState));
@@ -362,40 +373,40 @@ public sealed partial class AiAssistantViewModel : ViewModelBase, IDisposable
 
             if (result.WasCancelled)
             {
-                StatusNote = "Assistant request cancelled.";
-                Messages.Add(new AssistantChatEntry("Assistant", StatusNote));
+                StatusNote = Localizer.T("Ai.Cancelled");
+                Messages.Add(new AssistantChatEntry(Localizer.T("Ai.RoleAssistant"), StatusNote));
                 return;
             }
 
             if (!result.Success)
             {
-                StatusNote = result.ErrorMessage ?? "Assistant request failed.";
-                Messages.Add(new AssistantChatEntry("Error", StatusNote, IsError: true));
+                StatusNote = result.ErrorMessage ?? Localizer.T("Ai.Failed");
+                Messages.Add(new AssistantChatEntry(Localizer.T("Ai.RoleError"), StatusNote, IsError: true));
                 return;
             }
 
             string meta = BuildTurnMeta(result);
-            Messages.Add(new AssistantChatEntry("Assistant", result.ReplyText, meta));
+            Messages.Add(new AssistantChatEntry(Localizer.T("Ai.RoleAssistant"), result.ReplyText, meta));
 
             if (result.Proposal is { } proposal)
             {
                 SetPendingProposal(proposal);
-                StatusNote = $"Proposed {proposal.Ops.Count} edit(s). Review before/after and click Apply or Discard.";
+                StatusNote = Localizer.F("Ai.ProposedEditsNote", proposal.Ops.Count);
             }
             else
             {
-                StatusNote = "Ready.";
+                StatusNote = Localizer.T("Ai.Ready");
             }
         }
         catch (OperationCanceledException)
         {
-            StatusNote = "Assistant request cancelled.";
-            Messages.Add(new AssistantChatEntry("Assistant", StatusNote));
+            StatusNote = Localizer.T("Ai.Cancelled");
+            Messages.Add(new AssistantChatEntry(Localizer.T("Ai.RoleAssistant"), StatusNote));
         }
         catch (Exception ex)
         {
             StatusNote = ex.Message;
-            Messages.Add(new AssistantChatEntry("Error", ex.Message, IsError: true));
+            Messages.Add(new AssistantChatEntry(Localizer.T("Ai.RoleError"), ex.Message, IsError: true));
         }
         finally
         {
@@ -436,13 +447,13 @@ public sealed partial class AiAssistantViewModel : ViewModelBase, IDisposable
         if (error is not null)
         {
             StatusNote = error;
-            Messages.Add(new AssistantChatEntry("Error", error, IsError: true));
+            Messages.Add(new AssistantChatEntry(Localizer.T("Ai.RoleError"), error, IsError: true));
             return;
         }
 
         int count = proposal.Ops.Count;
         ClearProposal();
-        StatusNote = $"Applied {count} proposed edit(s) in 1 undo step.";
+        StatusNote = Localizer.F("Ai.AppliedEdits", count);
         RefreshDisclosure();
         _notify(StatusNote);
     }
@@ -456,7 +467,7 @@ public sealed partial class AiAssistantViewModel : ViewModelBase, IDisposable
         }
 
         ClearProposal();
-        StatusNote = "Discarded proposed edits. Label was left unchanged.";
+        StatusNote = Localizer.T("Ai.DiscardedEdits");
         _notify(StatusNote);
     }
 
@@ -472,12 +483,12 @@ public sealed partial class AiAssistantViewModel : ViewModelBase, IDisposable
     {
         ClearProposal();
         _pendingProposal = proposal;
-        ProposalSummary = $"{proposal.Ops.Count} proposed edit(s)";
+        ProposalSummary = Localizer.F("Ai.ProposalSummary", proposal.Ops.Count);
         int errors = proposal.Findings.Count(f => f.Severity == FindingSeverity.Error);
         int warnings = proposal.Findings.Count(f => f.Severity == FindingSeverity.Warning);
         ProposalFindingsSummary = errors == 0 && warnings == 0
-            ? "Checks: 0 errors, 0 warnings"
-            : $"Checks: {errors} error(s), {warnings} warning(s)";
+            ? Localizer.T("Ai.ChecksClean")
+            : Localizer.F("Ai.ChecksCounts", errors, warnings);
 
         foreach (string summary in proposal.OpSummaries)
         {
@@ -534,12 +545,12 @@ public sealed partial class AiAssistantViewModel : ViewModelBase, IDisposable
         var parts = new List<string>();
         if (result.ToolCallsExecuted > 0)
         {
-            parts.Add($"{result.ToolCallsExecuted} tool call(s)");
+            parts.Add(Localizer.F("Ai.MetaToolCalls", result.ToolCallsExecuted));
         }
 
         if (result.InputTokens > 0 || result.OutputTokens > 0)
         {
-            parts.Add($"{result.InputTokens} in / {result.OutputTokens} out tokens");
+            parts.Add(Localizer.F("Ai.MetaTokens", result.InputTokens, result.OutputTokens));
         }
 
         return string.Join(" · ", parts);
@@ -558,6 +569,7 @@ public sealed partial class AiAssistantViewModel : ViewModelBase, IDisposable
 
     public void Dispose()
     {
+        Localizer.Instance.LanguageChanged -= OnLanguageChanged;
         CancelActiveTurn();
         _activeTurnCts?.Dispose();
         _activeTurnCts = null;

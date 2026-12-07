@@ -58,6 +58,10 @@ public sealed record UserSettings
     /// opt-in in-app assistant. Off by default so customer sample data stays redacted.</summary>
     public bool AiAssistantIncludeSampleValues { get; init; }
 
+    /// <summary>UI language preference ("auto", "en", "pt-BR", or "es"). "auto" follows the
+    /// OS UI language on desktop startup and falls back to English for other locales.</summary>
+    public string Language { get; init; } = "auto";
+
     /// <summary>True when a silent startup update check is enabled and at least 24 hours
     /// have elapsed since the previous check.</summary>
     public bool ShouldCheckForUpdatesAtStartup(DateTimeOffset nowUtc) =>

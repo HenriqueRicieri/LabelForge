@@ -13,6 +13,7 @@ using Avalonia.Media.Imaging;
 using Avalonia.Platform;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using LabelForge.App.Localization;
 using LabelForge.Core.Editing;
 using LabelForge.Core.Io;
 using LabelForge.Core.Model;
@@ -60,10 +61,10 @@ public partial class DesignerViewModel
         get
         {
             string size = NewMediaContinuous
-                ? FormattableString.Invariant($"{WidthCm:0.###} cm continuous")
+                ? Localizer.F("Media.SizeContinuous", WidthCm.ToString("0.###", CultureInfo.InvariantCulture))
                 : FormattableString.Invariant($"{WidthCm:0.###} x {HeightCm:0.###} cm");
             int columns = Core.Model.AcrossLayout.Columns(Document);
-            return columns > 1 ? $"{size}, {columns} across" : size;
+            return columns > 1 ? Localizer.F("Media.SizeAcross", size, columns) : size;
         }
     }
 
@@ -185,7 +186,9 @@ public partial class DesignerViewModel
 
             int total = catalog.Fields.Count + catalog.Functions.Count;
             int shown = FilteredCatalogItems.Count;
-            return shown == total ? $"{total} items" : $"{shown} of {total} items";
+            return shown == total
+                ? Localizer.F("Catalog.ItemsAll", total)
+                : Localizer.F("Catalog.ItemsFiltered", shown, total);
         }
     }
 
@@ -245,7 +248,7 @@ public partial class DesignerViewModel
         Selection.Set(element);
         RecordUndo();
         ScheduleRender();
-        Notify($"Added {item.DisplayName}");
+        Notify(Localizer.F("Catalog.Added", item.DisplayName));
     }
 
     /// <summary>Appends a catalog marker to the currently selected text or barcode element.</summary>
@@ -288,7 +291,7 @@ public partial class DesignerViewModel
         SelectionProperties?.Refresh();
         RecordUndo($"catalog-insert:{target.Id}");
         ScheduleRender();
-        Notify($"Inserted {item.DisplayName}");
+        Notify(Localizer.F("Catalog.Inserted", item.DisplayName));
     }
 
     private static void AppendCatalogItems(
@@ -314,7 +317,7 @@ public partial class DesignerViewModel
             target.Add(new FieldSuggestionItem(
                 fn.Marker(syntax),
                 fn.ToString(),
-                "Script macro",
+                Localizer.T("Catalog.ScriptMacro"),
                 IsModifier: false,
                 IsFunction: true));
         }
@@ -357,7 +360,7 @@ public partial class DesignerViewModel
 
         if (result.Error is not null)
         {
-            Notify($"Could not save the catalog: {result.Error}");
+            Notify(Localizer.F("Catalog.CouldNotSave", result.Error));
             return;
         }
 
@@ -370,7 +373,7 @@ public partial class DesignerViewModel
         _restoring = false;
         RecordUndo("doc-catalog");
         ScheduleRender();
-        Notify($"Imported {read.Describe()} as \"{name}\"");
+        Notify(Localizer.F("Catalog.ImportedAs", read.Describe(), name));
     }
 
     /// <summary>Name to save the next import under; empty means "use the file's name".</summary>
@@ -382,8 +385,8 @@ public partial class DesignerViewModel
         Core.Fields.FieldCatalogResult result = _fieldCatalogStore.Remove(catalog.Name);
         ApplyFieldCatalogs(result.Catalogs);
         StatusText = result.Error is null
-            ? $"Removed the catalog \"{catalog.Name}\""
-            : $"Could not update the catalogs file: {result.Error}";
+            ? Localizer.F("Catalog.Removed", catalog.Name)
+            : Localizer.F("Catalog.UpdateError", result.Error);
         ScheduleRender();
     }
 
@@ -453,7 +456,7 @@ public partial class DesignerViewModel
     public bool HasFixedLength => !Document.IsContinuous;
 
     public string LengthHint => Document.IsContinuous
-        ? "Measured from the content"
+        ? Localizer.T("Media.LengthMeasured")
         : string.Empty;
 
     /// <summary>Markers this label uses that its field catalog does not list. Shown
@@ -503,8 +506,8 @@ public partial class DesignerViewModel
                 RecordUndo("doc-grid");
                 ScheduleRender();
                 Notify(value <= 0
-                    ? "Grid off"
-                    : FormattableString.Invariant($"Grid at {value / 10:0.###} cm; drags snap to it"));
+                    ? Localizer.T("Media.GridOff")
+                    : Localizer.F("Media.GridAt", (value / 10).ToString("0.###", CultureInfo.InvariantCulture)));
             }
         }
     }
@@ -605,16 +608,19 @@ public partial class DesignerViewModel
             int columns = Core.Model.AcrossLayout.Columns(Document);
             if (columns <= 1)
             {
-                return "One label across the web";
+                return Localizer.T("Media.AcrossOne");
             }
 
             int rows = Core.Model.AcrossLayout.Rows(Document.Print.Copies, columns);
             int labels = Core.Model.AcrossLayout.LabelsInRows(rows, columns);
             string web = FormattableString.Invariant($"{Document.WebWidthMm / 10:0.###}");
-            string copies = Document.Print.Copies == 1 ? "1 copy" : $"{Document.Print.Copies} copies";
-            string pulls = rows == 1 ? "1 row" : $"{rows} rows";
-            return $"{columns} across: {web} cm of web, "
-                + $"{copies} prints {labels} labels in {pulls}";
+            string copies = Document.Print.Copies == 1
+                ? Localizer.T("Media.CopyOne")
+                : Localizer.F("Media.CopyMany", Document.Print.Copies);
+            string pulls = rows == 1
+                ? Localizer.T("Media.RowOne")
+                : Localizer.F("Media.RowMany", rows);
+            return Localizer.F("Media.AcrossHint", columns, web, copies, labels, pulls);
         }
     }
 
@@ -709,13 +715,12 @@ public partial class DesignerViewModel
         UpdatePrinterWarning();
         RecordUndo();
         ScheduleRender();
-        string kind = value.IsUserDefined ? "my media" : "media";
+        string kind = value.IsUserDefined ? Localizer.T("Media.KindUser") : Localizer.T("Media.KindCatalog");
         StatusText = value.Continuous
-            ? FormattableString.Invariant(
-                $"Applied {kind} {value.PartNumber}: continuous {value.WidthMm / 10:0.###} cm roll, the length now follows the content")
+            ? Localizer.F("Media.AppliedContinuous", kind, value.PartNumber, (value.WidthMm / 10).ToString("0.###", CultureInfo.InvariantCulture))
             : value.Across > 1
-                ? $"Applied {kind} {value.PartNumber} ({value.DisplaySizeCm}), {value.Across} across the web"
-                : $"Applied {kind} {value.PartNumber} ({value.DisplaySizeCm})";
+                ? Localizer.F("Media.AppliedAcross", kind, value.PartNumber, value.DisplaySizeCm, value.Across)
+                : Localizer.F("Media.Applied", kind, value.PartNumber, value.DisplaySizeCm);
     }
 
     /// <summary>Saves the label's current size as one of the user's own media. Presets
@@ -726,7 +731,7 @@ public partial class DesignerViewModel
         string name = NewMediaName.Trim();
         if (name.Length == 0)
         {
-            StatusText = "Name the media before saving it";
+            StatusText = Localizer.T("Media.NameRequired");
             return;
         }
 
@@ -751,8 +756,8 @@ public partial class DesignerViewModel
         // A failed write still leaves a usable preset in this session; say which it is
         // rather than reporting a success the next start would contradict.
         StatusText = result.Error is null
-            ? $"Saved my media {name} ({media.DisplaySizeCm})"
-            : $"Saved for this session only, the presets file could not be written: {result.Error}";
+            ? Localizer.F("Media.Saved", name, media.DisplaySizeCm)
+            : Localizer.F("Media.SavedSessionOnly", result.Error);
     }
 
     private void RemoveUserMedia(Core.Media.StockMedia media)
@@ -765,8 +770,8 @@ public partial class DesignerViewModel
 
         ApplyUserMedia(result.Entries);
         StatusText = result.Error is null
-            ? $"Removed my media {media.PartNumber}"
-            : $"Could not update the presets file: {result.Error}";
+            ? Localizer.F("Media.Removed", media.PartNumber)
+            : Localizer.F("Media.PresetsUpdateError", result.Error);
     }
 
     private void ApplyUserMedia(IReadOnlyList<Core.Media.StockMedia> presets)

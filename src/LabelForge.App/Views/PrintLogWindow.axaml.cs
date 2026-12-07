@@ -4,6 +4,7 @@ using System.IO;
 using System.Threading.Tasks;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
+using LabelForge.App.Localization;
 using LabelForge.App.ViewModels;
 using LabelForge.Core.Printing;
 
@@ -39,8 +40,8 @@ public partial class PrintLogWindow : Window
         IReadOnlyList<PrintLogEntry> entries = _designer.PrintLogs.ReadEntries();
         EntriesList.ItemsSource = entries;
         StatusLabel.Text = entries.Count == 0
-            ? "No print jobs logged yet."
-            : $"{entries.Count} job(s) logged at {_designer.PrintLogs.FilePath}";
+            ? Localizer.T("PrintLog.Empty")
+            : Localizer.F("PrintLog.CountAt", entries.Count, _designer.PrintLogs.FilePath);
         UpdateButtons();
     }
 
@@ -84,7 +85,7 @@ public partial class PrintLogWindow : Window
         }
         else
         {
-            StatusLabel.Text = "Could not open the logged document.";
+            StatusLabel.Text = Localizer.T("PrintLog.OpenFailed");
         }
     }
 
@@ -96,7 +97,7 @@ public partial class PrintLogWindow : Window
         }
 
         ReprintButton.IsEnabled = false;
-        StatusLabel.Text = $"Reprinting to {entry.Printer}...";
+        StatusLabel.Text = Localizer.F("PrintLog.Reprinting", entry.Printer);
         try
         {
             string message = await _designer.ReprintLogEntryAsync(entry);
@@ -105,7 +106,7 @@ public partial class PrintLogWindow : Window
         }
         catch (Exception ex)
         {
-            StatusLabel.Text = $"Reprint failed: {ex.Message}";
+            StatusLabel.Text = Localizer.F("PrintLog.ReprintFailed", ex.Message);
             UpdateButtons();
         }
     }

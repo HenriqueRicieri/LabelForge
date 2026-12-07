@@ -1,6 +1,7 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="using:LabelForge.App.ViewModels"
+        xmlns:loc="using:LabelForge.App.Localization"
         x:Class="LabelForge.App.Views.StartWindow"
         x:DataType="vm:StartScreenViewModel"
         Title="LabelForge"
@@ -10,26 +11,26 @@
         Background="{DynamicResource AppPanelBackground}">
 
     <DockPanel Margin="20,16,20,14">
-        <TextBlock DockPanel.Dock="Top" Text="Start" FontSize="20" FontWeight="SemiBold" Margin="0,0,0,12" />
+        <TextBlock DockPanel.Dock="Top" Text="{loc:T Start.Heading}" FontSize="20" FontWeight="SemiBold" Margin="0,0,0,12" />
 
         <Grid DockPanel.Dock="Bottom" ColumnDefinitions="*,Auto" Margin="0,12,0,0">
-            <CheckBox Name="ShowAtStartupInput" Content="Show this at startup"
+            <CheckBox Name="ShowAtStartupInput" Content="{loc:T Start.ShowAtStartup}"
                       IsChecked="{Binding ShowAtStartup, Mode=TwoWay}" VerticalAlignment="Center"
-                      ToolTip.Tip="Reopen it any time from File &gt; Start Screen" />
-            <Button Grid.Column="1" Name="CloseStartButton" Content="Close" Click="OnClose" IsCancel="True" MinWidth="88"
+                      ToolTip.Tip="{loc:T Start.ShowAtStartup.Tip}" />
+            <Button Grid.Column="1" Name="CloseStartButton" Content="{loc:T Common.Close}" Click="OnClose" IsCancel="True" MinWidth="88"
                     HorizontalContentAlignment="Center" />
         </Grid>
 
         <Grid ColumnDefinitions="250,24,*">
             <Grid RowDefinitions="Auto,Auto,Auto,Auto,*">
-                <Button Name="NewBlankButton" Classes="accent" Content="New blank label" IsDefault="True"
+                <Button Name="NewBlankButton" Classes="accent" Content="{loc:T Start.NewBlank}" IsDefault="True"
                         HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Padding="8,8"
                         Click="OnBlank" />
-                <Button Grid.Row="1" Name="OpenLabelButton" Content="Open label..." Margin="0,8,0,0"
+                <Button Grid.Row="1" Name="OpenLabelButton" Content="{loc:T Start.OpenLabel}" Margin="0,8,0,0"
                         HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Padding="8,8"
                         Click="OnOpen" />
-                <TextBlock Grid.Row="2" Text="Recent" FontWeight="SemiBold" Margin="0,20,0,6" />
-                <TextBlock Grid.Row="3" Text="No recent labels yet." Opacity="0.6" FontSize="12"
+                <TextBlock Grid.Row="2" Text="{loc:T Start.Recent}" FontWeight="SemiBold" Margin="0,20,0,6" />
+                <TextBlock Grid.Row="3" Text="{loc:T Start.NoRecent}" Opacity="0.6" FontSize="12"
                            IsVisible="{Binding !HasRecent}" />
                 <ScrollViewer Grid.Row="4" HorizontalScrollBarVisibility="Disabled">
                     <ItemsControl Name="RecentList" ItemsSource="{Binding Recent}">
@@ -50,7 +51,7 @@
             </Grid>
 
             <DockPanel Grid.Column="2">
-                <TextBlock DockPanel.Dock="Top" Text="Start from a sample" FontWeight="SemiBold" Margin="0,0,0,6" />
+                <TextBlock DockPanel.Dock="Top" Text="{loc:T Start.FromSample}" FontWeight="SemiBold" Margin="0,0,0,6" />
                 <TextBlock DockPanel.Dock="Top" Text="{Binding Gallery.DensityText}" Opacity="0.6" FontSize="11"
                            TextWrapping="Wrap" Margin="0,0,0,8" />
                 <ScrollViewer HorizontalScrollBarVisibility="Disabled">

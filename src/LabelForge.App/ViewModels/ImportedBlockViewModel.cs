@@ -1,3 +1,5 @@
+using LabelForge.App.Localization;
+
 namespace LabelForge.App.ViewModels;
 
 /// <summary>
@@ -14,11 +16,11 @@ public sealed record ImportedBlockViewModel(int Index, int ElementCount)
     {
         string what = ElementCount switch
         {
-            0 => "empty",
-            1 => "1 element",
-            _ => $"{ElementCount} elements",
+            0 => Localizer.T("Import.Empty"),
+            1 => Localizer.T("Import.ElemOne"),
+            _ => Localizer.F("Import.ElemMany", ElementCount),
         };
 
-        return $"Label {Index + 1} ({what})";
+        return Localizer.F("Import.BlockLabel", Index + 1, what);
     }
 }

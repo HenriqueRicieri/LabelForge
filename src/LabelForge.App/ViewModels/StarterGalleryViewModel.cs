@@ -5,6 +5,7 @@ using System.Linq;
 using System.Threading.Tasks;
 using Avalonia.Media.Imaging;
 using CommunityToolkit.Mvvm.ComponentModel;
+using LabelForge.App.Localization;
 using LabelForge.Core.Model;
 using LabelForge.Core.Rendering;
 using LabelForge.Core.Starters;
@@ -72,8 +73,8 @@ public sealed partial class StarterGalleryViewModel : ViewModelBase
         {
             DensityOption? density = DensityOption.Standard.FirstOrDefault(d => d.Dpmm == _dpmm);
             return density is null
-                ? $"Drawn at {_dpmm} dots per mm, the density the designer is set to."
-                : $"Drawn at {density.Dpi} dpi, the density the designer is set to.";
+                ? Localizer.F("Starter.DensityDpmm", _dpmm)
+                : Localizer.F("Starter.DensityDpi", density.Dpi);
         }
     }
 

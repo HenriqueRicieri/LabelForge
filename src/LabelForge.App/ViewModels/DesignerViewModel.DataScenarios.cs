@@ -5,6 +5,7 @@ using System.IO;
 using System.Linq;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using LabelForge.App.Localization;
 using LabelForge.Core.Checks;
 using LabelForge.Core.Model;
 using LabelForge.Core.Templating;
@@ -20,11 +21,11 @@ public sealed class CsvIssueRowViewModel(CsvRowResult row)
 
     public bool HasErrors { get; } = row.HasErrors;
 
-    public string SeverityBadge => HasErrors ? "ERR" : "WARN";
+    public string SeverityBadge => HasErrors ? Localizer.T("Preflight.BadgeErr") : Localizer.T("Preflight.BadgeWarn");
 
     public string BadgeBackground => HasErrors ? "#DC2626" : "#D97706";
 
-    public string Header => $"Record {RecordIndex} (line {LineNumber})";
+    public string Header => Localizer.F("Csv.RecordHeader", RecordIndex, LineNumber);
 
     public string Summary { get; } = BuildSummary(row);
 
@@ -77,8 +78,8 @@ public partial class DesignerViewModel
     public bool CanNextCsvRecord => _csvTable is { Rows.Count: > 0 } && _csvRecordIndex + 1 < _csvTable.Rows.Count;
 
     public string CsvRecordLabel => _csvTable is { Rows.Count: > 0 } && _csvRecordIndex >= 0
-        ? $"Record {_csvRecordIndex + 1} / {_csvTable.Rows.Count}"
-        : "No CSV loaded";
+        ? Localizer.F("Csv.RecordOf", _csvRecordIndex + 1, _csvTable.Rows.Count)
+        : Localizer.T("Csv.NoCsvLoaded");
 
     /// <summary>Active CSV record values overriding preview rendering, or null when no CSV is active.</summary>
     public IReadOnlyDictionary<string, string>? ActiveCsvValues =>
@@ -98,7 +99,7 @@ public partial class DesignerViewModel
         }
         catch (Exception ex)
         {
-            Notify($"Could not load CSV: {ex.Message}");
+            Notify(Localizer.F("Csv.LoadError", ex.Message));
             return false;
         }
     }
@@ -114,7 +115,7 @@ public partial class DesignerViewModel
         }
         catch (Exception ex)
         {
-            Notify($"Could not parse CSV: {ex.Message}");
+            Notify(Localizer.F("Csv.ParseError", ex.Message));
             return false;
         }
     }
@@ -123,7 +124,7 @@ public partial class DesignerViewModel
     {
         if (table.Rows.Count == 0)
         {
-            Notify("CSV contains no data rows.");
+            Notify(Localizer.T("Csv.NoRows"));
             return false;
         }
 
@@ -211,15 +212,15 @@ public partial class DesignerViewModel
         }
 
         CsvCheckSummary = badCount == 0
-            ? $"All {results.Count} row(s) passed."
-            : $"{badCount} of {results.Count} row(s) need attention (click a row to preview).";
+            ? Localizer.F("Csv.AllPassed", results.Count)
+            : Localizer.F("Csv.RowsNeedAttention", badCount, results.Count);
     }
 
     [RelayCommand]
     private void SaveSampleScenario()
     {
         string name = string.IsNullOrWhiteSpace(NewScenarioName)
-            ? $"Scenario {SampleScenarioNames.Count + 1}"
+            ? Localizer.F("Scenario.DefaultName", SampleScenarioNames.Count + 1)
             : NewScenarioName.Trim();
 
         List<SampleScenario> list = Document.GetOrCreateSampleScenarios();
@@ -237,7 +238,7 @@ public partial class DesignerViewModel
         NewScenarioName = string.Empty;
         RefreshSampleScenarios(selectName: name);
         RecordUndo($"scenario.save.{name}");
-        Notify($"Saved test-data scenario '{name}'.");
+        Notify(Localizer.F("Scenario.Saved", name));
     }
 
     [RelayCommand]
@@ -266,7 +267,7 @@ public partial class DesignerViewModel
         RefreshVariables();
         RecordUndo($"scenario.apply.{found.Name}");
         ScheduleRender();
-        Notify($"Applied scenario '{found.Name}'.");
+        Notify(Localizer.F("Scenario.Applied", found.Name));
     }
 
     [RelayCommand]
@@ -288,7 +289,7 @@ public partial class DesignerViewModel
         list.RemoveAt(idx);
         RefreshSampleScenarios();
         RecordUndo($"scenario.delete.{removed}");
-        Notify($"Deleted scenario '{removed}'.");
+        Notify(Localizer.F("Scenario.Deleted", removed));
     }
 
     private void RefreshSampleScenarios(string? selectName = null)

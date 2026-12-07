@@ -13,6 +13,7 @@ using Avalonia.Media.Imaging;
 using Avalonia.Platform;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using LabelForge.App.Localization;
 using LabelForge.Core.Editing;
 using LabelForge.Core.Io;
 using LabelForge.Core.Model;
@@ -38,9 +39,7 @@ public partial class DesignerViewModel
 
     public bool HasOutline => Outline.Count > 0;
 
-    public string OutlineHeader => Outline.Count == 1
-        ? "Elements (1)"
-        : $"Elements ({Outline.Count})";
+    public string OutlineHeader => Localizer.F("Outline.Header", Outline.Count);
 
     [ObservableProperty]
     public partial string OutlineFindText { get; set; } = string.Empty;
@@ -101,7 +100,7 @@ public partial class DesignerViewModel
             .ToArray();
         if (matches.Length == 0)
         {
-            OutlineFindStatus = "No matches";
+            OutlineFindStatus = Localizer.T("Outline.NoMatches");
             return;
         }
 
@@ -125,8 +124,8 @@ public partial class DesignerViewModel
             .ToArray();
         int current = Array.IndexOf(matches, SelectedOutlineRow);
         OutlineFindStatus = matches.Length == 0
-            ? "No matches"
-            : current >= 0 ? $"{current + 1}/{matches.Length}" : $"{matches.Length} matches";
+            ? Localizer.T("Outline.NoMatches")
+            : current >= 0 ? $"{current + 1}/{matches.Length}" : Localizer.F("Outline.Matches", matches.Length);
     }
 
     private static bool OutlineMatches(ElementOutlineViewModel row, string query)
@@ -274,20 +273,24 @@ public partial class DesignerViewModel
             var parts = new List<string>(3);
             if (ErrorFindingCount > 0)
             {
-                parts.Add(ErrorFindingCount == 1 ? "1 error" : $"{ErrorFindingCount} errors");
+                parts.Add(ErrorFindingCount == 1
+                    ? Localizer.T("Preflight.ErrorOne")
+                    : Localizer.F("Preflight.ErrorMany", ErrorFindingCount));
             }
 
             if (WarningFindingCount > 0)
             {
-                parts.Add(WarningFindingCount == 1 ? "1 warning" : $"{WarningFindingCount} warnings");
+                parts.Add(WarningFindingCount == 1
+                    ? Localizer.T("Preflight.WarnOne")
+                    : Localizer.F("Preflight.WarnMany", WarningFindingCount));
             }
 
             if (InfoFindingCount > 0)
             {
-                parts.Add($"{InfoFindingCount} info");
+                parts.Add(Localizer.F("Preflight.Info", InfoFindingCount));
             }
 
-            return parts.Count > 0 ? string.Join(" · ", parts) : "Preflight OK";
+            return parts.Count > 0 ? string.Join(" · ", parts) : Localizer.T("Preflight.Ok");
         }
     }
 
@@ -409,7 +412,7 @@ public partial class DesignerViewModel
                     openGroup = id;
                     int count = Groups.Members(Document, element).Count;
                     Outline.Add(new ElementOutlineViewModel(
-                        element, $"Group of {count}", OnOutlineEdited, isGroupHeader: true));
+                        element, Localizer.F("Outline.GroupOf", count), OnOutlineEdited, isGroupHeader: true));
                 }
                 else if (element.GroupId is null)
                 {

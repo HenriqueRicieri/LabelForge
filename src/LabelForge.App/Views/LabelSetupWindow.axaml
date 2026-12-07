@@ -1,8 +1,9 @@
 ﻿<Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="using:LabelForge.App.ViewModels"
+        xmlns:loc="using:LabelForge.App.Localization"
         x:Class="LabelForge.App.Views.LabelSetupWindow" x:DataType="vm:DesignerViewModel"
-        Title="Label setup" Width="700" Height="620" WindowStartupLocation="CenterOwner"
+        Title="{loc:T Setup.Title}" Width="700" Height="620" WindowStartupLocation="CenterOwner"
         Background="{DynamicResource AppPanelBackground}">
     <Window.Styles>
         <Style Selector="TextBlock"><Setter Property="TextWrapping" Value="Wrap" /></Style>
@@ -10,43 +11,43 @@
     <Grid RowDefinitions="*,Auto" Margin="20">
         <ScrollViewer Name="SetupScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
             <StackPanel Spacing="8" Margin="0,0,12,0">
-                <TextBlock Text="Media" FontSize="18" FontWeight="SemiBold" />
+                <TextBlock Text="{loc:T Setup.Media}" FontSize="18" FontWeight="SemiBold" />
                 <AutoCompleteBox x:Name="MediaBox" HorizontalAlignment="Stretch"
-                                 PlaceholderText="Search by part number, material or size"
+                                 PlaceholderText="{loc:T Setup.MediaSearchPlaceholder}"
                                  ItemsSource="{Binding MediaCatalog}"
                                  SelectedItem="{Binding SelectedMedia}"
                                  FilterMode="Custom"
                                  MinimumPrefixLength="2" />
-                <Button Content="My media..."
-                        ToolTip.Tip="Save the current label size as your own media, for stock the Zebra catalog does not list">
+                <Button Content="{loc:T Setup.MyMedia}"
+                        ToolTip.Tip="{loc:T Setup.MyMedia.Tip}">
                     <Button.Flyout>
                         <Flyout Placement="Bottom">
                             <StackPanel Spacing="6" Width="270">
-                                <TextBlock Text="Save this size as my media" FontWeight="SemiBold" FontSize="12" />
+                                <TextBlock Text="{loc:T Setup.SaveMyMediaHeading}" FontWeight="SemiBold" FontSize="12" />
                                 <TextBlock Text="{Binding NewMediaSizeText}" FontSize="12" Opacity="0.7" />
-                                <TextBlock Text="Name" FontSize="12" Opacity="0.8" />
+                                <TextBlock Text="{loc:T Prop.Name}" FontSize="12" Opacity="0.8" />
                                 <TextBox Text="{Binding NewMediaName}" PlaceholderText="Shipping 5 x 3 cm" />
-                                <TextBlock Text="Material (optional)" FontSize="12" Opacity="0.8" />
+                                <TextBlock Text="{loc:T Setup.MaterialOptional}" FontSize="12" Opacity="0.8" />
                                 <TextBox Text="{Binding NewMediaMaterial}" PlaceholderText="Couche, termico, BOPP" />
-                                <TextBlock Text="Corner radius (cm)"
+                                <TextBlock Text="{loc:T Setup.CornerRadiusCm}"
                                            FontSize="12" Opacity="0.8" TextWrapping="Wrap" />
                                 <NumericUpDown Value="{Binding NewMediaRadiusCm}" Minimum="0" Maximum="2"
                                                Increment="0.05" FormatString="0.###" />
-                                <CheckBox Content="Continuous roll" FontSize="12"
+                                <CheckBox Content="{loc:T Setup.ContinuousRoll}" FontSize="12"
                                           IsChecked="{Binding NewMediaContinuous}" />
-                                <Button Content="Save" HorizontalAlignment="Stretch"
+                                <Button Content="{loc:T Common.Save}" HorizontalAlignment="Stretch"
                                         Command="{Binding SaveUserMediaCommand}" />
 
                                 <Rectangle Height="1" Fill="{DynamicResource AppSeparator}" Margin="0,6" />
-                                <TextBlock Text="My media" FontWeight="SemiBold" FontSize="12" />
-                                <TextBlock Text="Nothing saved yet. Set the width and height, then save them under a name."
+                                <TextBlock Text="{loc:T Setup.MyMediaHeading}" FontWeight="SemiBold" FontSize="12" />
+                                <TextBlock Text="{loc:T Setup.NoUserMedia}"
                                            IsVisible="{Binding !HasUserMedia}"
                                            FontSize="11" Opacity="0.6" TextWrapping="Wrap" />
                                 <ItemsControl ItemsSource="{Binding UserMedia}">
                                     <ItemsControl.ItemTemplate>
                                         <DataTemplate DataType="vm:UserMediaEntryViewModel">
                                             <DockPanel Margin="0,2">
-                                                <Button DockPanel.Dock="Right" Content="Remove"
+                                                <Button DockPanel.Dock="Right" Content="{loc:T Common.Remove}"
                                                         FontSize="11" Padding="6,2"
                                                         Command="{Binding RemoveCommand}" />
                                                 <TextBlock Text="{Binding Display}" VerticalAlignment="Center"
@@ -63,82 +64,82 @@
                 <Separator Margin="0,10,0,12" />
                 <WrapPanel>
                     <StackPanel Width="288" Margin="0,0,12,0" Spacing="8">
-                        <TextBlock Text="Label size" FontSize="17" FontWeight="SemiBold" />
-                        <TextBlock Text="Width (cm)" />
+                        <TextBlock Text="{loc:T Setup.LabelSize}" FontSize="17" FontWeight="SemiBold" />
+                        <TextBlock Text="{loc:T Setup.WidthCm}" />
                         <NumericUpDown Name="LabelWidthInput" Value="{Binding WidthCm}" Minimum="0.5" Maximum="60"
                                        Increment="0.1" FormatString="0.###" />
-                        <TextBlock Text="Height (cm)" />
+                        <TextBlock Text="{loc:T Setup.HeightCm}" />
                         <NumericUpDown Name="LabelHeightInput" Value="{Binding HeightCm}" Minimum="0.5" Maximum="100"
                                        Increment="0.1" FormatString="0.###"
                                        IsEnabled="{Binding HasFixedLength}"
                                        ToolTip.Tip="{Binding LengthHint}" />
-                        <CheckBox Content="Continuous roll" IsChecked="{Binding IsContinuous}"
-                                  ToolTip.Tip="Stock with no gaps or die cuts. The label becomes as long as its content." />
-                        <TextBlock Text="Gap after label (cm)"
+                        <CheckBox Content="{loc:T Setup.ContinuousRoll}" IsChecked="{Binding IsContinuous}"
+                                  ToolTip.Tip="{loc:T Setup.Continuous.Tip}" />
+                        <TextBlock Text="{loc:T Setup.GapAfterLabel}"
                                    IsVisible="{Binding IsContinuous}"
-                                   ToolTip.Tip="Blank stock after the last ink, before the next label starts." />
+                                   ToolTip.Tip="{loc:T Setup.GapAfterLabel.Tip}" />
                         <NumericUpDown Value="{Binding ContinuousMarginCm}" Minimum="0" Maximum="5"
                                        Increment="0.05" FormatString="0.###"
                                        IsVisible="{Binding IsContinuous}" />
-                        <TextBlock Text="Corner radius (cm)"
+                        <TextBlock Text="{loc:T Setup.CornerRadiusCm}"
                                    IsVisible="{Binding HasFixedLength}"
-                                   ToolTip.Tip="Shapes the canvas and exported PDF to match a die-cut label. It does not change the ZPL." />
+                                   ToolTip.Tip="{loc:T Setup.CornerRadius.Tip}" />
                         <NumericUpDown Value="{Binding CornerRadiusCm}" Minimum="0" Maximum="5"
                                        Increment="0.05" FormatString="0.###"
                                        IsVisible="{Binding HasFixedLength}" />
                     </StackPanel>
 
                     <StackPanel Width="288" Spacing="8">
-                        <TextBlock Text="Roll layout" FontSize="17" FontWeight="SemiBold" />
-                        <TextBlock Text="Labels across"
-                                   ToolTip.Tip="How many labels sit side by side on the roll. The design remains one label." />
+                        <TextBlock Text="{loc:T Setup.RollLayout}" FontSize="17" FontWeight="SemiBold" />
+                        <TextBlock Text="{loc:T Setup.LabelsAcross}"
+                                   ToolTip.Tip="{loc:T Setup.LabelsAcross.Tip}" />
                         <NumericUpDown Value="{Binding LabelsAcross}" Minimum="1" Maximum="20"
                                        Increment="1" FormatString="0" ToolTip.Tip="{Binding AcrossHint}" />
-                        <TextBlock Text="Gap between columns (cm)"
+                        <TextBlock Text="{loc:T Setup.GapBetweenColumns}"
                                    IsVisible="{Binding IsMultiAcross}"
-                                   ToolTip.Tip="Liner between labels that sit side by side." />
+                                   ToolTip.Tip="{loc:T Setup.GapBetweenColumns.Tip}" />
                         <NumericUpDown Value="{Binding AcrossGapCm}" Minimum="0" Maximum="5"
                                        Increment="0.05" FormatString="0.###"
                                        IsVisible="{Binding IsMultiAcross}" />
 
                         <Separator Margin="0,10,0,8" />
-                        <TextBlock Text="Printer" FontSize="17" FontWeight="SemiBold" />
-                        <TextBlock Text="Density" />
+                        <TextBlock Text="{loc:T Setup.Printer}" FontSize="17" FontWeight="SemiBold" />
+                        <TextBlock Text="{loc:T Setup.Density}" />
                         <ComboBox Name="DensityInput" ItemsSource="{Binding Densities}"
                                   SelectedItem="{Binding SelectedDensity}" HorizontalAlignment="Stretch" />
-                        <TextBlock Text="Printer profile" />
+                        <TextBlock Text="{loc:T Setup.PrinterProfile}" />
                         <ComboBox Name="PrinterInput" ItemsSource="{Binding Printers}"
                                   SelectedItem="{Binding SelectedPrinter}" HorizontalAlignment="Stretch"
-                                  ToolTip.Tip="Selecting a printer adopts its density and checks the label against the print head and firmware." />
-                        <Button Content="My printers..." HorizontalAlignment="Left"
-                                ToolTip.Tip="Save a printer profile with firmware version (for Windows queues or local printers)">
+                                  ToolTip.Tip="{loc:T Setup.PrinterProfile.Tip}" />
+                        <Button Content="{loc:T Setup.MyPrinters}" HorizontalAlignment="Left"
+                                ToolTip.Tip="{loc:T Setup.MyPrinters.Tip}">
                             <Button.Flyout>
                                 <Flyout Placement="Bottom">
                                     <StackPanel Spacing="6" Width="270">
-                                        <TextBlock Text="Save printer profile" FontWeight="SemiBold" FontSize="12" />
-                                        <TextBlock Text="Model / name" FontSize="12" Opacity="0.8" />
+                                        <TextBlock Text="{loc:T Setup.SavePrinterHeading}" FontWeight="SemiBold" FontSize="12" />
+                                        <TextBlock Text="{loc:T Setup.PrinterModelName}" FontSize="12" Opacity="0.8" />
                                         <TextBox Text="{Binding NewPrinterName}" PlaceholderText="Zebra GK420d (Expedition)" />
-                                        <TextBlock Text="Density" FontSize="12" Opacity="0.8" />
+                                        <TextBlock Text="{loc:T Setup.Density}" FontSize="12" Opacity="0.8" />
                                         <ComboBox ItemsSource="{Binding Densities}" SelectedItem="{Binding NewPrinterDensity}" HorizontalAlignment="Stretch" />
-                                        <TextBlock Text="Print head width (cm)" FontSize="12" Opacity="0.8" />
+                                        <TextBlock Text="{loc:T Setup.HeadWidthCm}" FontSize="12" Opacity="0.8" />
                                         <NumericUpDown Value="{Binding NewPrinterHeadWidthCm}" Minimum="2" Maximum="30" Increment="0.1" FormatString="0.###" />
-                                        <TextBlock Text="Firmware version (optional)" FontSize="12" Opacity="0.8" />
-                                        <TextBox Text="{Binding NewPrinterFirmware}" PlaceholderText="e.g. V56.11.4 or V75.20.21Z" />
-                                        <CheckBox Content="Older than firmware x.14 (if exact version unknown)" FontSize="11"
+                                        <TextBlock Text="{loc:T Setup.FirmwareOptional}" FontSize="12" Opacity="0.8" />
+                                        <TextBox Text="{Binding NewPrinterFirmware}" PlaceholderText="{loc:T Setup.FirmwarePlaceholder}" />
+                                        <CheckBox Content="{loc:T Setup.OlderThan14}" FontSize="11"
                                                   IsChecked="{Binding NewPrinterOlderThan14}" />
-                                        <Button Content="Save printer" HorizontalAlignment="Stretch"
+                                        <Button Content="{loc:T Setup.SavePrinterBtn}" HorizontalAlignment="Stretch"
                                                 Command="{Binding SaveUserPrinterCommand}" />
 
                                         <Rectangle Height="1" Fill="{DynamicResource AppSeparator}" Margin="0,6" />
-                                        <TextBlock Text="Saved printers" FontWeight="SemiBold" FontSize="12" />
-                                        <TextBlock Text="No custom printers saved yet."
+                                        <TextBlock Text="{loc:T Setup.SavedPrinters}" FontWeight="SemiBold" FontSize="12" />
+                                        <TextBlock Text="{loc:T Setup.NoSavedPrinters}"
                                                    IsVisible="{Binding !HasUserPrinters}"
                                                    FontSize="11" Opacity="0.6" TextWrapping="Wrap" />
                                         <ItemsControl ItemsSource="{Binding UserPrinters}">
                                             <ItemsControl.ItemTemplate>
                                                 <DataTemplate DataType="vm:UserPrinterEntryViewModel">
                                                     <DockPanel Margin="0,2">
-                                                        <Button DockPanel.Dock="Right" Content="Remove"
+                                                        <Button DockPanel.Dock="Right" Content="{loc:T Common.Remove}"
                                                                 FontSize="11" Padding="6,2"
                                                                 Command="{Binding RemoveCommand}" />
                                                         <TextBlock Text="{Binding Display}" VerticalAlignment="Center"
@@ -151,18 +152,18 @@
                                 </Flyout>
                             </Button.Flyout>
                         </Button>
-                        <TextBlock Text="Text encoding" />
+                        <TextBlock Text="{loc:T Setup.TextEncoding}" />
                         <ComboBox Name="TextEncodingInput" ItemsSource="{Binding TextEncodings}"
                                   SelectedItem="{Binding SelectedTextEncoding}" HorizontalAlignment="Stretch"
-                                  ToolTip.Tip="UTF-8 (^CI28) needs firmware x.14+. Legacy CP850 (^CI0 + ^FH_) prints Portuguese accents on older Zebra hardware." />
+                                  ToolTip.Tip="{loc:T Setup.TextEncoding.Tip}" />
                         <TextBlock Text="{Binding PrinterWarning}" Foreground="#D97706" />
                     </StackPanel>
                 </WrapPanel>
             </StackPanel>
         </ScrollViewer>
         <Grid Grid.Row="1" ColumnDefinitions="*,Auto" Margin="0,16,0,0">
-            <TextBlock Text="Changes apply to the label immediately." VerticalAlignment="Center" FontSize="12" Opacity="0.65" />
-            <Button Grid.Column="1" Content="Close" Click="OnClose" IsCancel="True" />
+            <TextBlock Text="{loc:T Setup.ApplyImmediately}" VerticalAlignment="Center" FontSize="12" Opacity="0.65" />
+            <Button Grid.Column="1" Content="{loc:T Common.Close}" Click="OnClose" IsCancel="True" />
         </Grid>
     </Grid>
 </Window>

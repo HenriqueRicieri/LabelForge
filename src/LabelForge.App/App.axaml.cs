@@ -1,11 +1,14 @@
-﻿using Avalonia;
+﻿using System.Globalization;
+using Avalonia;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
 using Avalonia.Threading;
+using LabelForge.App.Localization;
 using LabelForge.App.Services;
 using LabelForge.App.ViewModels;
 using LabelForge.App.Views;
 using LabelForge.Core.Io;
+using LabelForge.Core.Settings;
 
 namespace LabelForge.App;
 
@@ -24,6 +27,9 @@ public partial class App : Application
             {
                 CrashLogStore.Default.WriteException("UIThread", args.Exception, AppVersion.Display);
             };
+
+            string languagePreference = new UserSettingsStore().Load().Language;
+            Localizer.Instance.SetLanguage(languagePreference, CultureInfo.CurrentUICulture);
 
             var window = new MainWindow();
             var main = new MainViewModel(clipboard: new Services.ElementClipboard(() => window.Clipboard));

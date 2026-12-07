@@ -1,8 +1,9 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:loc="using:LabelForge.App.Localization"
         x:Class="LabelForge.App.Views.GridTableWindow"
-        Title="Insert Grid / Table"
-        Width="340" Height="360"
+        Title="{loc:T GridTable.Title}"
+        Width="360" Height="360"
         CanResize="False"
         WindowStartupLocation="CenterOwner"
         Icon="/Assets/labelforge.ico"
@@ -12,44 +13,44 @@
         <StackPanel Grid.Row="0" Spacing="8">
             <Grid ColumnDefinitions="*,*" ColumnSpacing="10">
                 <StackPanel Grid.Column="0" Spacing="3">
-                    <TextBlock Text="Rows (1-30)" FontSize="12" Opacity="0.8" />
+                    <TextBlock Text="{loc:T GridTable.Rows}" FontSize="12" Opacity="0.8" />
                     <NumericUpDown Name="RowsInput" Value="3" Minimum="1" Maximum="30" Increment="1" FormatString="0" />
                 </StackPanel>
                 <StackPanel Grid.Column="1" Spacing="3">
-                    <TextBlock Text="Columns (1-20)" FontSize="12" Opacity="0.8" />
+                    <TextBlock Text="{loc:T GridTable.Columns}" FontSize="12" Opacity="0.8" />
                     <NumericUpDown Name="ColumnsInput" Value="2" Minimum="1" Maximum="20" Increment="1" FormatString="0" />
                 </StackPanel>
             </Grid>
 
             <Grid ColumnDefinitions="*,*" ColumnSpacing="10">
                 <StackPanel Grid.Column="0" Spacing="3">
-                    <TextBlock Text="Width (cm)" FontSize="12" Opacity="0.8" />
+                    <TextBlock Text="{loc:T GridTable.WidthCm}" FontSize="12" Opacity="0.8" />
                     <NumericUpDown Name="WidthCmInput" Value="8" Minimum="0.5" Maximum="30" Increment="0.5" FormatString="0.##" />
                 </StackPanel>
                 <StackPanel Grid.Column="1" Spacing="3">
-                    <TextBlock Text="Height (cm)" FontSize="12" Opacity="0.8" />
+                    <TextBlock Text="{loc:T GridTable.HeightCm}" FontSize="12" Opacity="0.8" />
                     <NumericUpDown Name="HeightCmInput" Value="3" Minimum="0.5" Maximum="30" Increment="0.5" FormatString="0.##" />
                 </StackPanel>
             </Grid>
 
             <Grid ColumnDefinitions="*,*" ColumnSpacing="10">
                 <StackPanel Grid.Column="0" Spacing="3">
-                    <TextBlock Text="Outer border (dots)" FontSize="12" Opacity="0.8" />
+                    <TextBlock Text="{loc:T GridTable.OuterBorder}" FontSize="12" Opacity="0.8" />
                     <NumericUpDown Name="OuterBorderInput" Value="2" Minimum="1" Maximum="20" Increment="1" FormatString="0" />
                 </StackPanel>
                 <StackPanel Grid.Column="1" Spacing="3">
-                    <TextBlock Text="Inner dividers (dots)" FontSize="12" Opacity="0.8" />
+                    <TextBlock Text="{loc:T GridTable.InnerDividers}" FontSize="12" Opacity="0.8" />
                     <NumericUpDown Name="InnerDividerInput" Value="1" Minimum="1" Maximum="20" Increment="1" FormatString="0" />
                 </StackPanel>
             </Grid>
 
-            <TextBlock Text="Generates standard grouped ^GB box and line elements aligned on printer dots."
+            <TextBlock Text="{loc:T GridTable.Hint}"
                        TextWrapping="Wrap" FontSize="11" Opacity="0.65" Margin="0,4,0,0" />
         </StackPanel>
 
         <StackPanel Grid.Row="1" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
-            <Button Content="Cancel" Click="OnCancel" Padding="12,5" />
-            <Button Name="InsertButton" Content="Insert" Click="OnInsert" IsDefault="True" Padding="14,5" />
+            <Button Content="{loc:T Common.Cancel}" Click="OnCancel" Padding="12,5" />
+            <Button Name="InsertButton" Content="{loc:T Common.Insert}" Click="OnInsert" IsDefault="True" Padding="14,5" />
         </StackPanel>
     </Grid>
 </Window>

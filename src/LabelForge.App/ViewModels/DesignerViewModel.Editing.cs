@@ -13,6 +13,7 @@ using Avalonia.Media.Imaging;
 using Avalonia.Platform;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using LabelForge.App.Localization;
 using LabelForge.Core.Editing;
 using LabelForge.Core.Io;
 using LabelForge.Core.Model;
@@ -42,8 +43,8 @@ public partial class DesignerViewModel
     }
 
     private string InsertHint => RepeatInsert
-        ? "Click or drag to place more fields (Esc stops)"
-        : "Click to place it, or drag to draw it at the size you want (Esc cancels)";
+        ? Localizer.T("Insert.HintRepeat")
+        : Localizer.T("Insert.HintOnce");
 
     /// <summary>Name of the armed insert tool ("Text", "Box", ...), null when none.
     /// Drives the highlighted state of the tool buttons in the sidebar.</summary>
@@ -122,7 +123,7 @@ public partial class DesignerViewModel
 
     [RelayCommand]
     private void AddText() => ArmInsert("Text",
-        () => new TextElement { Text = "New text", FontHeightDots = 40, FontWidthDots = 40 });
+        () => new TextElement { Text = Localizer.T("Insert.NewTextDefault"), FontHeightDots = 40, FontWidthDots = 40 });
 
     [RelayCommand]
     private void AddBox() => ArmInsert("Box",
@@ -329,13 +330,15 @@ public partial class DesignerViewModel
             _settings = _settings with { AlignToLabel = value };
             if (_settingsStore.Save(_settings) is { } error)
             {
-                Notify($"Could not save the setting: {error}");
+                Notify(Localizer.F("Status.CouldNotSaveSettings", error));
             }
         }
     }
 
     /// <summary>What the menu item reads, so the answer is visible without opening it.</summary>
-    public string AlignTargetName => AlignToLabel ? "to label" : "to selection";
+    public string AlignTargetName => AlignToLabel
+        ? Localizer.T("Align.TargetLabel")
+        : Localizer.T("Align.TargetSelection");
 
 
     /// <summary>
@@ -375,20 +378,22 @@ public partial class DesignerViewModel
             List<string> on = [];
             if (SnapToGuides)
             {
-                on.Add("guides");
+                on.Add(Localizer.T("Snap.Guides"));
             }
 
             if (SnapToGrid)
             {
-                on.Add("grid");
+                on.Add(Localizer.T("Snap.Grid"));
             }
 
             if (SnapToObjects)
             {
-                on.Add("objects");
+                on.Add(Localizer.T("Snap.Objects"));
             }
 
-            return on.Count == 0 ? "Snapping: off" : "Snapping: " + string.Join(", ", on);
+            return on.Count == 0
+                ? Localizer.T("Snap.Off")
+                : Localizer.F("Snap.Prefix", string.Join(", ", on));
         }
     }
 
@@ -406,7 +411,7 @@ public partial class DesignerViewModel
         OnPropertyChanged(nameof(SnapSummary));
         if (_settingsStore.Save(_settings) is { } error)
         {
-            Notify($"Could not save the setting: {error}");
+            Notify(Localizer.F("Status.CouldNotSaveSettings", error));
         }
     }
 
@@ -470,8 +475,8 @@ public partial class DesignerViewModel
         if (result.Quantized > 0)
         {
             Notify(result.Quantized == 1
-                ? "One element only sizes in steps, so it landed on the nearest one"
-                : $"{result.Quantized} elements only size in steps, so they landed on the nearest");
+                ? Localizer.T("Status.QuantizedOne")
+                : Localizer.F("Status.QuantizedMany", result.Quantized));
         }
     }
 

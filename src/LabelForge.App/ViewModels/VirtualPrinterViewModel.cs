@@ -4,6 +4,7 @@ using System.Globalization;
 using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using LabelForge.App.Localization;
 using LabelForge.Core.Printing;
 
 namespace LabelForge.App.ViewModels;
@@ -56,6 +57,17 @@ public sealed partial class VirtualPrinterViewModel : ViewModelBase, IDisposable
         }
 
         _printer.JobCaptured += OnJobCaptured;
+        Localizer.Instance.LanguageChanged += OnLanguageChanged;
+    }
+
+    private void OnLanguageChanged(string _)
+    {
+        OnPropertyChanged(nameof(ToggleButtonText));
+        OnPropertyChanged(nameof(ToolbarButtonText));
+        if (!IsListening && Captures.Count == 0)
+        {
+            StatusText = Localizer.T("VPrint.StoppedDefault");
+        }
     }
 
     public ObservableCollection<CapturedJobItemViewModel> Captures { get; } = [];
@@ -74,13 +86,15 @@ public sealed partial class VirtualPrinterViewModel : ViewModelBase, IDisposable
     public partial bool IsListening { get; private set; }
 
     [ObservableProperty]
-    public partial string StatusText { get; set; } = "Stopped. Listening binds to 127.0.0.1 by default.";
+    public partial string StatusText { get; set; } = Localizer.T("VPrint.StoppedDefault");
 
-    public string ToggleButtonText => IsListening ? "Stop listening" : "Start listening";
+    public string ToggleButtonText => IsListening
+        ? Localizer.T("VPrint.StopListening")
+        : Localizer.T("VPrint.StartListening");
 
     public string ToolbarButtonText => IsListening
-        ? FormattableString.Invariant($"Virtual printer (:{_printer.BoundPort})")
-        : "Virtual printer...";
+        ? Localizer.F("VPrint.ToolbarListening", _printer.BoundPort)
+        : Localizer.T("VPrint.ToolbarIdle");
 
     public int BoundPort => _printer.BoundPort;
 
@@ -103,13 +117,13 @@ public sealed partial class VirtualPrinterViewModel : ViewModelBase, IDisposable
             _printer.Start(port, allowLan);
             IsListening = true;
             string host = allowLan ? "0.0.0.0 (LAN)" : "127.0.0.1 (loopback)";
-            StatusText = FormattableString.Invariant($"Listening on {host}:{_printer.BoundPort}. Answers ~HS and ~HI.");
+            StatusText = Localizer.F("VPrint.Listening", host, _printer.BoundPort);
             OnPropertyChanged(nameof(ToolbarButtonText));
         }
         catch (Exception ex)
         {
             IsListening = false;
-            StatusText = $"Could not listen on port {port}: {ex.Message}";
+            StatusText = Localizer.F("VPrint.ListenError", port, ex.Message);
         }
     }
 
@@ -117,7 +131,7 @@ public sealed partial class VirtualPrinterViewModel : ViewModelBase, IDisposable
     {
         _printer.Stop();
         IsListening = false;
-        StatusText = "Stopped.";
+        StatusText = Localizer.T("VPrint.Stopped");
         OnPropertyChanged(nameof(ToolbarButtonText));
     }
 
@@ -141,13 +155,17 @@ public sealed partial class VirtualPrinterViewModel : ViewModelBase, IDisposable
             }
 
             OnPropertyChanged(nameof(HasCaptures));
-            StatusText = FormattableString.Invariant(
-                $"Captured {job.ByteCount} bytes from {job.RemoteAddress} at {job.ReceivedAtUtc.ToLocalTime():HH:mm:ss}.");
+            StatusText = Localizer.F(
+                "VPrint.Captured",
+                job.ByteCount,
+                job.RemoteAddress,
+                job.ReceivedAtUtc.ToLocalTime().ToString("HH:mm:ss", CultureInfo.InvariantCulture));
         });
     }
 
     public void Dispose()
     {
+        Localizer.Instance.LanguageChanged -= OnLanguageChanged;
         _printer.JobCaptured -= OnJobCaptured;
         _printer.Dispose();
     }

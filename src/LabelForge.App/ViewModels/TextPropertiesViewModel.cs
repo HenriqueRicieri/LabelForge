@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using LabelForge.App.Localization;
 using LabelForge.Core.Editing;
 using LabelForge.Core.Model;
 
@@ -16,7 +17,7 @@ public sealed class TextPropertiesViewModel : ElementPropertiesViewModel
     public TextPropertiesViewModel(TextElement element, LabelDocument document, Action<string> edited)
         : base(element, document, edited) => _text = element;
 
-    public override string TypeName => "Text";
+    public override string TypeName => Localizer.T("Elem.Text");
 
     public string Text
     {
@@ -125,18 +126,16 @@ public sealed class TextPropertiesViewModel : ElementPropertiesViewModel
             if (ZplFont.Cell(font, Document.Dpmm) is not { } cell)
             {
                 return IsFontWidthAutomatic
-                    ? "Smooth font 0 scales by printer dot. Auto uses the printer font default; the width shown is a preview estimate."
-                    : "Smooth font 0 scales one printer dot at a time.";
+                    ? Localizer.T("Font.Note.ScalableAuto")
+                    : Localizer.T("Font.Note.ScalableFixed");
             }
 
-            string size = $"Fixed pitch, {cell.HeightDots} x {cell.WidthDots} dots per "
-                          + $"character at 1x, up to {ZplFont.MaxMagnification}x.";
+            string size = Localizer.F("Font.Note.BitmapSize", cell.HeightDots, cell.WidthDots, ZplFont.MaxMagnification);
             if (IsFontWidthAutomatic)
-                size += " Auto width uses the printer font default; the preview estimates it.";
+                size += Localizer.T("Font.Note.BitmapAutoSuffix");
             return ZplFont.RendersFaithfully(font)
                 ? size
-                : size + " The preview draws this font at a slightly different width than"
-                       + " it prints; the ZPL is correct.";
+                : size + Localizer.T("Font.Note.BitmapApproxSuffix");
         }
     }
 

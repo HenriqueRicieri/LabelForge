@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using LabelForge.App.Localization;
 using LabelForge.Core.Editing;
 using LabelForge.Core.Model;
 
@@ -20,13 +21,13 @@ public sealed class ImagePropertiesViewModel : ElementPropertiesViewModel
         RestoreAspectCommand = new RelayCommand(RestoreAspect);
     }
 
-    public override string TypeName => "Image";
+    public override string TypeName => Localizer.T("Elem.Image");
 
     public IRelayCommand RestoreAspectCommand { get; }
 
     public string SourceInfo => _image.SourcePixelWidth > 0
-        ? $"Source: {_image.SourcePixelWidth} x {_image.SourcePixelHeight} px"
-        : "Source size unknown";
+        ? Localizer.F("Image.SourceInfo", _image.SourcePixelWidth, _image.SourcePixelHeight)
+        : Localizer.T("Image.SourceUnknown");
 
     public IReadOnlyList<DitherMode> DitherModes { get; } = Enum.GetValues<DitherMode>();
 
@@ -51,8 +52,8 @@ public sealed class ImagePropertiesViewModel : ElementPropertiesViewModel
     }
 
     public string ThresholdText => _image.Threshold is null
-        ? "Threshold: 128 (default)"
-        : $"Threshold: {_image.Threshold}";
+        ? Localizer.T("Image.ThresholdDefault")
+        : Localizer.F("Image.ThresholdValue", _image.Threshold);
 
     public bool InvertImage
     {
@@ -93,7 +94,7 @@ public sealed class LinePropertiesViewModel : ElementPropertiesViewModel
     public LinePropertiesViewModel(LineElement element, LabelDocument document, Action<string> edited)
         : base(element, document, edited) => _line = element;
 
-    public override string TypeName => "Line";
+    public override string TypeName => Localizer.T("Elem.Line");
 
     public decimal Length
     {
@@ -112,8 +113,8 @@ public sealed class LinePropertiesViewModel : ElementPropertiesViewModel
     /// through <see cref="FieldRotation"/> like the handle and Ctrl + R set it.</summary>
     public override IReadOnlyList<OrientationOption> Orientations { get; } =
     [
-        new("Horizontal", Orientation.Normal),
-        new("Vertical", Orientation.Rotated90),
+        new(Localizer.T("Opt.Orientation.Horizontal"), Orientation.Normal),
+        new(Localizer.T("Opt.Orientation.Vertical"), Orientation.Rotated90),
     ];
 
     /// <summary>Draws the bar in white, which on monochrome stock erases what is under
@@ -132,7 +133,7 @@ public sealed class BoxPropertiesViewModel : ElementPropertiesViewModel
     public BoxPropertiesViewModel(BoxElement element, LabelDocument document, Action<string> edited)
         : base(element, document, edited) => _box = element;
 
-    public override string TypeName => "Box";
+    public override string TypeName => Localizer.T("Elem.Box");
 
     public decimal BoxWidth
     {
@@ -178,7 +179,7 @@ public sealed partial class EllipsePropertiesViewModel : ElementPropertiesViewMo
         EllipseElement element, LabelDocument document, Action<string> edited)
         : base(element, document, edited) => _ellipse = element;
 
-    public override string TypeName => IsCircle ? "Circle" : "Ellipse";
+    public override string TypeName => IsCircle ? Localizer.T("Elem.Circle") : Localizer.T("Elem.Ellipse");
 
     public decimal EllipseWidth
     {
@@ -251,7 +252,7 @@ public sealed class DiagonalPropertiesViewModel : ElementPropertiesViewModel
         DiagonalLineElement element, LabelDocument document, Action<string> edited)
         : base(element, document, edited) => _diagonal = element;
 
-    public override string TypeName => "Diagonal line";
+    public override string TypeName => Localizer.T("Elem.Diagonal");
 
     public decimal DiagonalWidth
     {
@@ -288,8 +289,8 @@ public sealed class DiagonalPropertiesViewModel : ElementPropertiesViewModel
     /// end up crossing a box it no longer fits.</summary>
     public override IReadOnlyList<OrientationOption> Orientations { get; } =
     [
-        new("Leans right (/)", Orientation.Normal),
-        new("Leans left (\\)", Orientation.Rotated90),
+        new(Localizer.T("Opt.Orientation.LeansRight"), Orientation.Normal),
+        new(Localizer.T("Opt.Orientation.LeansLeft"), Orientation.Rotated90),
     ];
 
     /// <inheritdoc cref="LinePropertiesViewModel.IsWhite"/>

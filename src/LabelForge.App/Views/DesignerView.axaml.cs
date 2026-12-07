@@ -10,6 +10,7 @@ using Avalonia.Interactivity;
 using Avalonia.Platform.Storage;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using LabelForge.App.Localization;
 using LabelForge.App.Services;
 using LabelForge.App.ViewModels;
 using LabelForge.Core.Io;
@@ -86,6 +87,27 @@ public partial class DesignerView : UserControl
         CanvasVScroll.ValueChanged += (_, _) => OnScrollBarChanged();
         ZoomOutButton.Click += (_, _) => Canvas.ZoomBy(1 / 1.25);
         ZoomInButton.Click += (_, _) => Canvas.ZoomBy(1.25);
+
+        AttachedToVisualTree += (_, _) => Localizer.Instance.LanguageChanged += OnUiLanguageChanged;
+        DetachedFromVisualTree += (_, _) => Localizer.Instance.LanguageChanged -= OnUiLanguageChanged;
+    }
+
+    private void OnUiLanguageChanged(string _)
+    {
+        Dispatcher.UIThread.Post(() =>
+        {
+            foreach (Visual child in InspectorTabs.GetVisualDescendants())
+            {
+                if (child is Avalonia.Layout.Layoutable layoutable)
+                {
+                    layoutable.InvalidateMeasure();
+                    layoutable.InvalidateArrange();
+                }
+            }
+
+            InspectorTabs.InvalidateMeasure();
+            InspectorTabs.UpdateLayout();
+        }, DispatcherPriority.Render);
     }
 
     private void NormalizePositionInput(NumericUpDown input, bool horizontal)
@@ -140,32 +162,32 @@ public partial class DesignerView : UserControl
     private MenuFlyout ElementMenu(DesignerViewModel vm, LabelForge.Core.Model.Element element)
     {
         var menu = new MenuFlyout();
-        var edit = new MenuItem { Header = "Edit", IsEnabled = vm.IsSingleSelection };
+        var edit = new MenuItem { Header = Localizer.T("Context.Edit"), IsEnabled = vm.IsSingleSelection };
         edit.Click += OnEditSelectedField;
         menu.Items.Add(edit);
         menu.Items.Add(new Separator());
-        Add(menu, "Cut", vm.CutCommand);
-        Add(menu, "Copy", vm.CopyCommand);
-        Add(menu, "Duplicate", vm.DuplicateCommand);
-        Add(menu, "Delete", vm.DeleteSelectedCommand);
+        Add(menu, Localizer.T("Context.Cut"), vm.CutCommand);
+        Add(menu, Localizer.T("Context.Copy"), vm.CopyCommand);
+        Add(menu, Localizer.T("Context.Duplicate"), vm.DuplicateCommand);
+        Add(menu, Localizer.T("Context.Delete"), vm.DeleteSelectedCommand);
         menu.Items.Add(new Separator());
-        Add(menu, "Group", vm.GroupSelectionCommand);
-        Add(menu, "Ungroup", vm.UngroupSelectionCommand);
-        Add(menu, "Rotate 90", vm.Rotate90Command);
-        Add(menu, "Bring to Front", vm.BringToFrontCommand);
-        Add(menu, "Bring Forward", vm.BringForwardCommand);
-        Add(menu, "Send Backward", vm.SendBackwardCommand);
-        Add(menu, "Send to Back", vm.SendToBackCommand);
+        Add(menu, Localizer.T("Context.Group"), vm.GroupSelectionCommand);
+        Add(menu, Localizer.T("Context.Ungroup"), vm.UngroupSelectionCommand);
+        Add(menu, Localizer.T("Context.Rotate90"), vm.Rotate90Command);
+        Add(menu, Localizer.T("Context.BringToFront"), vm.BringToFrontCommand);
+        Add(menu, Localizer.T("Context.BringForward"), vm.BringForwardCommand);
+        Add(menu, Localizer.T("Context.SendBackward"), vm.SendBackwardCommand);
+        Add(menu, Localizer.T("Context.SendToBack"), vm.SendToBackCommand);
         menu.Items.Add(new Separator());
 
         // The two switches that are otherwise a trip to the properties panel, and the two
         // most likely to be wanted for several elements one after another.
-        var frame = new MenuItem { Header = "Zoom to Selection" };
+        var frame = new MenuItem { Header = Localizer.T("Context.ZoomToSelection") };
         frame.Click += (_, _) => Canvas.ZoomToSelection();
         menu.Items.Add(frame);
         menu.Items.Add(new Separator());
 
-        var locked = new MenuItem { Header = "Lock position", Icon = Check(element.IsLocked) };
+        var locked = new MenuItem { Header = Localizer.T("Context.LockPosition"), Icon = Check(element.IsLocked) };
         locked.Click += (_, _) =>
         {
             element.IsLocked = !element.IsLocked;
@@ -173,7 +195,7 @@ public partial class DesignerView : UserControl
         };
         menu.Items.Add(locked);
 
-        var suppressed = new MenuItem { Header = "Do not print", Icon = Check(element.DoNotPrint) };
+        var suppressed = new MenuItem { Header = Localizer.T("Context.DoNotPrint"), Icon = Check(element.DoNotPrint) };
         suppressed.Click += (_, _) =>
         {
             element.DoNotPrint = !element.DoNotPrint;
@@ -185,17 +207,17 @@ public partial class DesignerView : UserControl
         if (vm.SelectionCount > 1)
         {
             menu.Items.Add(new Separator());
-            var align = new MenuItem { Header = "Align" };
-            Add(align, "Left", vm.AlignLeftCommand);
-            Add(align, "Center", vm.AlignCenterHorizontalCommand);
-            Add(align, "Right", vm.AlignRightCommand);
+            var align = new MenuItem { Header = Localizer.T("Context.Align") };
+            Add(align, Localizer.T("Context.AlignLeft"), vm.AlignLeftCommand);
+            Add(align, Localizer.T("Context.AlignCenter"), vm.AlignCenterHorizontalCommand);
+            Add(align, Localizer.T("Context.AlignRight"), vm.AlignRightCommand);
             align.Items.Add(new Separator());
-            Add(align, "Top", vm.AlignTopCommand);
-            Add(align, "Middle", vm.AlignMiddleCommand);
-            Add(align, "Bottom", vm.AlignBottomCommand);
+            Add(align, Localizer.T("Context.AlignTop"), vm.AlignTopCommand);
+            Add(align, Localizer.T("Context.AlignMiddle"), vm.AlignMiddleCommand);
+            Add(align, Localizer.T("Context.AlignBottom"), vm.AlignBottomCommand);
             align.Items.Add(new Separator());
-            Add(align, "Distribute Horizontally", vm.DistributeHorizontalCommand);
-            Add(align, "Distribute Vertically", vm.DistributeVerticalCommand);
+            Add(align, Localizer.T("Context.DistributeH"), vm.DistributeHorizontalCommand);
+            Add(align, Localizer.T("Context.DistributeV"), vm.DistributeVerticalCommand);
             menu.Items.Add(align);
         }
 
@@ -208,40 +230,40 @@ public partial class DesignerView : UserControl
 
         var pasteHere = new MenuItem
         {
-            Header = "Paste Here",
+            Header = Localizer.T("Context.PasteHere"),
             IsEnabled = vm.CanPaste,
         };
         pasteHere.Click += async (_, _) => await vm.PasteAt(x, y);
         menu.Items.Add(pasteHere);
-        Add(menu, "Paste", vm.PasteCommand);
-        Add(menu, "Paste in Place", vm.PasteInPlaceCommand);
-        Add(menu, "Select All", vm.SelectAllCommand);
+        Add(menu, Localizer.T("Context.Paste"), vm.PasteCommand);
+        Add(menu, Localizer.T("Context.PasteInPlace"), vm.PasteInPlaceCommand);
+        Add(menu, Localizer.T("Context.SelectAll"), vm.SelectAllCommand);
         menu.Items.Add(new Separator());
 
         // Insert places where the click landed. Arming a tool and asking for a second
         // click would be asking twice for something already said.
-        var insert = new MenuItem { Header = "Insert Here" };
-        InsertItem(insert, "Text", vm, vm.AddTextCommand, x, y);
-        InsertItem(insert, "Box", vm, vm.AddBoxCommand, x, y);
-        InsertItem(insert, "Line", vm, vm.AddLineCommand, x, y);
-        InsertItem(insert, "Ellipse", vm, vm.AddEllipseCommand, x, y);
-        InsertItem(insert, "Diagonal Line", vm, vm.AddDiagonalCommand, x, y);
-        InsertItem(insert, "Barcode", vm, vm.AddBarcodeCommand, x, y);
-        InsertItem(insert, "QR Code", vm, vm.AddQrCommand, x, y);
-        InsertItem(insert, "Data Matrix", vm, vm.AddDataMatrixCommand, x, y);
-        InsertItem(insert, "PDF417", vm, vm.AddPdf417Command, x, y);
+        var insert = new MenuItem { Header = Localizer.T("Context.InsertHere") };
+        InsertItem(insert, Localizer.T("Elem.Text"), vm, vm.AddTextCommand, x, y);
+        InsertItem(insert, Localizer.T("Elem.Box"), vm, vm.AddBoxCommand, x, y);
+        InsertItem(insert, Localizer.T("Elem.Line"), vm, vm.AddLineCommand, x, y);
+        InsertItem(insert, Localizer.T("Elem.Ellipse"), vm, vm.AddEllipseCommand, x, y);
+        InsertItem(insert, Localizer.T("Elem.Diagonal"), vm, vm.AddDiagonalCommand, x, y);
+        InsertItem(insert, Localizer.T("Elem.Barcode"), vm, vm.AddBarcodeCommand, x, y);
+        InsertItem(insert, Localizer.T("Elem.QrCode"), vm, vm.AddQrCommand, x, y);
+        InsertItem(insert, Localizer.T("Elem.DataMatrix"), vm, vm.AddDataMatrixCommand, x, y);
+        InsertItem(insert, Localizer.T("Elem.Pdf417"), vm, vm.AddPdf417Command, x, y);
         menu.Items.Add(insert);
 
         menu.Items.Add(new Separator());
-        var frame = new MenuItem { Header = "Zoom to Selection" };
+        var frame = new MenuItem { Header = Localizer.T("Context.ZoomToSelection") };
         frame.Click += (_, _) => Canvas.ZoomToSelection();
         menu.Items.Add(frame);
 
-        var fit = new MenuItem { Header = "Fit to Window" };
+        var fit = new MenuItem { Header = Localizer.T("Context.FitToWindow") };
         fit.Click += (_, _) => Canvas.ResetView();
         menu.Items.Add(fit);
 
-        var actual = new MenuItem { Header = "Zoom 100%" };
+        var actual = new MenuItem { Header = Localizer.T("Context.Zoom100") };
         actual.Click += (_, _) => Canvas.SetZoom(1);
         menu.Items.Add(actual);
 
@@ -302,7 +324,7 @@ public partial class DesignerView : UserControl
             var item = new MenuItem
             {
                 Header = value <= 0
-                    ? "Off"
+                    ? Localizer.T("Common.Off")
                     : (value / 10).ToString("0.###", System.Globalization.CultureInfo.InvariantCulture) + " cm",
                 Icon = Check(Math.Abs(vm.GridPitchMm - value) < 0.001),
             };
@@ -414,11 +436,11 @@ public partial class DesignerView : UserControl
 
         var files = await topLevel.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
         {
-            Title = "Load CSV data for preview",
+            Title = Localizer.T("Picker.LoadCsv"),
             AllowMultiple = false,
             FileTypeFilter =
             [
-                new FilePickerFileType("CSV files") { Patterns = ["*.csv", "*.txt"] },
+                new FilePickerFileType(Localizer.T("Picker.CsvFiles")) { Patterns = ["*.csv", "*.txt"] },
                 FilePickerFileTypes.All,
             ],
         });
@@ -440,7 +462,7 @@ public partial class DesignerView : UserControl
         string csv = LabelForge.Core.Templating.CsvBatchEngine.BuildTemplateCsv(vm.Document);
         if (string.IsNullOrEmpty(csv))
         {
-            vm.StatusText = "This label has no template variables to export.";
+            vm.StatusText = Localizer.T("Status.NoTemplateVars");
             return;
         }
 
@@ -450,12 +472,12 @@ public partial class DesignerView : UserControl
 
         IStorageFile? file = await topLevel.StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
         {
-            Title = "Export template CSV",
+            Title = Localizer.T("Picker.ExportTemplateCsv"),
             SuggestedFileName = baseName + ".csv",
             DefaultExtension = "csv",
             FileTypeChoices =
             [
-                new FilePickerFileType("CSV files") { Patterns = ["*.csv"] },
+                new FilePickerFileType(Localizer.T("Picker.CsvFiles")) { Patterns = ["*.csv"] },
                 FilePickerFileTypes.All,
             ],
         });
@@ -471,11 +493,11 @@ public partial class DesignerView : UserControl
             await using System.IO.Stream stream = await file.OpenWriteAsync();
             await stream.WriteAsync(bytes);
             await stream.FlushAsync();
-            vm.StatusText = $"Exported template CSV to {file.Name}";
+            vm.StatusText = Localizer.F("Status.ExportedTemplateCsv", file.Name);
         }
         catch (Exception ex)
         {
-            vm.StatusText = $"Could not export CSV: {ex.Message}";
+            vm.StatusText = Localizer.F("Status.CouldNotExportCsv", ex.Message);
         }
     }
 
@@ -585,7 +607,7 @@ public partial class DesignerView : UserControl
             if (ElementsList.IsEffectivelyVisible &&
                 ViewModel is { SelectedOutlineRow: { } row } vm &&
                 !string.IsNullOrWhiteSpace(vm.OutlineFindText) &&
-                vm.OutlineFindStatus != "No matches")
+                vm.OutlineFindStatus != Localizer.T("Outline.NoMatches"))
             {
                 ElementsList.ScrollIntoView(row);
             }

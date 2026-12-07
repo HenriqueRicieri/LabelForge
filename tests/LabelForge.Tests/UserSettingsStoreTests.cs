@@ -32,6 +32,7 @@ public sealed class UserSettingsStoreTests : IDisposable
         Assert.True(settings.SnapToGuides);
         Assert.True(settings.SnapToGrid);
         Assert.True(settings.SnapToObjects);
+        Assert.Equal("auto", settings.Language);
     }
 
     [Fact]
@@ -43,12 +44,14 @@ public sealed class UserSettingsStoreTests : IDisposable
         {
             AlignToLabel = true,
             SnapToGrid = false,
+            Language = "pt-BR",
         }));
 
         UserSettings restored = store.Load();
         Assert.True(restored.AlignToLabel);
         Assert.False(restored.SnapToGrid);
         Assert.True(restored.SnapToGuides);
+        Assert.Equal("pt-BR", restored.Language);
     }
 
     [Fact]

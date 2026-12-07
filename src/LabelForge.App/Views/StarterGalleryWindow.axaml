@@ -1,26 +1,27 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="using:LabelForge.App.ViewModels"
+        xmlns:loc="using:LabelForge.App.Localization"
         x:Class="LabelForge.App.Views.StarterGalleryWindow"
         x:DataType="vm:StarterGalleryViewModel"
-        Title="Start from a Sample Label"
+        Title="{loc:T Starter.Title}"
         Width="900" Height="740"
         WindowStartupLocation="CenterOwner"
         Background="{DynamicResource AppPanelBackground}">
 
     <DockPanel Margin="16">
-        <TextBlock DockPanel.Dock="Top" Text="Start from a sample label"
+        <TextBlock DockPanel.Dock="Top" Text="{loc:T Starter.Heading}"
                    FontSize="18" FontWeight="SemiBold" Margin="0,0,0,4" />
         <TextBlock DockPanel.Dock="Top" TextWrapping="Wrap" Opacity="0.65" FontSize="12"
                    Margin="0,0,0,12"
-                   Text="Each one is a working label on a real stock size, editable from the first click. The fields a data system fills carry ##MARKER## placeholders, and the canvas shows a sample value in each one." />
+                   Text="{loc:T Starter.Intro}" />
 
         <Grid DockPanel.Dock="Bottom" ColumnDefinitions="*,Auto,Auto" Margin="0,12,0,0">
             <TextBlock Grid.Column="0" Text="{Binding DensityText}" Opacity="0.6" FontSize="11"
                        VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,12,0" />
-            <Button Grid.Column="1" Content="Cancel" Click="OnCancel" IsCancel="True"
+            <Button Grid.Column="1" Content="{loc:T Common.Cancel}" Click="OnCancel" IsCancel="True"
                     Margin="0,0,8,0" />
-            <Button Grid.Column="2" Content="Create Label" Click="OnCreate" IsDefault="True"
+            <Button Grid.Column="2" Content="{loc:T Starter.Create}" Click="OnCreate" IsDefault="True"
                     Classes="accent" IsEnabled="{Binding Selected, Converter={x:Static ObjectConverters.IsNotNull}}" />
         </Grid>
 

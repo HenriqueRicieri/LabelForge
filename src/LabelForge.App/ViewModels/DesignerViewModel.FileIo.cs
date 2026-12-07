@@ -13,6 +13,7 @@ using Avalonia.Media.Imaging;
 using Avalonia.Platform;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using LabelForge.App.Localization;
 using LabelForge.Core.Editing;
 using LabelForge.Core.Io;
 using LabelForge.Core.Model;
@@ -39,7 +40,7 @@ public partial class DesignerViewModel
     /// <summary>What the window title calls the label: its file name, or Untitled
     /// before it has one.</summary>
     public string DocumentName =>
-        CurrentFilePath is { } path ? Path.GetFileName(path) : "Untitled";
+        CurrentFilePath is { } path ? Path.GetFileName(path) : Localizer.T("Common.Untitled");
 
     /// <summary>
     /// Whether the label differs from what was last opened or saved.
@@ -105,7 +106,7 @@ public partial class DesignerViewModel
         }
         catch (Exception ex)
         {
-            Notify($"Could not save: {ex.Message}");
+            Notify(Localizer.F("Status.CouldNotSave", ex.Message));
             return false;
         }
 
@@ -113,7 +114,7 @@ public partial class DesignerViewModel
         _discardAccepted = false;
         CurrentFilePath = path;
         UpdateDirty(SerializeDocument());
-        Notify($"Saved {Path.GetFileName(path)}");
+        Notify(Localizer.F("Status.Saved", Path.GetFileName(path)));
         RegisterRecentFile(path);
 
         // The work is safe in its own file now, so the crash snapshot would only be a
@@ -147,10 +148,11 @@ public partial class DesignerViewModel
 
         string origin = _pendingRecovery.OriginalPath is { } path
             ? Path.GetFileName(path)
-            : "a label that was never saved";
-        RecoveryOffer =
-            $"LabelForge closed unexpectedly with unsaved changes to {origin} "
-            + $"({_pendingRecovery.SavedAtUtc.ToLocalTime():g}).";
+            : Localizer.T("Recovery.NeverSaved");
+        RecoveryOffer = Localizer.F(
+            "Recovery.Offer",
+            origin,
+            _pendingRecovery.SavedAtUtc.ToLocalTime().ToString("g", CultureInfo.CurrentCulture));
         OnPropertyChanged(nameof(HasRecoveryOffer));
     }
 
@@ -173,13 +175,13 @@ public partial class DesignerViewModel
             // modified until it is saved and closing asks about it.
             _savedState = null;
             IsDirty = true;
-            Notify("Recovered the unsaved changes. Save the label to keep them.");
+            Notify(Localizer.T("Recovery.Recovered"));
         }
         catch (Exception ex)
         {
             // The snapshot is kept: an unreadable one may still be worth a second look,
             // and Discard is right there for throwing it away on purpose.
-            Notify($"The recovered file could not be read: {ex.Message}");
+            Notify(Localizer.F("Recovery.ReadError", ex.Message));
             return;
         }
 
@@ -336,7 +338,11 @@ public partial class DesignerViewModel
     {
         ArgumentNullException.ThrowIfNull(starter);
         LoadDocument(starter.Create(Document.Dpmm), path: null);
-        Notify(FormattableString.Invariant($"Started from {starter.Name}, {WidthCm:0.###} x {HeightCm:0.###} cm"));
+        Notify(Localizer.F(
+            "Status.StartedFrom",
+            starter.Name,
+            WidthCm.ToString("0.###", CultureInfo.InvariantCulture),
+            HeightCm.ToString("0.###", CultureInfo.InvariantCulture)));
     }
 
 
@@ -434,7 +440,7 @@ public partial class DesignerViewModel
         var notes = new List<string>();
         if (result.LabelCount > 1)
         {
-            notes.Add($"Label {result.SelectedIndex + 1} of {result.LabelCount} in the file.");
+            notes.Add(Localizer.F("Import.LabelOf", result.SelectedIndex + 1, result.LabelCount));
         }
 
         // Ahead of the warnings, because it is the one thing the user most likely has to
@@ -448,12 +454,11 @@ public partial class DesignerViewModel
         notes.AddRange(result.Warnings);
 
         string what = result.Document.Elements.Count == 1
-            ? "1 element"
-            : $"{result.Document.Elements.Count} elements";
+            ? Localizer.T("Import.ElemOne")
+            : Localizer.F("Import.ElemMany", result.Document.Elements.Count);
         Notify(result.Document.Elements.Count == 0
-            ? $"Nothing in {sourceName} could be turned into elements. "
-              + string.Join(" ", result.Warnings)
-            : $"Imported {what} from {sourceName}. {string.Join(" ", notes)}".TrimEnd());
+            ? Localizer.F("Import.NothingTurned", sourceName, string.Join(" ", result.Warnings)).TrimEnd()
+            : Localizer.F("Import.ImportedFrom", what, sourceName, string.Join(" ", notes)).TrimEnd());
     }
 
     /// <summary>Name of the file the open label came from, while more of it is reachable.</summary>
@@ -492,7 +497,7 @@ public partial class DesignerViewModel
         {
             Notify(result.Warnings.Count > 0
                 ? string.Join(" ", result.Warnings)
-                : $"No graphics found in {sourceName}");
+                : Localizer.F("Import.NoGraphics", sourceName));
             return;
         }
 
@@ -518,14 +523,16 @@ public partial class DesignerViewModel
         if (offLabel > 0)
         {
             notes.Add(offLabel == added.Count
-                ? "The source label is larger than this one, so they all landed on the pasteboard."
-                : $"{offLabel} landed off the label, on the pasteboard.");
+                ? Localizer.T("Import.GraphicsAllOff")
+                : Localizer.F("Import.GraphicsSomeOff", offLabel));
         }
 
-        string what = added.Count == 1 ? "1 graphic" : $"{added.Count} graphics";
+        string what = added.Count == 1
+            ? Localizer.T("Import.GraphicOne")
+            : Localizer.F("Import.GraphicMany", added.Count);
         Notify(notes.Count == 0
-            ? $"Imported {what} from {sourceName}"
-            : $"Imported {what} from {sourceName}. {string.Join(" ", notes)}");
+            ? Localizer.F("Import.GraphicsDone", what, sourceName)
+            : Localizer.F("Import.GraphicsDoneNotes", what, sourceName, string.Join(" ", notes)));
     }
 
 
@@ -545,7 +552,7 @@ public partial class DesignerViewModel
             OnPropertyChanged();
             if (_settingsStore.Save(_settings) is { } error)
             {
-                Notify($"Could not save the setting: {error}");
+                Notify(Localizer.F("Status.CouldNotSaveSettings", error));
             }
         }
     }
@@ -564,7 +571,7 @@ public partial class DesignerViewModel
             OnPropertyChanged();
             if (_settingsStore.Save(_settings) is { } error)
             {
-                Notify($"Could not save the setting: {error}");
+                Notify(Localizer.F("Status.CouldNotSaveSettings", error));
             }
         }
     }
@@ -597,7 +604,7 @@ public partial class DesignerViewModel
             Services.AppUpdate? update = await Updates.CheckAsync(cancellationToken);
             if (update is not null)
             {
-                UpdateAvailableMessage = $"Version {update.Version} is available";
+                UpdateAvailableMessage = Localizer.F("Updates.AvailableBadge", update.Version);
                 return true;
             }
         }
@@ -640,13 +647,13 @@ public partial class DesignerViewModel
         try
         {
             LoadDocument(LabelDocumentJson.Deserialize(File.ReadAllText(path)), path);
-            StatusText = $"Opened {Path.GetFileName(path)}";
+            StatusText = Localizer.F("Status.Opened", Path.GetFileName(path));
             RegisterRecentFile(path);
             return true;
         }
         catch (Exception ex)
         {
-            Notify($"Could not open: {ex.Message}");
+            Notify(Localizer.F("Status.CouldNotOpen", ex.Message));
 
             // A path that is gone has no business in a menu of paths to open. One that is
             // only busy (held by another program, a share offline for a moment, a newer

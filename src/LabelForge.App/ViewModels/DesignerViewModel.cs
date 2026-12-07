@@ -284,6 +284,13 @@ public partial class DesignerViewModel : ViewModelBase
         ApplyFieldCatalogs(_fieldCatalogStore.Load());
         _settings = _settingsStore.Load();
         _alignToLabel = _settings.AlignToLabel;
+        _languagePreference = Localization.SupportedLanguages.Normalize(_settings.Language);
+        if (!string.Equals(_languagePreference, Localization.SupportedLanguages.Auto, StringComparison.Ordinal))
+        {
+            Localization.Localizer.Instance.SetLanguage(_languagePreference);
+        }
+
+        Localization.Localizer.Instance.LanguageChanged += OnLanguageChanged;
 
         // Property setters record undo states; construction must not, or the
         // history would start with a spurious extra document before the baseline.
@@ -329,6 +336,7 @@ public partial class DesignerViewModel : ViewModelBase
     /// </summary>
     public void ShutDown()
     {
+        Localization.Localizer.Instance.LanguageChanged -= OnLanguageChanged;
         Assistant.Dispose();
         StopAiBridge();
         StopGesturePreview();
@@ -420,9 +428,12 @@ public partial class DesignerViewModel : ViewModelBase
                 }
 
                 double dotsPerCm = Document.Dpmm * 10.0;
-                text.Append(CultureInfo.InvariantCulture,
-                    $"selection {box.X / dotsPerCm:0.###}, {box.Y / dotsPerCm:0.###}  "
-                    + $"{box.Width / dotsPerCm:0.###} x {box.Height / dotsPerCm:0.###} cm");
+                text.Append(Localization.Localizer.F(
+                    "Readout.Selection",
+                    (box.X / dotsPerCm).ToString("0.###", CultureInfo.InvariantCulture),
+                    (box.Y / dotsPerCm).ToString("0.###", CultureInfo.InvariantCulture),
+                    (box.Width / dotsPerCm).ToString("0.###", CultureInfo.InvariantCulture),
+                    (box.Height / dotsPerCm).ToString("0.###", CultureInfo.InvariantCulture)));
             }
         }
 

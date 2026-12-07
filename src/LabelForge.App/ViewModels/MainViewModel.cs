@@ -1,5 +1,6 @@
 ﻿using System;
 using CommunityToolkit.Mvvm.ComponentModel;
+using LabelForge.App.Localization;
 using LabelForge.Core.Io;
 
 namespace LabelForge.App.ViewModels;
@@ -124,9 +125,10 @@ public partial class MainViewModel : ViewModelBase
                 // Named, not ignored. A file handed to the app and silently dropped looks
                 // exactly like the app failing to start.
                 SelectedTab = DesignerTab;
-                Designer.StatusText =
-                    $"LabelForge does not open {System.IO.Path.GetExtension(file.Path)} files. "
-                    + $"It opens {StartupFile.LabelExtension} labels and ZPL files.";
+                Designer.StatusText = Localizer.F(
+                    "Status.UnsupportedStartupFile",
+                    System.IO.Path.GetExtension(file.Path),
+                    StartupFile.LabelExtension);
                 return false;
         }
     }

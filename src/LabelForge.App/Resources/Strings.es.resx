@@ -1,0 +1,3036 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="About.Desc1" xml:space="preserve">
+    <value>Diseñador visual para etiquetas de impresoras Zebra, con visor ZPL sin conexión.</value>
+  </data>
+  <data name="About.Desc2" xml:space="preserve">
+    <value>Gratuito y de código abierto bajo licencia MIT. Los componentes incluidos conservan sus propias licencias.</value>
+  </data>
+  <data name="About.GitHub" xml:space="preserve">
+    <value>Código fuente en GitHub</value>
+  </data>
+  <data name="About.License" xml:space="preserve">
+    <value>Licencia MIT</value>
+  </data>
+  <data name="About.Notices" xml:space="preserve">
+    <value>Avisos de terceros</value>
+  </data>
+  <data name="About.Title" xml:space="preserve">
+    <value>Acerca de LabelForge</value>
+  </data>
+  <data name="About.Version" xml:space="preserve">
+    <value>Versión {0}</value>
+  </data>
+  <data name="Ai.After" xml:space="preserve">
+    <value>Después</value>
+  </data>
+  <data name="Ai.ApiKey" xml:space="preserve">
+    <value>Clave API (guardada con Windows DPAPI)</value>
+  </data>
+  <data name="Ai.ApiKeyPlaceholder" xml:space="preserve">
+    <value>Pega la clave API...</value>
+  </data>
+  <data name="Ai.AppliedEdits" xml:space="preserve">
+    <value>Aplicadas {0} edición(es) en 1 paso de deshacer.</value>
+  </data>
+  <data name="Ai.ApplyOneUndo" xml:space="preserve">
+    <value>Aplicar (1 deshacer)</value>
+  </data>
+  <data name="Ai.Before" xml:space="preserve">
+    <value>Antes</value>
+  </data>
+  <data name="Ai.Cancelled" xml:space="preserve">
+    <value>Solicitud al asistente cancelada.</value>
+  </data>
+  <data name="Ai.ChecksClean" xml:space="preserve">
+    <value>Comprobaciones: 0 errores, 0 avisos</value>
+  </data>
+  <data name="Ai.ChecksCounts" xml:space="preserve">
+    <value>Comprobaciones: {0} error(es), {1} aviso(s)</value>
+  </data>
+  <data name="Ai.ClearKey" xml:space="preserve">
+    <value>Borrar clave</value>
+  </data>
+  <data name="Ai.ClearKeyError" xml:space="preserve">
+    <value>No se pudo borrar la clave API: {0}</value>
+  </data>
+  <data name="Ai.ClearKeySuccess" xml:space="preserve">
+    <value>Clave API eliminada para {0}.</value>
+  </data>
+  <data name="Ai.Connected" xml:space="preserve">
+    <value>IA conectada</value>
+  </data>
+  <data name="Ai.Connected.Tip" xml:space="preserve">
+    <value>Un asistente de IA está conectado a esta ventana. Haz clic para desconectar.</value>
+  </data>
+  <data name="Ai.DiscardedEdits" xml:space="preserve">
+    <value>Ediciones propuestas descartadas. La etiqueta no cambió.</value>
+  </data>
+  <data name="Ai.EmptyBody" xml:space="preserve">
+    <value>Nada sale de tu equipo hasta que agregues una clave API abajo y pulses Enviar. Las claves se cifran localmente con Windows DPAPI y nunca se guardan en archivos .lfl ni registros. Cada edición se propone con vista previa antes/después para Aplicar o Descartar.</value>
+  </data>
+  <data name="Ai.EmptyHeading" xml:space="preserve">
+    <value>Asistente de IA opcional (sin conexión por defecto)</value>
+  </data>
+  <data name="Ai.Endpoint" xml:space="preserve">
+    <value>URL del endpoint (opcional)</value>
+  </data>
+  <data name="Ai.Failed" xml:space="preserve">
+    <value>Error en la solicitud al asistente.</value>
+  </data>
+  <data name="Ai.IncludeImage" xml:space="preserve">
+    <value>Adjuntar PNG renderizado de la etiqueta</value>
+  </data>
+  <data name="Ai.IncludeSamples" xml:space="preserve">
+    <value>Incluir valores de ejemplo de vista previa (pueden contener datos reales)</value>
+  </data>
+  <data name="Ai.KeyNotSaved" xml:space="preserve">
+    <value>No hay clave API guardada para {0}.</value>
+  </data>
+  <data name="Ai.KeySaved" xml:space="preserve">
+    <value>Clave guardada para {0} (Windows DPAPI).</value>
+  </data>
+  <data name="Ai.MetaTokens" xml:space="preserve">
+    <value>{0} ent. / {1} sal. tokens</value>
+  </data>
+  <data name="Ai.MetaToolCalls" xml:space="preserve">
+    <value>{0} llamada(s) de herramienta</value>
+  </data>
+  <data name="Ai.MissingKey" xml:space="preserve">
+    <value>Falta la clave API para {0}. Agrégala en los ajustes del asistente.</value>
+  </data>
+  <data name="Ai.Model" xml:space="preserve">
+    <value>Modelo</value>
+  </data>
+  <data name="Ai.PasteKeyFirst" xml:space="preserve">
+    <value>Pega una clave API antes de pulsar Guardar clave.</value>
+  </data>
+  <data name="Ai.PromptPlaceholder" xml:space="preserve">
+    <value>Pide añadir campos, corregir avisos o ajustar el diseño...</value>
+  </data>
+  <data name="Ai.ProposalCleared" xml:space="preserve">
+    <value>Se descartó la propuesta pendiente porque se abrió otra etiqueta.</value>
+  </data>
+  <data name="Ai.ProposalSummary" xml:space="preserve">
+    <value>{0} edición(es) propuesta(s)</value>
+  </data>
+  <data name="Ai.ProposedChanges" xml:space="preserve">
+    <value>Cambios propuestos</value>
+  </data>
+  <data name="Ai.ProposedEditsNote" xml:space="preserve">
+    <value>Se propusieron {0} edición(es). Revisa antes/después y pulsa Aplicar o Descartar.</value>
+  </data>
+  <data name="Ai.Provider" xml:space="preserve">
+    <value>Proveedor</value>
+  </data>
+  <data name="Ai.Provider.Anthropic" xml:space="preserve">
+    <value>Anthropic (Claude)</value>
+  </data>
+  <data name="Ai.Provider.OpenAi" xml:space="preserve">
+    <value>Compatible con OpenAI</value>
+  </data>
+  <data name="Ai.Ready" xml:space="preserve">
+    <value>Listo.</value>
+  </data>
+  <data name="Ai.RoleAssistant" xml:space="preserve">
+    <value>Asistente</value>
+  </data>
+  <data name="Ai.RoleError" xml:space="preserve">
+    <value>Error</value>
+  </data>
+  <data name="Ai.RoleYou" xml:space="preserve">
+    <value>Tú</value>
+  </data>
+  <data name="Ai.SaveKey" xml:space="preserve">
+    <value>Guardar clave</value>
+  </data>
+  <data name="Ai.SaveKeyError" xml:space="preserve">
+    <value>No se pudo guardar la clave API: {0}</value>
+  </data>
+  <data name="Ai.SaveKeySuccess" xml:space="preserve">
+    <value>Clave API guardada para {0} con Windows DPAPI.</value>
+  </data>
+  <data name="Ai.Send" xml:space="preserve">
+    <value>Enviar</value>
+  </data>
+  <data name="Ai.Settings" xml:space="preserve">
+    <value>Ajustes del asistente</value>
+  </data>
+  <data name="Ai.Thinking" xml:space="preserve">
+    <value>Pensando ({0})...</value>
+  </data>
+  <data name="Ai.UpdateAvailable.Tip" xml:space="preserve">
+    <value>Haz clic para revisar e instalar la actualización disponible</value>
+  </data>
+  <data name="Align.TargetLabel" xml:space="preserve">
+    <value>a la etiqueta</value>
+  </data>
+  <data name="Align.TargetSelection" xml:space="preserve">
+    <value>a la selección</value>
+  </data>
+  <data name="Arrange.AlignBottom" xml:space="preserve">
+    <value>Alinear abajo</value>
+  </data>
+  <data name="Arrange.AlignCenterH" xml:space="preserve">
+    <value>Centrar horizontalmente</value>
+  </data>
+  <data name="Arrange.AlignCenterV" xml:space="preserve">
+    <value>Centrar verticalmente</value>
+  </data>
+  <data name="Arrange.AlignLeft" xml:space="preserve">
+    <value>Alinear a la izquierda</value>
+  </data>
+  <data name="Arrange.AlignRight" xml:space="preserve">
+    <value>Alinear a la derecha</value>
+  </data>
+  <data name="Arrange.AlignToLabel" xml:space="preserve">
+    <value>Alinear a la etiqueta</value>
+  </data>
+  <data name="Arrange.AlignTop" xml:space="preserve">
+    <value>Alinear arriba</value>
+  </data>
+  <data name="Arrange.BringForward" xml:space="preserve">
+    <value>Traer adelante</value>
+  </data>
+  <data name="Arrange.BringToFront" xml:space="preserve">
+    <value>Traer al frente</value>
+  </data>
+  <data name="Arrange.CenterOnLabel" xml:space="preserve">
+    <value>Centrar en la etiqueta</value>
+  </data>
+  <data name="Arrange.DistributeH" xml:space="preserve">
+    <value>Distribuir horizontalmente</value>
+  </data>
+  <data name="Arrange.DistributeV" xml:space="preserve">
+    <value>Distribuir verticalmente</value>
+  </data>
+  <data name="Arrange.Group" xml:space="preserve">
+    <value>Agrupar</value>
+  </data>
+  <data name="Arrange.SameHeight" xml:space="preserve">
+    <value>Misma altura</value>
+  </data>
+  <data name="Arrange.SameSize" xml:space="preserve">
+    <value>Mismo tamaño</value>
+  </data>
+  <data name="Arrange.SameWidth" xml:space="preserve">
+    <value>Mismo ancho</value>
+  </data>
+  <data name="Arrange.SendBackward" xml:space="preserve">
+    <value>Enviar atrás</value>
+  </data>
+  <data name="Arrange.SendToBack" xml:space="preserve">
+    <value>Enviar al fondo</value>
+  </data>
+  <data name="Arrange.Ungroup" xml:space="preserve">
+    <value>Desagrupar</value>
+  </data>
+  <data name="Catalog.Added" xml:space="preserve">
+    <value>Añadido: {0}</value>
+  </data>
+  <data name="Catalog.CouldNotSave" xml:space="preserve">
+    <value>No se pudo guardar el catálogo: {0}</value>
+  </data>
+  <data name="Catalog.ImportedAs" xml:space="preserve">
+    <value>Importado {0} como "{1}"</value>
+  </data>
+  <data name="Catalog.Inserted" xml:space="preserve">
+    <value>Insertado: {0}</value>
+  </data>
+  <data name="Catalog.ItemsAll" xml:space="preserve">
+    <value>{0} elementos</value>
+  </data>
+  <data name="Catalog.ItemsFiltered" xml:space="preserve">
+    <value>{0} de {1} elementos</value>
+  </data>
+  <data name="Catalog.Removed" xml:space="preserve">
+    <value>Catálogo "{0}" eliminado</value>
+  </data>
+  <data name="Catalog.ScriptMacro" xml:space="preserve">
+    <value>Macro de script</value>
+  </data>
+  <data name="Catalog.UpdateError" xml:space="preserve">
+    <value>No se pudo actualizar el archivo de catálogos: {0}</value>
+  </data>
+  <data name="Common.Apply" xml:space="preserve">
+    <value>Aplicar</value>
+  </data>
+  <data name="Common.Cancel" xml:space="preserve">
+    <value>Cancelar</value>
+  </data>
+  <data name="Common.Clear" xml:space="preserve">
+    <value>Limpiar</value>
+  </data>
+  <data name="Common.Close" xml:space="preserve">
+    <value>Cerrar</value>
+  </data>
+  <data name="Common.Delete" xml:space="preserve">
+    <value>Eliminar</value>
+  </data>
+  <data name="Common.Details" xml:space="preserve">
+    <value>Detalles</value>
+  </data>
+  <data name="Common.Discard" xml:space="preserve">
+    <value>Descartar</value>
+  </data>
+  <data name="Common.Done" xml:space="preserve">
+    <value>Listo</value>
+  </data>
+  <data name="Common.Edit" xml:space="preserve">
+    <value>Editar</value>
+  </data>
+  <data name="Common.Insert" xml:space="preserve">
+    <value>Insertar</value>
+  </data>
+  <data name="Common.Next" xml:space="preserve">
+    <value>Sig.</value>
+  </data>
+  <data name="Common.OK" xml:space="preserve">
+    <value>OK</value>
+  </data>
+  <data name="Common.Off" xml:space="preserve">
+    <value>Desactivada</value>
+  </data>
+  <data name="Common.Open" xml:space="preserve">
+    <value>Abrir</value>
+  </data>
+  <data name="Common.Optional" xml:space="preserve">
+    <value>Opcional</value>
+  </data>
+  <data name="Common.Prev" xml:space="preserve">
+    <value>Ant.</value>
+  </data>
+  <data name="Common.Ready" xml:space="preserve">
+    <value>Listo</value>
+  </data>
+  <data name="Common.Remove" xml:space="preserve">
+    <value>Quitar</value>
+  </data>
+  <data name="Common.Save" xml:space="preserve">
+    <value>Guardar</value>
+  </data>
+  <data name="Common.Untitled" xml:space="preserve">
+    <value>Sin título</value>
+  </data>
+  <data name="Context.Align" xml:space="preserve">
+    <value>Alinear</value>
+  </data>
+  <data name="Context.AlignBottom" xml:space="preserve">
+    <value>Abajo</value>
+  </data>
+  <data name="Context.AlignCenter" xml:space="preserve">
+    <value>Centro</value>
+  </data>
+  <data name="Context.AlignLeft" xml:space="preserve">
+    <value>Izquierda</value>
+  </data>
+  <data name="Context.AlignMiddle" xml:space="preserve">
+    <value>Medio</value>
+  </data>
+  <data name="Context.AlignRight" xml:space="preserve">
+    <value>Derecha</value>
+  </data>
+  <data name="Context.AlignTop" xml:space="preserve">
+    <value>Arriba</value>
+  </data>
+  <data name="Context.BringForward" xml:space="preserve">
+    <value>Traer adelante</value>
+  </data>
+  <data name="Context.BringToFront" xml:space="preserve">
+    <value>Traer al frente</value>
+  </data>
+  <data name="Context.Copy" xml:space="preserve">
+    <value>Copiar</value>
+  </data>
+  <data name="Context.Cut" xml:space="preserve">
+    <value>Cortar</value>
+  </data>
+  <data name="Context.Delete" xml:space="preserve">
+    <value>Eliminar</value>
+  </data>
+  <data name="Context.DistributeH" xml:space="preserve">
+    <value>Distribuir horizontalmente</value>
+  </data>
+  <data name="Context.DistributeV" xml:space="preserve">
+    <value>Distribuir verticalmente</value>
+  </data>
+  <data name="Context.DoNotPrint" xml:space="preserve">
+    <value>No imprimir</value>
+  </data>
+  <data name="Context.Duplicate" xml:space="preserve">
+    <value>Duplicar</value>
+  </data>
+  <data name="Context.Edit" xml:space="preserve">
+    <value>Editar</value>
+  </data>
+  <data name="Context.FitToWindow" xml:space="preserve">
+    <value>Ajustar a la ventana</value>
+  </data>
+  <data name="Context.Group" xml:space="preserve">
+    <value>Agrupar</value>
+  </data>
+  <data name="Context.InsertHere" xml:space="preserve">
+    <value>Insertar aquí</value>
+  </data>
+  <data name="Context.LockPosition" xml:space="preserve">
+    <value>Bloquear posición</value>
+  </data>
+  <data name="Context.Paste" xml:space="preserve">
+    <value>Pegar</value>
+  </data>
+  <data name="Context.PasteHere" xml:space="preserve">
+    <value>Pegar aquí</value>
+  </data>
+  <data name="Context.PasteInPlace" xml:space="preserve">
+    <value>Pegar en el mismo lugar</value>
+  </data>
+  <data name="Context.Rotate90" xml:space="preserve">
+    <value>Girar 90°</value>
+  </data>
+  <data name="Context.SelectAll" xml:space="preserve">
+    <value>Seleccionar todo</value>
+  </data>
+  <data name="Context.SendBackward" xml:space="preserve">
+    <value>Enviar atrás</value>
+  </data>
+  <data name="Context.SendToBack" xml:space="preserve">
+    <value>Enviar al fondo</value>
+  </data>
+  <data name="Context.Ungroup" xml:space="preserve">
+    <value>Desagrupar</value>
+  </data>
+  <data name="Context.Zoom100" xml:space="preserve">
+    <value>Zoom 100%</value>
+  </data>
+  <data name="Context.ZoomToSelection" xml:space="preserve">
+    <value>Zoom a la selección</value>
+  </data>
+  <data name="Csv.AllPassed" xml:space="preserve">
+    <value>Todas las {0} fila(s) pasaron.</value>
+  </data>
+  <data name="Csv.LoadError" xml:space="preserve">
+    <value>No se pudo cargar el CSV: {0}</value>
+  </data>
+  <data name="Csv.NoCsvLoaded" xml:space="preserve">
+    <value>Ningún CSV cargado</value>
+  </data>
+  <data name="Csv.NoRows" xml:space="preserve">
+    <value>El CSV no contiene filas de datos.</value>
+  </data>
+  <data name="Csv.ParseError" xml:space="preserve">
+    <value>No se pudo analizar el CSV: {0}</value>
+  </data>
+  <data name="Csv.RecordHeader" xml:space="preserve">
+    <value>Registro {0} (línea {1})</value>
+  </data>
+  <data name="Csv.RecordOf" xml:space="preserve">
+    <value>Registro {0} / {1}</value>
+  </data>
+  <data name="Csv.RowsNeedAttention" xml:space="preserve">
+    <value>{0} de {1} fila(s) requieren atención (haz clic para previsualizar).</value>
+  </data>
+  <data name="Csv.ToolbarButton" xml:space="preserve">
+    <value>Datos...</value>
+  </data>
+  <data name="Data.AddTextBtn" xml:space="preserve">
+    <value>+ Texto</value>
+  </data>
+  <data name="Data.AddTextBtn.Tip" xml:space="preserve">
+    <value>Crea un nuevo elemento de texto con este marcador</value>
+  </data>
+  <data name="Data.CatalogNameLabel" xml:space="preserve">
+    <value>Nombre (opcional; usa el nombre del archivo si se deja vacío)</value>
+  </data>
+  <data name="Data.CatalogPicker.Tip" xml:space="preserve">
+    <value>Campos que esta etiqueta puede usar. Elegir uno activa el autocompletado en texto/datos y marca los marcadores no listados.</value>
+  </data>
+  <data name="Data.CheckAllRows" xml:space="preserve">
+    <value>Comprobar todas las filas</value>
+  </data>
+  <data name="Data.ClockFormat" xml:space="preserve">
+    <value>Formato</value>
+  </data>
+  <data name="Data.ClockFormat.Tip" xml:space="preserve">
+    <value>Formato de fecha/hora: dd, MM, yyyy, yy, HH, mm, ss</value>
+  </data>
+  <data name="Data.ClockFormatPlaceholder" xml:space="preserve">
+    <value>Elige un formato</value>
+  </data>
+  <data name="Data.CounterDigits" xml:space="preserve">
+    <value>Dígitos (0 = sin relleno)</value>
+  </data>
+  <data name="Data.CounterStart" xml:space="preserve">
+    <value>Inicio</value>
+  </data>
+  <data name="Data.CounterStep" xml:space="preserve">
+    <value>Paso (negativo cuenta hacia atrás)</value>
+  </data>
+  <data name="Data.CsvPreview" xml:space="preserve">
+    <value>Vista previa con registros CSV</value>
+  </data>
+  <data name="Data.CsvPreview.Desc" xml:space="preserve">
+    <value>Previsualiza filas de un CSV y comprueba cada fila en busca de desbordamientos, errores de códigos de barras o problemas de CP850.</value>
+  </data>
+  <data name="Data.ExportTemplate" xml:space="preserve">
+    <value>Exportar plantilla...</value>
+  </data>
+  <data name="Data.ExportTemplate.Tip" xml:space="preserve">
+    <value>Genera un CSV listo para editar con columnas para cada ##variable## de esta etiqueta</value>
+  </data>
+  <data name="Data.FieldCatalogs" xml:space="preserve">
+    <value>Catálogos de campos</value>
+  </data>
+  <data name="Data.FieldCatalogs.Desc" xml:space="preserve">
+    <value>Un catálogo es la lista de campos que ofrece el sistema que rellena tus marcadores. Importa la lista exportada y dale un nombre para este tipo de etiqueta. Si importas un script junto, sus funciones también se completan.</value>
+  </data>
+  <data name="Data.Fields" xml:space="preserve">
+    <value>Campos</value>
+  </data>
+  <data name="Data.FilterPlaceholder" xml:space="preserve">
+    <value>Filtrar campos o macros...</value>
+  </data>
+  <data name="Data.ImportCatalog" xml:space="preserve">
+    <value>Importar lista de campos o script...</value>
+  </data>
+  <data name="Data.InsertMarkerBtn.Tip" xml:space="preserve">
+    <value>Añade este marcador al texto o código de barras seleccionado</value>
+  </data>
+  <data name="Data.LoadCsv" xml:space="preserve">
+    <value>Cargar CSV...</value>
+  </data>
+  <data name="Data.Manage" xml:space="preserve">
+    <value>Gestionar...</value>
+  </data>
+  <data name="Data.Manage.Tip" xml:space="preserve">
+    <value>Importa una lista de campos o quita una que ya no uses</value>
+  </data>
+  <data name="Data.NoCatalog" xml:space="preserve">
+    <value>Sin catálogo</value>
+  </data>
+  <data name="Data.NoVariables" xml:space="preserve">
+    <value>Esta etiqueta no tiene variables.</value>
+  </data>
+  <data name="Data.PrinterClock" xml:space="preserve">
+    <value>Usar el reloj de la impresora (^FC)</value>
+  </data>
+  <data name="Data.PrinterClock.Tip" xml:space="preserve">
+    <value>Requiere la opción de reloj en tiempo real (RTC) en la impresora</value>
+  </data>
+  <data name="Data.PrinterCounter" xml:space="preserve">
+    <value>Dejar contar a la impresora (^SN)</value>
+  </data>
+  <data name="Data.PrinterCounter.Tip" xml:space="preserve">
+    <value>Envía un solo trabajo y deja que la impresora serialice la tirada, mucho más rápido en tiradas largas</value>
+  </data>
+  <data name="Data.Sample.Tip" xml:space="preserve">
+    <value>Solo valor de vista previa; el marcador en sí es lo que se imprime</value>
+  </data>
+  <data name="Data.ScenarioPlaceholder" xml:space="preserve">
+    <value>Nombre del escenario (ej. Texto largo)</value>
+  </data>
+  <data name="Data.Scenarios" xml:space="preserve">
+    <value>Escenarios de datos de prueba</value>
+  </data>
+  <data name="Data.Scenarios.Desc" xml:space="preserve">
+    <value>Guarda conjuntos de ejemplos con nombre en este .lfl para probar textos largos, acentos o casos límite sin cambiar los marcadores.</value>
+  </data>
+  <data name="Data.Variables" xml:space="preserve">
+    <value>Variables</value>
+  </data>
+  <data name="Data.Variables.Desc" xml:space="preserve">
+    <value>Los ##marcadores## de esta etiqueta. Los rellenados al imprimir conservan su marcador en el ZPL; contadores y fechas se rellenan automáticamente.</value>
+  </data>
+  <data name="Elem.Barcode" xml:space="preserve">
+    <value>Código de barras</value>
+  </data>
+  <data name="Elem.Box" xml:space="preserve">
+    <value>Caja</value>
+  </data>
+  <data name="Elem.Circle" xml:space="preserve">
+    <value>Círculo</value>
+  </data>
+  <data name="Elem.DataMatrix" xml:space="preserve">
+    <value>Data Matrix</value>
+  </data>
+  <data name="Elem.Diagonal" xml:space="preserve">
+    <value>Línea diagonal</value>
+  </data>
+  <data name="Elem.Ellipse" xml:space="preserve">
+    <value>Elipse</value>
+  </data>
+  <data name="Elem.Image" xml:space="preserve">
+    <value>Imagen</value>
+  </data>
+  <data name="Elem.Line" xml:space="preserve">
+    <value>Línea</value>
+  </data>
+  <data name="Elem.Pdf417" xml:space="preserve">
+    <value>PDF417</value>
+  </data>
+  <data name="Elem.QrCode" xml:space="preserve">
+    <value>Código QR</value>
+  </data>
+  <data name="Elem.Text" xml:space="preserve">
+    <value>Texto</value>
+  </data>
+  <data name="Elem.UnitDots" xml:space="preserve">
+    <value>puntos</value>
+  </data>
+  <data name="Elements.Content" xml:space="preserve">
+    <value>Contenido</value>
+  </data>
+  <data name="Elements.Edit.Tip" xml:space="preserve">
+    <value>Editar campo seleccionado (F2)</value>
+  </data>
+  <data name="Elements.FindA11y" xml:space="preserve">
+    <value>Buscar elemento</value>
+  </data>
+  <data name="Elements.FindPlaceholder" xml:space="preserve">
+    <value>Buscar nombre o contenido</value>
+  </data>
+  <data name="Elements.FindTip" xml:space="preserve">
+    <value>Enter busca la siguiente coincidencia. F2 edita el campo seleccionado.</value>
+  </data>
+  <data name="Elements.List.Tip" xml:space="preserve">
+    <value>Arrastra una fila para cambiar el orden de apilado. Los grupos se mueven juntos. Esc cancela.</value>
+  </data>
+  <data name="Elements.Locked.A11y" xml:space="preserve">
+    <value>Bloqueado</value>
+  </data>
+  <data name="Elements.Next.Tip" xml:space="preserve">
+    <value>Siguiente campo editable (Ctrl+Enter en Contenido)</value>
+  </data>
+  <data name="Elements.Prev.Tip" xml:space="preserve">
+    <value>Campo editable anterior (Ctrl+Shift+Enter en Contenido)</value>
+  </data>
+  <data name="Elements.QuickContent.Tip" xml:space="preserve">
+    <value>Edita este campo sin salir de Elementos</value>
+  </data>
+  <data name="Elements.Visible.A11y" xml:space="preserve">
+    <value>Visible</value>
+  </data>
+  <data name="Elements.Visible.Tip" xml:space="preserve">
+    <value>Mostrar en el lienzo</value>
+  </data>
+  <data name="Font.Note.BitmapApproxSuffix" xml:space="preserve">
+    <value> La vista previa dibuja esta fuente con un ancho ligeramente distinto al impreso; el ZPL es correcto.</value>
+  </data>
+  <data name="Font.Note.BitmapAutoSuffix" xml:space="preserve">
+    <value> El ancho automático usa el valor de la impresora; la vista previa lo estima.</value>
+  </data>
+  <data name="Font.Note.BitmapSize" xml:space="preserve">
+    <value>Ancho fijo, {0} x {1} puntos por carácter a 1x, hasta {2}x.</value>
+  </data>
+  <data name="Font.Note.ScalableAuto" xml:space="preserve">
+    <value>La fuente escalable 0 se ajusta por punto de impresora. Auto usa el valor predeterminado; el ancho mostrado es estimado.</value>
+  </data>
+  <data name="Font.Note.ScalableFixed" xml:space="preserve">
+    <value>La fuente escalable 0 escala punto por punto en la impresora.</value>
+  </data>
+  <data name="GridTable.Columns" xml:space="preserve">
+    <value>Columnas (1-20)</value>
+  </data>
+  <data name="GridTable.HeightCm" xml:space="preserve">
+    <value>Altura (cm)</value>
+  </data>
+  <data name="GridTable.Hint" xml:space="preserve">
+    <value>Genera elementos estándar ^GB de caja y líneas agrupados, alineados a puntos de impresora.</value>
+  </data>
+  <data name="GridTable.InnerDividers" xml:space="preserve">
+    <value>Divisores internos (puntos)</value>
+  </data>
+  <data name="GridTable.OuterBorder" xml:space="preserve">
+    <value>Borde exterior (puntos)</value>
+  </data>
+  <data name="GridTable.Rows" xml:space="preserve">
+    <value>Filas (1-30)</value>
+  </data>
+  <data name="GridTable.Title" xml:space="preserve">
+    <value>Insertar Cuadrícula / Tabla</value>
+  </data>
+  <data name="GridTable.WidthCm" xml:space="preserve">
+    <value>Ancho (cm)</value>
+  </data>
+  <data name="Image.SourceInfo" xml:space="preserve">
+    <value>Origen: {0} x {1} px</value>
+  </data>
+  <data name="Image.SourceUnknown" xml:space="preserve">
+    <value>Tamaño original desconocido</value>
+  </data>
+  <data name="Image.ThresholdDefault" xml:space="preserve">
+    <value>Umbral: 128 (predeterminado)</value>
+  </data>
+  <data name="Image.ThresholdValue" xml:space="preserve">
+    <value>Umbral: {0}</value>
+  </data>
+  <data name="Import.BlockLabel" xml:space="preserve">
+    <value>Etiqueta {0} ({1})</value>
+  </data>
+  <data name="Import.ElemMany" xml:space="preserve">
+    <value>{0} elementos</value>
+  </data>
+  <data name="Import.ElemOne" xml:space="preserve">
+    <value>1 elemento</value>
+  </data>
+  <data name="Import.Empty" xml:space="preserve">
+    <value>vacía</value>
+  </data>
+  <data name="Import.GraphicMany" xml:space="preserve">
+    <value>{0} gráficos</value>
+  </data>
+  <data name="Import.GraphicOne" xml:space="preserve">
+    <value>1 gráfico</value>
+  </data>
+  <data name="Import.GraphicsAllOff" xml:space="preserve">
+    <value>La etiqueta de origen es mayor que esta, así que todos quedaron fuera del área imprimible.</value>
+  </data>
+  <data name="Import.GraphicsDone" xml:space="preserve">
+    <value>Importado {0} desde {1}</value>
+  </data>
+  <data name="Import.GraphicsDoneNotes" xml:space="preserve">
+    <value>Importado {0} desde {1}. {2}</value>
+  </data>
+  <data name="Import.GraphicsSomeOff" xml:space="preserve">
+    <value>{0} quedaron fuera de la etiqueta, en la mesa de trabajo.</value>
+  </data>
+  <data name="Import.ImportedFrom" xml:space="preserve">
+    <value>Importado {0} desde {1}. {2}</value>
+  </data>
+  <data name="Import.LabelOf" xml:space="preserve">
+    <value>Etiqueta {0} de {1} en el archivo.</value>
+  </data>
+  <data name="Import.NoGraphics" xml:space="preserve">
+    <value>No se encontraron gráficos en {0}</value>
+  </data>
+  <data name="Import.NothingTurned" xml:space="preserve">
+    <value>Nada en {0} pudo convertirse en elementos. {1}</value>
+  </data>
+  <data name="Imported.Done.Tip" xml:space="preserve">
+    <value>Dejar de mostrar las demás etiquetas de este archivo</value>
+  </data>
+  <data name="Imported.Picker.Tip" xml:space="preserve">
+    <value>Este archivo contiene varias etiquetas. Abrir otra reemplaza lo que hay en el lienzo.</value>
+  </data>
+  <data name="Insert.HintOnce" xml:space="preserve">
+    <value>Haz clic para colocarlo o arrastra para dibujarlo al tamaño deseado (Esc cancela)</value>
+  </data>
+  <data name="Insert.HintRepeat" xml:space="preserve">
+    <value>Haz clic o arrastra para colocar más campos (Esc detiene)</value>
+  </data>
+  <data name="Insert.NewTextDefault" xml:space="preserve">
+    <value>Nuevo texto</value>
+  </data>
+  <data name="Inspector.Arrange" xml:space="preserve">
+    <value>Organizar</value>
+  </data>
+  <data name="Inspector.Arrange.Tip" xml:space="preserve">
+    <value>Organizar ({0})</value>
+  </data>
+  <data name="Inspector.Hide" xml:space="preserve">
+    <value>Ocultar</value>
+  </data>
+  <data name="Inspector.Hide.Tip" xml:space="preserve">
+    <value>Ocultar inspector</value>
+  </data>
+  <data name="Inspector.Tab.Assistant" xml:space="preserve">
+    <value>Asistente</value>
+  </data>
+  <data name="Inspector.Tab.Data" xml:space="preserve">
+    <value>Datos</value>
+  </data>
+  <data name="Inspector.Tab.Elements" xml:space="preserve">
+    <value>Elementos</value>
+  </data>
+  <data name="Inspector.Tab.Preflight" xml:space="preserve">
+    <value>Revisión</value>
+  </data>
+  <data name="Inspector.Tab.Properties" xml:space="preserve">
+    <value>Props</value>
+  </data>
+  <data name="Inspector.Title" xml:space="preserve">
+    <value>Inspector</value>
+  </data>
+  <data name="Mcp.CliLabel" xml:space="preserve">
+    <value>Comando CLI para Claude Code</value>
+  </data>
+  <data name="Mcp.ClipboardError" xml:space="preserve">
+    <value>No se pudo acceder al portapapeles.</value>
+  </data>
+  <data name="Mcp.CopiedCli" xml:space="preserve">
+    <value>Comando Claude Code copiado al portapapeles.</value>
+  </data>
+  <data name="Mcp.CopiedJson" xml:space="preserve">
+    <value>Fragmento JSON MCP copiado al portapapeles.</value>
+  </data>
+  <data name="Mcp.CopyCli" xml:space="preserve">
+    <value>Copiar CLI</value>
+  </data>
+  <data name="Mcp.CopyJson" xml:space="preserve">
+    <value>Copiar JSON</value>
+  </data>
+  <data name="Mcp.Heading" xml:space="preserve">
+    <value>Servidor offline Model Context Protocol (MCP)</value>
+  </data>
+  <data name="Mcp.IncludeAttach" xml:space="preserve">
+    <value>Incluir --attach (puente en vivo al Diseñador abierto; activa también Herramientas &gt; Permitir control por IA)</value>
+  </data>
+  <data name="Mcp.Intro" xml:space="preserve">
+    <value>Añade LabelForge.Mcp a Claude Desktop, Claude Code o cualquier cliente MCP. LabelForge nunca edita tus archivos de configuración ni realiza llamadas de red por sí solo.</value>
+  </data>
+  <data name="Mcp.JsonLabel" xml:space="preserve">
+    <value>Fragmento JSON para Claude Desktop / MCP</value>
+  </data>
+  <data name="Mcp.RootHint" xml:space="preserve">
+    <value>Sustituye la carpeta --root por el directorio donde el cliente de IA leerá y guardará etiquetas .lfl. Las rutas fuera de --root se rechazan. La impresión no está expuesta.</value>
+  </data>
+  <data name="Mcp.Title" xml:space="preserve">
+    <value>Conectar un asistente de IA (MCP)</value>
+  </data>
+  <data name="Media.AcrossHint" xml:space="preserve">
+    <value>{0} por fila: {1} cm de ancho, {2} imprime {3} etiquetas en {4}</value>
+  </data>
+  <data name="Media.AcrossOne" xml:space="preserve">
+    <value>Una etiqueta a lo ancho del rollo</value>
+  </data>
+  <data name="Media.Applied" xml:space="preserve">
+    <value>Aplicado {0} {1} ({2})</value>
+  </data>
+  <data name="Media.AppliedAcross" xml:space="preserve">
+    <value>Aplicado {0} {1} ({2}), {3} por fila</value>
+  </data>
+  <data name="Media.AppliedContinuous" xml:space="preserve">
+    <value>Aplicado {0} {1}: rollo continuo de {2} cm, el largo sigue al contenido</value>
+  </data>
+  <data name="Media.CopyMany" xml:space="preserve">
+    <value>{0} copias</value>
+  </data>
+  <data name="Media.CopyOne" xml:space="preserve">
+    <value>1 copia</value>
+  </data>
+  <data name="Media.GridAt" xml:space="preserve">
+    <value>Cuadrícula de {0} cm; los arrastres se ajustan a ella</value>
+  </data>
+  <data name="Media.GridOff" xml:space="preserve">
+    <value>Cuadrícula desactivada</value>
+  </data>
+  <data name="Media.KindCatalog" xml:space="preserve">
+    <value>sustrato</value>
+  </data>
+  <data name="Media.KindUser" xml:space="preserve">
+    <value>mi sustrato</value>
+  </data>
+  <data name="Media.LengthMeasured" xml:space="preserve">
+    <value>Calculado según el contenido</value>
+  </data>
+  <data name="Media.NameRequired" xml:space="preserve">
+    <value>Asigna un nombre al sustrato antes de guardarlo</value>
+  </data>
+  <data name="Media.PresetsUpdateError" xml:space="preserve">
+    <value>No se pudo actualizar el archivo de sustratos: {0}</value>
+  </data>
+  <data name="Media.Removed" xml:space="preserve">
+    <value>Sustrato {0} eliminado</value>
+  </data>
+  <data name="Media.RowMany" xml:space="preserve">
+    <value>{0} filas</value>
+  </data>
+  <data name="Media.RowOne" xml:space="preserve">
+    <value>1 fila</value>
+  </data>
+  <data name="Media.Saved" xml:space="preserve">
+    <value>Sustrato {0} ({1}) guardado</value>
+  </data>
+  <data name="Media.SavedSessionOnly" xml:space="preserve">
+    <value>Guardado solo para esta sesión; no se pudo escribir el archivo de sustratos: {0}</value>
+  </data>
+  <data name="Media.SizeAcross" xml:space="preserve">
+    <value>{0}, {1} por fila</value>
+  </data>
+  <data name="Media.SizeContinuous" xml:space="preserve">
+    <value>{0} cm continuo</value>
+  </data>
+  <data name="Menu.Edit" xml:space="preserve">
+    <value>_Editar</value>
+  </data>
+  <data name="Menu.Edit.Align" xml:space="preserve">
+    <value>A_linear</value>
+  </data>
+  <data name="Menu.Edit.Align.Bottom" xml:space="preserve">
+    <value>_Abajo</value>
+  </data>
+  <data name="Menu.Edit.Align.Center" xml:space="preserve">
+    <value>_Centro</value>
+  </data>
+  <data name="Menu.Edit.Align.DistributeH" xml:space="preserve">
+    <value>Distribuir _horizontalmente</value>
+  </data>
+  <data name="Menu.Edit.Align.DistributeV" xml:space="preserve">
+    <value>Distribuir _verticalmente</value>
+  </data>
+  <data name="Menu.Edit.Align.Left" xml:space="preserve">
+    <value>_Izquierda</value>
+  </data>
+  <data name="Menu.Edit.Align.Middle" xml:space="preserve">
+    <value>_Medio</value>
+  </data>
+  <data name="Menu.Edit.Align.Right" xml:space="preserve">
+    <value>_Derecha</value>
+  </data>
+  <data name="Menu.Edit.Align.Top" xml:space="preserve">
+    <value>_Arriba</value>
+  </data>
+  <data name="Menu.Edit.AlignToLabel" xml:space="preserve">
+    <value>Alinear a la _etiqueta</value>
+  </data>
+  <data name="Menu.Edit.AlignToLabel.Tip" xml:space="preserve">
+    <value>Alinea los elementos con la etiqueta en lugar de entre sí</value>
+  </data>
+  <data name="Menu.Edit.BringForward" xml:space="preserve">
+    <value>Traer _adelante</value>
+  </data>
+  <data name="Menu.Edit.BringToFront" xml:space="preserve">
+    <value>Traer al _frente</value>
+  </data>
+  <data name="Menu.Edit.CenterOnLabel" xml:space="preserve">
+    <value>Centrar en la e_tiqueta</value>
+  </data>
+  <data name="Menu.Edit.Copy" xml:space="preserve">
+    <value>_Copiar</value>
+  </data>
+  <data name="Menu.Edit.Cut" xml:space="preserve">
+    <value>Cor_tar</value>
+  </data>
+  <data name="Menu.Edit.Delete" xml:space="preserve">
+    <value>E_liminar</value>
+  </data>
+  <data name="Menu.Edit.Duplicate" xml:space="preserve">
+    <value>D_uplicar</value>
+  </data>
+  <data name="Menu.Edit.EditSelected" xml:space="preserve">
+    <value>Editar _campo seleccionado</value>
+  </data>
+  <data name="Menu.Edit.Group" xml:space="preserve">
+    <value>A_grupar</value>
+  </data>
+  <data name="Menu.Edit.Paste" xml:space="preserve">
+    <value>_Pegar</value>
+  </data>
+  <data name="Menu.Edit.PasteInPlace" xml:space="preserve">
+    <value>Pegar en el _mismo lugar</value>
+  </data>
+  <data name="Menu.Edit.Redo" xml:space="preserve">
+    <value>_Rehacer</value>
+  </data>
+  <data name="Menu.Edit.Rotate90" xml:space="preserve">
+    <value>_Girar 90°</value>
+  </data>
+  <data name="Menu.Edit.SameHeight" xml:space="preserve">
+    <value>Misma _altura</value>
+  </data>
+  <data name="Menu.Edit.SameSize" xml:space="preserve">
+    <value>Mismo _tamaño</value>
+  </data>
+  <data name="Menu.Edit.SameWidth" xml:space="preserve">
+    <value>Mismo _ancho</value>
+  </data>
+  <data name="Menu.Edit.SendBackward" xml:space="preserve">
+    <value>Enviar _atrás</value>
+  </data>
+  <data name="Menu.Edit.SendToBack" xml:space="preserve">
+    <value>Enviar al _fondo</value>
+  </data>
+  <data name="Menu.Edit.Undo" xml:space="preserve">
+    <value>_Deshacer</value>
+  </data>
+  <data name="Menu.Edit.Ungroup" xml:space="preserve">
+    <value>Desa_grupar</value>
+  </data>
+  <data name="Menu.File" xml:space="preserve">
+    <value>_Archivo</value>
+  </data>
+  <data name="Menu.File.ExportPdf" xml:space="preserve">
+    <value>Exportar P_DF...</value>
+  </data>
+  <data name="Menu.File.ExportPng" xml:space="preserve">
+    <value>Exportar _PNG...</value>
+  </data>
+  <data name="Menu.File.ExportPrintJob" xml:space="preserve">
+    <value>Exportar _trabajo de impresión...</value>
+  </data>
+  <data name="Menu.File.ExportPrintJob.Tip" xml:space="preserve">
+    <value>Exactamente los bytes que enviaría una impresión: cada copia numerada por este PC y la fecha y hora actuales</value>
+  </data>
+  <data name="Menu.File.ExportZpl" xml:space="preserve">
+    <value>Exportar _ZPL...</value>
+  </data>
+  <data name="Menu.File.ExportZpl.Tip" xml:space="preserve">
+    <value>La etiqueta en sí, tal como la muestra el panel ZPL</value>
+  </data>
+  <data name="Menu.File.ImportZpl" xml:space="preserve">
+    <value>_Importar ZPL...</value>
+  </data>
+  <data name="Menu.File.New" xml:space="preserve">
+    <value>_Nuevo</value>
+  </data>
+  <data name="Menu.File.NewFromSample" xml:space="preserve">
+    <value>Nuevo desde _plantilla...</value>
+  </data>
+  <data name="Menu.File.Open" xml:space="preserve">
+    <value>_Abrir...</value>
+  </data>
+  <data name="Menu.File.OpenRecent" xml:space="preserve">
+    <value>Abrir _recientes</value>
+  </data>
+  <data name="Menu.File.PrintLog" xml:space="preserve">
+    <value>_Registro de impresión...</value>
+  </data>
+  <data name="Menu.File.Save" xml:space="preserve">
+    <value>_Guardar</value>
+  </data>
+  <data name="Menu.File.SaveAs" xml:space="preserve">
+    <value>Guardar _como...</value>
+  </data>
+  <data name="Menu.File.StartScreen" xml:space="preserve">
+    <value>Pantalla de _inicio...</value>
+  </data>
+  <data name="Menu.Help" xml:space="preserve">
+    <value>A_yuda</value>
+  </data>
+  <data name="Menu.Help.About" xml:space="preserve">
+    <value>_Acerca de LabelForge</value>
+  </data>
+  <data name="Menu.Help.CheckUpdates" xml:space="preserve">
+    <value>Buscar _actualizaciones...</value>
+  </data>
+  <data name="Menu.Help.CopyDiagnostics" xml:space="preserve">
+    <value>Copiar información de _diagnóstico</value>
+  </data>
+  <data name="Menu.Help.OpenLogs" xml:space="preserve">
+    <value>Abrir carpeta de _registros</value>
+  </data>
+  <data name="Menu.Help.Shortcuts" xml:space="preserve">
+    <value>_Teclado y ratón...</value>
+  </data>
+  <data name="Menu.Help.StartupUpdateCheck" xml:space="preserve">
+    <value>Buscar actualizaciones al _iniciar</value>
+  </data>
+  <data name="Menu.Insert" xml:space="preserve">
+    <value>_Insertar</value>
+  </data>
+  <data name="Menu.Insert.Barcode" xml:space="preserve">
+    <value>Código de _barras</value>
+  </data>
+  <data name="Menu.Insert.Box" xml:space="preserve">
+    <value>_Caja</value>
+  </data>
+  <data name="Menu.Insert.DataMatrix" xml:space="preserve">
+    <value>_Data Matrix</value>
+  </data>
+  <data name="Menu.Insert.Diagonal" xml:space="preserve">
+    <value>Línea dia_gonal</value>
+  </data>
+  <data name="Menu.Insert.Ellipse" xml:space="preserve">
+    <value>_Elipse</value>
+  </data>
+  <data name="Menu.Insert.GridTable" xml:space="preserve">
+    <value>Cuadrícula / _Tabla...</value>
+  </data>
+  <data name="Menu.Insert.Image" xml:space="preserve">
+    <value>_Imagen...</value>
+  </data>
+  <data name="Menu.Insert.ImportGraphics" xml:space="preserve">
+    <value>_Gráficos desde un archivo ZPL...</value>
+  </data>
+  <data name="Menu.Insert.Line" xml:space="preserve">
+    <value>_Línea</value>
+  </data>
+  <data name="Menu.Insert.Pdf417" xml:space="preserve">
+    <value>_PDF417</value>
+  </data>
+  <data name="Menu.Insert.QrCode" xml:space="preserve">
+    <value>Código _QR</value>
+  </data>
+  <data name="Menu.Insert.Repeat" xml:space="preserve">
+    <value>_Repetir inserción</value>
+  </data>
+  <data name="Menu.Insert.Text" xml:space="preserve">
+    <value>_Texto</value>
+  </data>
+  <data name="Menu.Tools" xml:space="preserve">
+    <value>_Herramientas</value>
+  </data>
+  <data name="Menu.Tools.AllowAiControl" xml:space="preserve">
+    <value>Permitir control por _IA</value>
+  </data>
+  <data name="Menu.Tools.AllowAiControl.Tip" xml:space="preserve">
+    <value>Permite que un asistente de IA local (LabelForge.Mcp --attach) inspeccione y edite la etiqueta abierta mediante un named pipe solo para el usuario actual</value>
+  </data>
+  <data name="Menu.Tools.ConnectAi" xml:space="preserve">
+    <value>Conectar un asistente de _IA...</value>
+  </data>
+  <data name="Menu.View" xml:space="preserve">
+    <value>_Ver</value>
+  </data>
+  <data name="Menu.View.CanvasPerformance" xml:space="preserve">
+    <value>Rendimiento del lienzo</value>
+  </data>
+  <data name="Menu.View.CanvasPerformance.Tip" xml:space="preserve">
+    <value>Tiempo de dibujo y tasa de redibujo del lienzo; excluye la renderización ZPL y la presentación en pantalla</value>
+  </data>
+  <data name="Menu.View.ElementOutlines" xml:space="preserve">
+    <value>Contornos de elementos</value>
+  </data>
+  <data name="Menu.View.ElementOutlines.Tip" xml:space="preserve">
+    <value>Muestra los límites de los elementos, incluidos elementos blancos o cubiertos</value>
+  </data>
+  <data name="Menu.View.Grid" xml:space="preserve">
+    <value>_Cuadrícula</value>
+  </data>
+  <data name="Menu.View.Language" xml:space="preserve">
+    <value>_Idioma</value>
+  </data>
+  <data name="Menu.View.Language.System" xml:space="preserve">
+    <value>_Predeterminado del sistema</value>
+  </data>
+  <data name="Menu.View.PrinterDotGrid" xml:space="preserve">
+    <value>Cuadrícula de puntos de impresora (800%+)</value>
+  </data>
+  <data name="Menu.View.PrinterDotGrid.Tip" xml:space="preserve">
+    <value>Muestra los límites entre puntos de impresora con zoom alto</value>
+  </data>
+  <data name="Menu.View.QuietZones" xml:space="preserve">
+    <value>Zonas libres (quiet zones)</value>
+  </data>
+  <data name="Menu.View.SnapGrid" xml:space="preserve">
+    <value>Ajustar a la _cuadrícula</value>
+  </data>
+  <data name="Menu.View.SnapGuides" xml:space="preserve">
+    <value>Ajustar a _guías</value>
+  </data>
+  <data name="Menu.View.SnapObjects" xml:space="preserve">
+    <value>Ajustar a _objetos</value>
+  </data>
+  <data name="Menu.View.SnapObjects.Tip" xml:space="preserve">
+    <value>Mantener Alt desactiva temporalmente los tres ajustes durante un gesto</value>
+  </data>
+  <data name="Menu.View.ThemeDark" xml:space="preserve">
+    <value>Tema: _Oscuro</value>
+  </data>
+  <data name="Menu.View.ThemeLight" xml:space="preserve">
+    <value>Tema: _Claro</value>
+  </data>
+  <data name="Menu.View.ThemeSystem" xml:space="preserve">
+    <value>Tema: _Sistema</value>
+  </data>
+  <data name="NetPrint.Checking" xml:space="preserve">
+    <value>Comprobando {0}...</value>
+  </data>
+  <data name="NetPrint.CheckingAndSending" xml:space="preserve">
+    <value>Comprobando y enviando a {0}...</value>
+  </data>
+  <data name="NetPrint.EnterAddress" xml:space="preserve">
+    <value>Introduce primero la dirección de la impresora</value>
+  </data>
+  <data name="NetPrint.Fault.BufferFull" xml:space="preserve">
+    <value>búfer de recepción lleno</value>
+  </data>
+  <data name="NetPrint.Fault.CorruptMemory" xml:space="preserve">
+    <value>memoria de impresora corrupta</value>
+  </data>
+  <data name="NetPrint.Fault.DiagnosticMode" xml:space="preserve">
+    <value>modo diagnóstico de comunicación</value>
+  </data>
+  <data name="NetPrint.Fault.HeadOpen" xml:space="preserve">
+    <value>cabezal abierto</value>
+  </data>
+  <data name="NetPrint.Fault.OverTemp" xml:space="preserve">
+    <value>temperatura del cabezal demasiado alta</value>
+  </data>
+  <data name="NetPrint.Fault.PaperOut" xml:space="preserve">
+    <value>sin papel</value>
+  </data>
+  <data name="NetPrint.Fault.PartialFormat" xml:space="preserve">
+    <value>formato de etiqueta incompleto en búfer</value>
+  </data>
+  <data name="NetPrint.Fault.Paused" xml:space="preserve">
+    <value>pausada</value>
+  </data>
+  <data name="NetPrint.Fault.RibbonOut" xml:space="preserve">
+    <value>sin ribbon</value>
+  </data>
+  <data name="NetPrint.Fault.UnderTemp" xml:space="preserve">
+    <value>temperatura del cabezal demasiado baja</value>
+  </data>
+  <data name="NetPrint.Identified" xml:space="preserve">
+    <value>{0}: {1}, firmware {2}, {3} dpi ({4}{5}).</value>
+  </data>
+  <data name="NetPrint.IdentifyFailed" xml:space="preserve">
+    <value>{0}: no se pudo identificar la impresora. {1}</value>
+  </data>
+  <data name="NetPrint.Identifying" xml:space="preserve">
+    <value>Identificando {0} (~HI)...</value>
+  </data>
+  <data name="NetPrint.LabelWaiting" xml:space="preserve">
+    <value>etiqueta esperando ser retirada</value>
+  </data>
+  <data name="NetPrint.NotSentStatus" xml:space="preserve">
+    <value>No enviado a {0}. Impresora: {1}.</value>
+  </data>
+  <data name="NetPrint.NotSentUnknown" xml:space="preserve">
+    <value>No enviado a {0}. Estado desconocido. {1}</value>
+  </data>
+  <data name="NetPrint.Queued" xml:space="preserve">
+    <value>{0} formatos en cola, {1} etiquetas restantes</value>
+  </data>
+  <data name="NetPrint.Ready" xml:space="preserve">
+    <value>lista</value>
+  </data>
+  <data name="NetPrint.SendFailed" xml:space="preserve">
+    <value>Error al enviar a {0}; entrega no confirmada. {1}</value>
+  </data>
+  <data name="NetPrint.Sending" xml:space="preserve">
+    <value>Enviando a {0}...</value>
+  </data>
+  <data name="NetPrint.SentAfter" xml:space="preserve">
+    <value>Enviado a {0}{1}. Impresora tras el envío: {2}. La finalización no está confirmada.</value>
+  </data>
+  <data name="NetPrint.SentAfterUnknown" xml:space="preserve">
+    <value>Enviado a {0}{1}. Estado tras el envío desconocido; comprueba la impresora antes de reenviar. {2}</value>
+  </data>
+  <data name="NetPrint.SentUnchecked" xml:space="preserve">
+    <value>Enviado a {0}{1}. No se comprobó el estado; la finalización de la impresión no está confirmada.</value>
+  </data>
+  <data name="NetPrint.StatusResult" xml:space="preserve">
+    <value>{0}: {1}.</value>
+  </data>
+  <data name="NetPrint.StatusUnknown" xml:space="preserve">
+    <value>{0}: estado desconocido. {1}</value>
+  </data>
+  <data name="NetPrint.Uncertain" xml:space="preserve">
+    <value>Entrega a {0} incierta. Comprueba la impresora antes de reenviar. {1}</value>
+  </data>
+  <data name="Opt.Anchor.Baseline" xml:space="preserve">
+    <value>Línea base / inf. izquierda (^FT)</value>
+  </data>
+  <data name="Opt.Anchor.HintBaseline" xml:space="preserve">
+    <value>X e Y son la esquina inferior izquierda; el texto se apoya en esa línea.</value>
+  </data>
+  <data name="Opt.Anchor.HintTopLeft" xml:space="preserve">
+    <value>X e Y son la esquina superior izquierda del campo.</value>
+  </data>
+  <data name="Opt.Anchor.TopLeft" xml:space="preserve">
+    <value>Esquina superior izquierda (^FO)</value>
+  </data>
+  <data name="Opt.Encoding.Legacy850" xml:space="preserve">
+    <value>CP850 legado (^CI0 + ^FH_, impresoras antiguas)</value>
+  </data>
+  <data name="Opt.Encoding.Utf8" xml:space="preserve">
+    <value>UTF-8 (^CI28, firmware x.14+)</value>
+  </data>
+  <data name="Opt.Font.0" xml:space="preserve">
+    <value>0 - escalable (predeterminada)</value>
+  </data>
+  <data name="Opt.Font.A" xml:space="preserve">
+    <value>A - 9 x 5, más pequeña</value>
+  </data>
+  <data name="Opt.Font.B" xml:space="preserve">
+    <value>B - 11 x 7, solo mayúsculas</value>
+  </data>
+  <data name="Opt.Font.G" xml:space="preserve">
+    <value>G - 60 x 40, más grande</value>
+  </data>
+  <data name="Opt.MediaHandling.Applicator" xml:space="preserve">
+    <value>Aplicador</value>
+  </data>
+  <data name="Opt.MediaHandling.Cutter" xml:space="preserve">
+    <value>Cortador (corta cada etiqueta)</value>
+  </data>
+  <data name="Opt.MediaHandling.Default" xml:space="preserve">
+    <value>Mantener ajuste de la impresora</value>
+  </data>
+  <data name="Opt.MediaHandling.DelayedCutter" xml:space="preserve">
+    <value>Cortador diferido (corta en ~JK)</value>
+  </data>
+  <data name="Opt.MediaHandling.PeelOff" xml:space="preserve">
+    <value>Despegador (Peel-off)</value>
+  </data>
+  <data name="Opt.MediaHandling.Rewind" xml:space="preserve">
+    <value>Rebobinador (Rewind)</value>
+  </data>
+  <data name="Opt.MediaHandling.TearOff" xml:space="preserve">
+    <value>Corte manual (Tear-off)</value>
+  </data>
+  <data name="Opt.Orientation.Horizontal" xml:space="preserve">
+    <value>Horizontal</value>
+  </data>
+  <data name="Opt.Orientation.LeansLeft" xml:space="preserve">
+    <value>Inclinada a la izquierda (\)</value>
+  </data>
+  <data name="Opt.Orientation.LeansRight" xml:space="preserve">
+    <value>Inclinada a la derecha (/)</value>
+  </data>
+  <data name="Opt.Orientation.Vertical" xml:space="preserve">
+    <value>Vertical</value>
+  </data>
+  <data name="Opt.VarKind.Clock" xml:space="preserve">
+    <value>Fecha y hora</value>
+  </data>
+  <data name="Opt.VarKind.Counter" xml:space="preserve">
+    <value>Contador</value>
+  </data>
+  <data name="Opt.VarKind.External" xml:space="preserve">
+    <value>Rellenada al imprimir</value>
+  </data>
+  <data name="Outline.GroupOf" xml:space="preserve">
+    <value>Grupo de {0}</value>
+  </data>
+  <data name="Outline.Header" xml:space="preserve">
+    <value>Elementos ({0})</value>
+  </data>
+  <data name="Outline.Matches" xml:space="preserve">
+    <value>{0} coincidencias</value>
+  </data>
+  <data name="Outline.NoMatches" xml:space="preserve">
+    <value>Sin coincidencias</value>
+  </data>
+  <data name="Pdf417.AutoColWarn" xml:space="preserve">
+    <value>Con columnas en automático, la impresora elige la forma del símbolo; la vista previa muestra una disposición probable. Fija las columnas para bloquearla.</value>
+  </data>
+  <data name="Pdf417.ColPlural" xml:space="preserve">
+    <value>{0} columnas</value>
+  </data>
+  <data name="Pdf417.ColSingle" xml:space="preserve">
+    <value>1 columna</value>
+  </data>
+  <data name="Pdf417.OverCapacity" xml:space="preserve">
+    <value>Hay más datos de los que caben en PDF417 con este nivel de corrección. Acorta los datos, añade columnas o baja el nivel.</value>
+  </data>
+  <data name="Pdf417.RowPlural" xml:space="preserve">
+    <value>{0} filas</value>
+  </data>
+  <data name="Pdf417.RowSingle" xml:space="preserve">
+    <value>1 fila</value>
+  </data>
+  <data name="Pdf417.ShapeAuto" xml:space="preserve">
+    <value>aprox. {0} x {1}, aprox. {2} x {3} {4}</value>
+  </data>
+  <data name="Pdf417.ShapeFixed" xml:space="preserve">
+    <value>{0} x {1}, aprox. {2} x {3} {4}</value>
+  </data>
+  <data name="Picker.AddImage" xml:space="preserve">
+    <value>Añadir imagen</value>
+  </data>
+  <data name="Picker.AllFiles" xml:space="preserve">
+    <value>Todos los archivos</value>
+  </data>
+  <data name="Picker.CatalogFiles" xml:space="preserve">
+    <value>Listas de campos y scripts</value>
+  </data>
+  <data name="Picker.CompareZpl" xml:space="preserve">
+    <value>Comparar con archivo ZPL</value>
+  </data>
+  <data name="Picker.CsvFiles" xml:space="preserve">
+    <value>Archivos CSV</value>
+  </data>
+  <data name="Picker.ExportPdf" xml:space="preserve">
+    <value>Exportar PDF</value>
+  </data>
+  <data name="Picker.ExportPng" xml:space="preserve">
+    <value>Exportar PNG</value>
+  </data>
+  <data name="Picker.ExportPrintJob" xml:space="preserve">
+    <value>Exportar trabajo de impresión</value>
+  </data>
+  <data name="Picker.ExportTemplateCsv" xml:space="preserve">
+    <value>Exportar plantilla CSV</value>
+  </data>
+  <data name="Picker.ExportViewerPdf" xml:space="preserve">
+    <value>Exportar etiqueta renderizada como PDF</value>
+  </data>
+  <data name="Picker.ExportViewerPng" xml:space="preserve">
+    <value>Exportar etiqueta renderizada como PNG</value>
+  </data>
+  <data name="Picker.ExportZpl" xml:space="preserve">
+    <value>Exportar ZPL</value>
+  </data>
+  <data name="Picker.Images" xml:space="preserve">
+    <value>Imágenes</value>
+  </data>
+  <data name="Picker.ImportCatalog" xml:space="preserve">
+    <value>Importar lista de campos o script</value>
+  </data>
+  <data name="Picker.ImportGraphics" xml:space="preserve">
+    <value>Importar gráficos de un archivo ZPL</value>
+  </data>
+  <data name="Picker.ImportZpl" xml:space="preserve">
+    <value>Importar una etiqueta ZPL</value>
+  </data>
+  <data name="Picker.LflType" xml:space="preserve">
+    <value>Etiqueta LabelForge</value>
+  </data>
+  <data name="Picker.LoadCsv" xml:space="preserve">
+    <value>Cargar datos CSV para vista previa</value>
+  </data>
+  <data name="Picker.LoadViewerCsv" xml:space="preserve">
+    <value>Cargar CSV para vista previa ZPL</value>
+  </data>
+  <data name="Picker.OpenLabel" xml:space="preserve">
+    <value>Abrir etiqueta</value>
+  </data>
+  <data name="Picker.OpenZpl" xml:space="preserve">
+    <value>Abrir archivo ZPL</value>
+  </data>
+  <data name="Picker.PdfDoc" xml:space="preserve">
+    <value>Documento PDF</value>
+  </data>
+  <data name="Picker.PngImage" xml:space="preserve">
+    <value>Imagen PNG</value>
+  </data>
+  <data name="Picker.SaveCapturedZpl" xml:space="preserve">
+    <value>Guardar trabajo ZPL capturado</value>
+  </data>
+  <data name="Picker.SaveLabel" xml:space="preserve">
+    <value>Guardar etiqueta</value>
+  </data>
+  <data name="Picker.SaveZpl" xml:space="preserve">
+    <value>Guardar archivo ZPL</value>
+  </data>
+  <data name="Picker.ZplFiles" xml:space="preserve">
+    <value>Archivos ZPL</value>
+  </data>
+  <data name="Preflight.BadgeErr" xml:space="preserve">
+    <value>ERR</value>
+  </data>
+  <data name="Preflight.BadgeInfo" xml:space="preserve">
+    <value>INFO</value>
+  </data>
+  <data name="Preflight.BadgeWarn" xml:space="preserve">
+    <value>AVISO</value>
+  </data>
+  <data name="Preflight.ErrorMany" xml:space="preserve">
+    <value>{0} errores</value>
+  </data>
+  <data name="Preflight.ErrorOne" xml:space="preserve">
+    <value>1 error</value>
+  </data>
+  <data name="Preflight.Info" xml:space="preserve">
+    <value>{0} info</value>
+  </data>
+  <data name="Preflight.Item.Tip" xml:space="preserve">
+    <value>Selecciona el elemento afectado en el lienzo</value>
+  </data>
+  <data name="Preflight.NoIssues" xml:space="preserve">
+    <value>No se encontraron problemas. Todas las comprobaciones pasaron.</value>
+  </data>
+  <data name="Preflight.Ok" xml:space="preserve">
+    <value>Revisión OK</value>
+  </data>
+  <data name="Preflight.Status.Tip" xml:space="preserve">
+    <value>Abrir comprobaciones de revisión en el inspector</value>
+  </data>
+  <data name="Preflight.VerifyBarcodes" xml:space="preserve">
+    <value>Verificar códigos de barras (decodificación)</value>
+  </data>
+  <data name="Preflight.WarnMany" xml:space="preserve">
+    <value>{0} avisos</value>
+  </data>
+  <data name="Preflight.WarnOne" xml:space="preserve">
+    <value>1 aviso</value>
+  </data>
+  <data name="Print.AcrossTip" xml:space="preserve">
+    <value>Una fila es un avance del rollo y no puede imprimirse a medias, por lo que una cantidad no divisible imprime algunas etiquetas extra.</value>
+  </data>
+  <data name="Print.AfterPrinting" xml:space="preserve">
+    <value>Después de imprimir</value>
+  </data>
+  <data name="Print.AfterPrinting.Tip" xml:space="preserve">
+    <value>^MM: qué hace la impresora tras imprimir la etiqueta. Dejarlo en el ajuste de la impresora no emite ^MM y respeta el modo elegido en ella.</value>
+  </data>
+  <data name="Print.BlockMany" xml:space="preserve">
+    <value>{0} bloques</value>
+  </data>
+  <data name="Print.BlockOne" xml:space="preserve">
+    <value>un bloque</value>
+  </data>
+  <data name="Print.Button" xml:space="preserve">
+    <value>Imprimir...</value>
+  </data>
+  <data name="Print.CappedFrom" xml:space="preserve">
+    <value>, limitado desde {0}</value>
+  </data>
+  <data name="Print.CheckBeforeSending" xml:space="preserve">
+    <value>Comprobar estado antes y después de enviar</value>
+  </data>
+  <data name="Print.CheckBeforeSending.Hint" xml:space="preserve">
+    <value>Si el estado no está disponible, comprueba la impresora manualmente antes de desactivar esto.</value>
+  </data>
+  <data name="Print.CheckStatus" xml:space="preserve">
+    <value>Ver estado</value>
+  </data>
+  <data name="Print.Copies" xml:space="preserve">
+    <value>Copias</value>
+  </data>
+  <data name="Print.CutAfter" xml:space="preserve">
+    <value>Cortar cada N etiquetas (0 = desactivado)</value>
+  </data>
+  <data name="Print.CutAfter.Tip" xml:space="preserve">
+    <value>Valor de grupo de ^PQ. La impresora corta al final de cada grupo y continúa sin pausarse.</value>
+  </data>
+  <data name="Print.CutHintActive" xml:space="preserve">
+    <value>La impresora corta tras cada grupo y sigue sin pausarse.</value>
+  </data>
+  <data name="Print.CutHintNoCutter" xml:space="preserve">
+    <value>Nada cortará esto: elige el modo Cortador arriba.</value>
+  </data>
+  <data name="Print.Darkness" xml:space="preserve">
+    <value>Ajuste de densidad (0 = valor de impresora)</value>
+  </data>
+  <data name="Print.DescribeJob" xml:space="preserve">
+    <value>{0} en {1}{2}</value>
+  </data>
+  <data name="Print.Failed" xml:space="preserve">
+    <value>Error de impresión: {0}</value>
+  </data>
+  <data name="Print.Identify" xml:space="preserve">
+    <value>Identificar (~HI)</value>
+  </data>
+  <data name="Print.Identify.Tip" xml:space="preserve">
+    <value>Consulta modelo, versión de firmware y dpi mediante Zebra ~HI</value>
+  </data>
+  <data name="Print.JobSettings" xml:space="preserve">
+    <value>Ajustes del trabajo (se guardan en la etiqueta)</value>
+  </data>
+  <data name="Print.LabelMany" xml:space="preserve">
+    <value>{0} etiquetas</value>
+  </data>
+  <data name="Print.LabelOne" xml:space="preserve">
+    <value>1 etiqueta</value>
+  </data>
+  <data name="Print.LabelTop" xml:space="preserve">
+    <value>Desplazamiento superior, puntos (0 = valor de impresora)</value>
+  </data>
+  <data name="Print.LabelTop.Tip" xml:space="preserve">
+    <value>^LT: desplaza toda la impresión hacia arriba o abajo respecto al borde superior para alinearla al troquel. Permanece activo hasta que otra etiqueta lo cambie.</value>
+  </data>
+  <data name="Print.Mirror" xml:space="preserve">
+    <value>Impresión en espejo</value>
+  </data>
+  <data name="Print.Mirror.Tip" xml:space="preserve">
+    <value>^PM: la impresora voltea horizontalmente toda el área imprimible, para etiquetas que se leen a través de su cara.</value>
+  </data>
+  <data name="Print.MirrorHint" xml:space="preserve">
+    <value>El lienzo se mantiene normal al editar; abre en Visor ZPL para previsualizar la salida en espejo (^PMY).</value>
+  </data>
+  <data name="Print.NetworkHeading" xml:space="preserve">
+    <value>Impresora de red (TCP 9100)</value>
+  </data>
+  <data name="Print.NoStoredZpl" xml:space="preserve">
+    <value>No hay ZPL guardado ni archivo de origen disponible para esta entrada.</value>
+  </data>
+  <data name="Print.PickWindowsPrinter" xml:space="preserve">
+    <value>Elige primero una impresora de Windows</value>
+  </data>
+  <data name="Print.Port" xml:space="preserve">
+    <value>Puerto</value>
+  </data>
+  <data name="Print.Prepeel" xml:space="preserve">
+    <value>Predespegar la siguiente etiqueta</value>
+  </data>
+  <data name="Print.Prepeel.Tip" xml:space="preserve">
+    <value>Segundo parámetro de ^MM: presenta la siguiente etiqueta antes de solicitarla. Solo aplica si hay despegador.</value>
+  </data>
+  <data name="Print.PrinterAddress" xml:space="preserve">
+    <value>Dirección de impresora (TCP 9100)</value>
+  </data>
+  <data name="Print.PrinterNameRequired" xml:space="preserve">
+    <value>Introduce primero un nombre de impresora.</value>
+  </data>
+  <data name="Print.RemovedProfile" xml:space="preserve">
+    <value>Perfil de impresora '{0}' eliminado.</value>
+  </data>
+  <data name="Print.ReprintedTo" xml:space="preserve">
+    <value>Reimpreso en {0}.</value>
+  </data>
+  <data name="Print.ReverseAll" xml:space="preserve">
+    <value>Invertir todos los campos</value>
+  </data>
+  <data name="Print.ReverseAll.Tip" xml:space="preserve">
+    <value>^LR: imprime todos los campos invertidos (blanco sobre negro) para fondos preimpresos. Equivale a invertir cada campo y se refleja en el lienzo.</value>
+  </data>
+  <data name="Print.RunAcross" xml:space="preserve">
+    <value>, {0} por fila en {1} filas</value>
+  </data>
+  <data name="Print.RunSummary" xml:space="preserve">
+    <value> ({0} etiquetas{1}{2}{3})</value>
+  </data>
+  <data name="Print.SaveAsProfile" xml:space="preserve">
+    <value>Guardar como perfil de impresora</value>
+  </data>
+  <data name="Print.SavedProfile" xml:space="preserve">
+    <value>Perfil de impresora '{0}' guardado.</value>
+  </data>
+  <data name="Print.SavedProfileWithFw" xml:space="preserve">
+    <value>Perfil de impresora '{0}' ({1}) guardado.</value>
+  </data>
+  <data name="Print.SendNetwork" xml:space="preserve">
+    <value>Enviar por red</value>
+  </data>
+  <data name="Print.SendToPrinter" xml:space="preserve">
+    <value>Enviar a impresora</value>
+  </data>
+  <data name="Print.SendWindows" xml:space="preserve">
+    <value>Enviar por cola de Windows</value>
+  </data>
+  <data name="Print.SentTo" xml:space="preserve">
+    <value>Enviado a {0}{1}</value>
+  </data>
+  <data name="Print.SerializedByPrinter" xml:space="preserve">
+    <value>, serializado por la impresora</value>
+  </data>
+  <data name="Print.Speed" xml:space="preserve">
+    <value>Velocidad, pulg./s (0 = valor de impresora)</value>
+  </data>
+  <data name="Print.Spooling" xml:space="preserve">
+    <value>Enviando a {0}...</value>
+  </data>
+  <data name="Print.TestPrint" xml:space="preserve">
+    <value>Impresión de prueba (marca TEST en esquina)</value>
+  </data>
+  <data name="Print.TestPrint.Tip" xml:space="preserve">
+    <value>Añade una pequeña marca TEST en la esquina solo en este trabajo. Nunca se guarda ni exporta en el ZPL.</value>
+  </data>
+  <data name="Print.WindowsHeading" xml:space="preserve">
+    <value>Impresora de Windows (USB)</value>
+  </data>
+  <data name="Print.WindowsOnly" xml:space="preserve">
+    <value>Las colas de impresión de Windows requieren Windows.</value>
+  </data>
+  <data name="Print.WindowsPlaceholder" xml:space="preserve">
+    <value>Elige una impresora instalada</value>
+  </data>
+  <data name="Print.WindowsPrintOnly" xml:space="preserve">
+    <value>La impresión de Windows solo está disponible en Windows</value>
+  </data>
+  <data name="PrintLog.CountAt" xml:space="preserve">
+    <value>{0} trabajo(s) registrado(s) en {1}</value>
+  </data>
+  <data name="PrintLog.Empty" xml:space="preserve">
+    <value>Aún no hay trabajos de impresión registrados.</value>
+  </data>
+  <data name="PrintLog.Heading" xml:space="preserve">
+    <value>Historial local de impresión (más recientes primero)</value>
+  </data>
+  <data name="PrintLog.KeepZpl" xml:space="preserve">
+    <value>Guardar el ZPL enviado en el registro (desactivado por defecto)</value>
+  </data>
+  <data name="PrintLog.OpenFailed" xml:space="preserve">
+    <value>No se pudo abrir el documento registrado.</value>
+  </data>
+  <data name="PrintLog.Reprint" xml:space="preserve">
+    <value>Reimprimir</value>
+  </data>
+  <data name="PrintLog.ReprintFailed" xml:space="preserve">
+    <value>Error al reimprimir: {0}</value>
+  </data>
+  <data name="PrintLog.Reprinting" xml:space="preserve">
+    <value>Reimprimiendo en {0}...</value>
+  </data>
+  <data name="PrintLog.Title" xml:space="preserve">
+    <value>Registro de impresión</value>
+  </data>
+  <data name="Prop.AddCheckDigit" xml:space="preserve">
+    <value>Añadir dígito de control</value>
+  </data>
+  <data name="Prop.AddCheckDigit.Tip" xml:space="preserve">
+    <value>Escribe el dígito de control Módulo 10 en los datos para mostrar el número exacto que lee el escáner.</value>
+  </data>
+  <data name="Prop.Alignment" xml:space="preserve">
+    <value>Alineación</value>
+  </data>
+  <data name="Prop.Anchor" xml:space="preserve">
+    <value>Anclaje</value>
+  </data>
+  <data name="Prop.Anchor.Tip" xml:space="preserve">
+    <value>^FO ubica un campo por su esquina superior izquierda y ^FT por su línea base (inferior izquierda). Los campos en línea base mantienen su anclaje cuando cambia el ancho del contenido.</value>
+  </data>
+  <data name="Prop.AspectRatio" xml:space="preserve">
+    <value>Relación de aspecto</value>
+  </data>
+  <data name="Prop.Auto" xml:space="preserve">
+    <value>Auto</value>
+  </data>
+  <data name="Prop.AutoWidth.Tip" xml:space="preserve">
+    <value>Auto omite el ancho en ^A. La impresora usa su fuente predeterminada, que puede diferir de la vista previa.</value>
+  </data>
+  <data name="Prop.BitmapHeight" xml:space="preserve">
+    <value>Altura (múltiplos de la celda)</value>
+  </data>
+  <data name="Prop.BitmapWidth" xml:space="preserve">
+    <value>Ancho (múltiplos de la celda)</value>
+  </data>
+  <data name="Prop.BlockWidth" xml:space="preserve">
+    <value>Ancho de bloque ({0})</value>
+  </data>
+  <data name="Prop.BlockWidth.Tip" xml:space="preserve">
+    <value>0 mantiene el texto en una sola línea</value>
+  </data>
+  <data name="Prop.BorderThickness" xml:space="preserve">
+    <value>Grosor del borde ({0})</value>
+  </data>
+  <data name="Prop.CharWidth" xml:space="preserve">
+    <value>Ancho de carácter ({0})</value>
+  </data>
+  <data name="Prop.CheckDigit.Tip" xml:space="preserve">
+    <value>El dígito de control no aparece en el ZPL: la impresora lo calcula a partir de los datos.</value>
+  </data>
+  <data name="Prop.CornerRounding" xml:space="preserve">
+    <value>Redondeo de esquinas (0-8)</value>
+  </data>
+  <data name="Prop.CornerRounding.Tip" xml:space="preserve">
+    <value>0 son esquinas rectas y 8 el mayor redondeo. El radio mantiene su proporción al redimensionar la caja.</value>
+  </data>
+  <data name="Prop.Data" xml:space="preserve">
+    <value>Datos</value>
+  </data>
+  <data name="Prop.DataColumns" xml:space="preserve">
+    <value>Columnas de datos (0 = automático)</value>
+  </data>
+  <data name="Prop.DataColumns.Tip" xml:space="preserve">
+    <value>El número de columnas decide si el símbolo es ancho o alto. Automático deja la elección a la impresora.</value>
+  </data>
+  <data name="Prop.DigitalLink.Build" xml:space="preserve">
+    <value>Construir URI Digital Link</value>
+  </data>
+  <data name="Prop.DigitalLink.Builder" xml:space="preserve">
+    <value>Constructor GS1 Digital Link</value>
+  </data>
+  <data name="Prop.DigitalLink.Domain" xml:space="preserve">
+    <value>Dominio</value>
+  </data>
+  <data name="Prop.DigitalLink.Expiry" xml:space="preserve">
+    <value>Caducidad AAMMDD (17)</value>
+  </data>
+  <data name="Prop.DigitalLink.ExtraAis" xml:space="preserve">
+    <value>AI adicionales</value>
+  </data>
+  <data name="Prop.DigitalLink.Gtin" xml:space="preserve">
+    <value>GTIN (01)</value>
+  </data>
+  <data name="Prop.DigitalLink.Lot" xml:space="preserve">
+    <value>Lote (10)</value>
+  </data>
+  <data name="Prop.DigitalLink.Serial" xml:space="preserve">
+    <value>Serie (21)</value>
+  </data>
+  <data name="Prop.DigitalLink.Tip" xml:space="preserve">
+    <value>Identificadores de aplicación GS1 Digital Link decodificados de esta URI QR</value>
+  </data>
+  <data name="Prop.Dithering" xml:space="preserve">
+    <value>Tramado (dithering)</value>
+  </data>
+  <data name="Prop.Dithering.Tip" xml:space="preserve">
+    <value>Umbral (Threshold) para logotipos y líneas; Floyd-Steinberg, Stucki o Sierra para fotos; Atkinson para bordes suaves</value>
+  </data>
+  <data name="Prop.DoNotPrint" xml:space="preserve">
+    <value>No imprimir</value>
+  </data>
+  <data name="Prop.DoNotPrint.Tip" xml:space="preserve">
+    <value>Permanece en el lienzo con contorno gris y se omite del ZPL exportado e impreso.</value>
+  </data>
+  <data name="Prop.EllipseBorder.Tip" xml:space="preserve">
+    <value>Crece hacia adentro desde el contorno. A la mitad del lado menor la forma queda rellena.</value>
+  </data>
+  <data name="Prop.EmptyHint" xml:space="preserve">
+    <value>Elige una herramienta a la izquierda y haz clic o arrastra sobre la etiqueta. Selecciona un campo para editarlo aquí.</value>
+  </data>
+  <data name="Prop.ErrorCorrection" xml:space="preserve">
+    <value>Corrección de errores</value>
+  </data>
+  <data name="Prop.Font" xml:space="preserve">
+    <value>Fuente</value>
+  </data>
+  <data name="Prop.FontHeight" xml:space="preserve">
+    <value>Altura de fuente ({0})</value>
+  </data>
+  <data name="Prop.Gs1DataMatrix" xml:space="preserve">
+    <value>GS1 DataMatrix (FNC1)</value>
+  </data>
+  <data name="Prop.Gs1DataMatrix.Tip" xml:space="preserve">
+    <value>Emite escape explícito ^BX g=_ y FNC1 inicial (_1). Acepta datos con _1 o entre paréntesis (01)...(10)...</value>
+  </data>
+  <data name="Prop.Gs1DataMatrixBreakdown.Tip" xml:space="preserve">
+    <value>Los identificadores de aplicación que contiene este GS1 DataMatrix</value>
+  </data>
+  <data name="Prop.Gs1Payload.Tip" xml:space="preserve">
+    <value>Los identificadores de aplicación (AI) que contiene este código</value>
+  </data>
+  <data name="Prop.HangingIndent" xml:space="preserve">
+    <value>Sangría francesa ({0})</value>
+  </data>
+  <data name="Prop.Height" xml:space="preserve">
+    <value>Altura ({0})</value>
+  </data>
+  <data name="Prop.InterpretationLine" xml:space="preserve">
+    <value>Imprimir línea legible</value>
+  </data>
+  <data name="Prop.Invert" xml:space="preserve">
+    <value>Invertir</value>
+  </data>
+  <data name="Prop.Invert.Tip" xml:space="preserve">
+    <value>Intercambia blanco y negro antes del tramado</value>
+  </data>
+  <data name="Prop.Length" xml:space="preserve">
+    <value>Longitud ({0})</value>
+  </data>
+  <data name="Prop.LineSpacing" xml:space="preserve">
+    <value>Interlineado ({0})</value>
+  </data>
+  <data name="Prop.LockPosition" xml:space="preserve">
+    <value>Bloquear posición</value>
+  </data>
+  <data name="Prop.LockPosition.Tip" xml:space="preserve">
+    <value>Bloquea arrastrar, redimensionar y alinear en el lienzo. Estos campos aún pueden editarlo.</value>
+  </data>
+  <data name="Prop.MakeCircle" xml:space="preserve">
+    <value>Hacer círculo</value>
+  </data>
+  <data name="Prop.MakeCircle.Tip" xml:space="preserve">
+    <value>Iguala la altura al ancho. Un círculo es una elipse de lados iguales; el comando ^GC de ZPL dibuja exactamente eso.</value>
+  </data>
+  <data name="Prop.MaxLines" xml:space="preserve">
+    <value>Máximo de líneas</value>
+  </data>
+  <data name="Prop.ModuleSize" xml:space="preserve">
+    <value>Tamaño de módulo (puntos, 1-20)</value>
+  </data>
+  <data name="Prop.ModuleWidth" xml:space="preserve">
+    <value>Ancho de módulo (puntos, 1-10)</value>
+  </data>
+  <data name="Prop.MultiSelection" xml:space="preserve">
+    <value>{0} elementos seleccionados. Usa Organizar para alinear, igualar tamaño o agrupar.</value>
+  </data>
+  <data name="Prop.Name" xml:space="preserve">
+    <value>Nombre</value>
+  </data>
+  <data name="Prop.PrinterCheckDigit" xml:space="preserve">
+    <value>La impresora añade dígito de control</value>
+  </data>
+  <data name="Prop.PrinterCheckDigit.Tip" xml:space="preserve">
+    <value>Parámetro de dígito de control de ^B2. La vista previa no lo dibuja, por lo que el símbolo imprime más ancho.</value>
+  </data>
+  <data name="Prop.QrMagnification" xml:space="preserve">
+    <value>Ampliación (1-10)</value>
+  </data>
+  <data name="Prop.RectangularNote" xml:space="preserve">
+    <value>Rectangular (^BX a=2) requiere firmware Zebra V60.16.5Z / V53.16.5Z o posterior. La vista previa offline dibuja símbolos cuadrados.</value>
+  </data>
+  <data name="Prop.RestoreAspect" xml:space="preserve">
+    <value>Restaurar proporción</value>
+  </data>
+  <data name="Prop.RestoreAspect.Tip" xml:space="preserve">
+    <value>Recalcula la altura a partir del ancho usando las proporciones de la imagen original</value>
+  </data>
+  <data name="Prop.ReversePrint" xml:space="preserve">
+    <value>Impresión invertida</value>
+  </data>
+  <data name="Prop.ReversePrint.Tip" xml:space="preserve">
+    <value>^FR: imprime blanco donde el campo cruza negro. Sobre papel en blanco no imprime nada.</value>
+  </data>
+  <data name="Prop.Rotation" xml:space="preserve">
+    <value>Rotación</value>
+  </data>
+  <data name="Prop.RowHeight" xml:space="preserve">
+    <value>Altura de fila ({0})</value>
+  </data>
+  <data name="Prop.Section.Appearance" xml:space="preserve">
+    <value>Apariencia e impresión</value>
+  </data>
+  <data name="Prop.Section.Content" xml:space="preserve">
+    <value>Contenido</value>
+  </data>
+  <data name="Prop.Section.Position" xml:space="preserve">
+    <value>Posición</value>
+  </data>
+  <data name="Prop.SecurityLevel" xml:space="preserve">
+    <value>Nivel de corrección de errores (0-8)</value>
+  </data>
+  <data name="Prop.SecurityLevel.Tip" xml:space="preserve">
+    <value>Niveles más altos toleran más daño y agrandan el símbolo. El nivel 0 detecta errores sin corregirlos.</value>
+  </data>
+  <data name="Prop.ShortcutHelp" xml:space="preserve">
+    <value>Ayuda de teclado y ratón</value>
+  </data>
+  <data name="Prop.Symbology" xml:space="preserve">
+    <value>Simbología</value>
+  </data>
+  <data name="Prop.Text" xml:space="preserve">
+    <value>Texto</value>
+  </data>
+  <data name="Prop.Thickness" xml:space="preserve">
+    <value>Grosor ({0})</value>
+  </data>
+  <data name="Prop.Threshold.Tip" xml:space="preserve">
+    <value>Los grises más oscuros que este valor imprimen en negro. Menor aclara la imagen; mayor la oscurece.</value>
+  </data>
+  <data name="Prop.Truncated" xml:space="preserve">
+    <value>Truncado</value>
+  </data>
+  <data name="Prop.Truncated.Tip" xml:space="preserve">
+    <value>Omite el indicador derecho de fila para ahorrar ancho. Solo para entornos de lectura controlados.</value>
+  </data>
+  <data name="Prop.UseDots" xml:space="preserve">
+    <value>Usar puntos de impresora</value>
+  </data>
+  <data name="Prop.UseDots.Tip" xml:space="preserve">
+    <value>Los centímetros son el valor predeterminado. Marca para escribir coordenadas y tamaños exactos en puntos de impresora.</value>
+  </data>
+  <data name="Prop.WhiteErase" xml:space="preserve">
+    <value>Blanco (borrar)</value>
+  </data>
+  <data name="Prop.WhiteErase.Tip" xml:space="preserve">
+    <value>Dibuja en blanco, borrando lo que haya debajo. Sobre etiqueta en blanco no imprime nada.</value>
+  </data>
+  <data name="Prop.WideBarRatio" xml:space="preserve">
+    <value>Relación de barra ancha</value>
+  </data>
+  <data name="Prop.Width" xml:space="preserve">
+    <value>Ancho ({0})</value>
+  </data>
+  <data name="Prop.X" xml:space="preserve">
+    <value>X ({0})</value>
+  </data>
+  <data name="Prop.Y" xml:space="preserve">
+    <value>Y ({0})</value>
+  </data>
+  <data name="Rail.Barcode" xml:space="preserve">
+    <value>Barras</value>
+  </data>
+  <data name="Rail.Barcode.Tip" xml:space="preserve">
+    <value>Añadir código de barras</value>
+  </data>
+  <data name="Rail.Box" xml:space="preserve">
+    <value>Caja</value>
+  </data>
+  <data name="Rail.DataMatrix" xml:space="preserve">
+    <value>Data Matrix</value>
+  </data>
+  <data name="Rail.Diagonal" xml:space="preserve">
+    <value>Línea diagonal</value>
+  </data>
+  <data name="Rail.Ellipse" xml:space="preserve">
+    <value>Elipse</value>
+  </data>
+  <data name="Rail.Image" xml:space="preserve">
+    <value>Imagen</value>
+  </data>
+  <data name="Rail.Image.Tip" xml:space="preserve">
+    <value>Añadir imagen (PNG, JPEG, BMP)</value>
+  </data>
+  <data name="Rail.Line" xml:space="preserve">
+    <value>Línea</value>
+  </data>
+  <data name="Rail.Line.Tip" xml:space="preserve">
+    <value>Añadir línea</value>
+  </data>
+  <data name="Rail.Pdf417" xml:space="preserve">
+    <value>PDF417</value>
+  </data>
+  <data name="Rail.QrCode" xml:space="preserve">
+    <value>Cód. QR</value>
+  </data>
+  <data name="Rail.QrCode.Tip" xml:space="preserve">
+    <value>Añadir código QR (más códigos 2D en la flecha)</value>
+  </data>
+  <data name="Rail.Repeat" xml:space="preserve">
+    <value>Repetir</value>
+  </data>
+  <data name="Rail.Repeat.A11y" xml:space="preserve">
+    <value>Repetir inserción</value>
+  </data>
+  <data name="Rail.Repeat.Tip" xml:space="preserve">
+    <value>Mantiene activa la herramienta tras cada inserción. Esc la detiene.</value>
+  </data>
+  <data name="Rail.Shapes" xml:space="preserve">
+    <value>Formas</value>
+  </data>
+  <data name="Rail.Shapes.Tip" xml:space="preserve">
+    <value>Formas</value>
+  </data>
+  <data name="Rail.Text" xml:space="preserve">
+    <value>Texto</value>
+  </data>
+  <data name="Rail.Text.Tip" xml:space="preserve">
+    <value>Añadir texto</value>
+  </data>
+  <data name="Readout.Selection" xml:space="preserve">
+    <value>selección {0}, {1}  {2} x {3} cm</value>
+  </data>
+  <data name="Recovery.NeverSaved" xml:space="preserve">
+    <value>una etiqueta nunca guardada</value>
+  </data>
+  <data name="Recovery.Offer" xml:space="preserve">
+    <value>LabelForge se cerró inesperadamente con cambios sin guardar en {0} ({1}).</value>
+  </data>
+  <data name="Recovery.ReadError" xml:space="preserve">
+    <value>No se pudo leer el archivo recuperado: {0}</value>
+  </data>
+  <data name="Recovery.Recover" xml:space="preserve">
+    <value>Recuperar</value>
+  </data>
+  <data name="Recovery.Recovered" xml:space="preserve">
+    <value>Cambios sin guardar recuperados. Guarda la etiqueta para conservarlos.</value>
+  </data>
+  <data name="Ruler.InsertGuideAt" xml:space="preserve">
+    <value>Insertar guía en {0}</value>
+  </data>
+  <data name="Ruler.RemoveAllGuides" xml:space="preserve">
+    <value>Quitar todas las guías</value>
+  </data>
+  <data name="Ruler.RemoveGuideAt" xml:space="preserve">
+    <value>Quitar guía en {0}</value>
+  </data>
+  <data name="Scenario.Applied" xml:space="preserve">
+    <value>Escenario '{0}' aplicado.</value>
+  </data>
+  <data name="Scenario.DefaultName" xml:space="preserve">
+    <value>Escenario {0}</value>
+  </data>
+  <data name="Scenario.Deleted" xml:space="preserve">
+    <value>Escenario '{0}' eliminado.</value>
+  </data>
+  <data name="Scenario.Saved" xml:space="preserve">
+    <value>Escenario de prueba '{0}' guardado.</value>
+  </data>
+  <data name="Setup.ApplyImmediately" xml:space="preserve">
+    <value>Los cambios se aplican de inmediato a la etiqueta.</value>
+  </data>
+  <data name="Setup.Continuous.Tip" xml:space="preserve">
+    <value>Rollo sin separaciones ni troquel. La etiqueta toma el largo de su contenido.</value>
+  </data>
+  <data name="Setup.ContinuousRoll" xml:space="preserve">
+    <value>Rollo continuo</value>
+  </data>
+  <data name="Setup.CornerRadius.Tip" xml:space="preserve">
+    <value>Redondea el contorno en el lienzo y el PDF exportado. No modifica el ZPL.</value>
+  </data>
+  <data name="Setup.CornerRadiusCm" xml:space="preserve">
+    <value>Radio de esquina (cm)</value>
+  </data>
+  <data name="Setup.Density" xml:space="preserve">
+    <value>Densidad</value>
+  </data>
+  <data name="Setup.FirmwareOptional" xml:space="preserve">
+    <value>Versión de firmware (opcional)</value>
+  </data>
+  <data name="Setup.FirmwarePlaceholder" xml:space="preserve">
+    <value>ej. V56.11.4 o V75.20.21Z</value>
+  </data>
+  <data name="Setup.GapAfterLabel" xml:space="preserve">
+    <value>Espacio tras la etiqueta (cm)</value>
+  </data>
+  <data name="Setup.GapAfterLabel.Tip" xml:space="preserve">
+    <value>Espacio en blanco tras la última tinta antes de la siguiente etiqueta.</value>
+  </data>
+  <data name="Setup.GapBetweenColumns" xml:space="preserve">
+    <value>Espacio entre columnas (cm)</value>
+  </data>
+  <data name="Setup.GapBetweenColumns.Tip" xml:space="preserve">
+    <value>Separación del soporte entre etiquetas contiguas.</value>
+  </data>
+  <data name="Setup.HeadWidthCm" xml:space="preserve">
+    <value>Ancho del cabezal (cm)</value>
+  </data>
+  <data name="Setup.HeightCm" xml:space="preserve">
+    <value>Altura (cm)</value>
+  </data>
+  <data name="Setup.LabelSize" xml:space="preserve">
+    <value>Tamaño de etiqueta</value>
+  </data>
+  <data name="Setup.LabelsAcross" xml:space="preserve">
+    <value>Etiquetas por fila</value>
+  </data>
+  <data name="Setup.LabelsAcross.Tip" xml:space="preserve">
+    <value>Cuántas etiquetas van lado a lado en el rollo. El diseño sigue siendo una sola etiqueta.</value>
+  </data>
+  <data name="Setup.MaterialOptional" xml:space="preserve">
+    <value>Material (opcional)</value>
+  </data>
+  <data name="Setup.Media" xml:space="preserve">
+    <value>Sustrato / Etiqueta</value>
+  </data>
+  <data name="Setup.MediaSearchPlaceholder" xml:space="preserve">
+    <value>Buscar por código, material o tamaño</value>
+  </data>
+  <data name="Setup.MyMedia" xml:space="preserve">
+    <value>Mis sustratos...</value>
+  </data>
+  <data name="Setup.MyMedia.Tip" xml:space="preserve">
+    <value>Guarda el tamaño actual como sustrato propio para etiquetas que no figuran en el catálogo Zebra</value>
+  </data>
+  <data name="Setup.MyMediaHeading" xml:space="preserve">
+    <value>Mis sustratos</value>
+  </data>
+  <data name="Setup.MyPrinters" xml:space="preserve">
+    <value>Mis impresoras...</value>
+  </data>
+  <data name="Setup.MyPrinters.Tip" xml:space="preserve">
+    <value>Guarda un perfil de impresora con versión de firmware (para colas Windows o impresoras locales)</value>
+  </data>
+  <data name="Setup.NoSavedPrinters" xml:space="preserve">
+    <value>Aún no hay impresoras personalizadas guardadas.</value>
+  </data>
+  <data name="Setup.NoUserMedia" xml:space="preserve">
+    <value>Nada guardado aún. Define ancho y alto y guárdalos con un nombre.</value>
+  </data>
+  <data name="Setup.OlderThan14" xml:space="preserve">
+    <value>Anterior al firmware x.14 (si se desconoce la versión exacta)</value>
+  </data>
+  <data name="Setup.Printer" xml:space="preserve">
+    <value>Impresora</value>
+  </data>
+  <data name="Setup.PrinterModelName" xml:space="preserve">
+    <value>Modelo / nombre</value>
+  </data>
+  <data name="Setup.PrinterProfile" xml:space="preserve">
+    <value>Perfil de impresora</value>
+  </data>
+  <data name="Setup.PrinterProfile.Tip" xml:space="preserve">
+    <value>Seleccionar una impresora adopta su densidad y comprueba la etiqueta frente al cabezal y firmware.</value>
+  </data>
+  <data name="Setup.RollLayout" xml:space="preserve">
+    <value>Disposición del rollo</value>
+  </data>
+  <data name="Setup.SaveMyMediaHeading" xml:space="preserve">
+    <value>Guardar este tamaño en mis sustratos</value>
+  </data>
+  <data name="Setup.SavePrinterBtn" xml:space="preserve">
+    <value>Guardar impresora</value>
+  </data>
+  <data name="Setup.SavePrinterHeading" xml:space="preserve">
+    <value>Guardar perfil de impresora</value>
+  </data>
+  <data name="Setup.SavedPrinters" xml:space="preserve">
+    <value>Impresoras guardadas</value>
+  </data>
+  <data name="Setup.TextEncoding" xml:space="preserve">
+    <value>Codificación de texto</value>
+  </data>
+  <data name="Setup.TextEncoding.Tip" xml:space="preserve">
+    <value>UTF-8 (^CI28) requiere firmware x.14+. CP850 legado (^CI0 + ^FH_) imprime acentos en hardware Zebra más antiguo.</value>
+  </data>
+  <data name="Setup.Title" xml:space="preserve">
+    <value>Configuración de etiqueta</value>
+  </data>
+  <data name="Setup.WidthCm" xml:space="preserve">
+    <value>Ancho (cm)</value>
+  </data>
+  <data name="SetupSummary.Across" xml:space="preserve">
+    <value>  |  {0} por fila</value>
+  </data>
+  <data name="SetupSummary.Continuous" xml:space="preserve">
+    <value>  |  Continuo</value>
+  </data>
+  <data name="Shortcuts.Draw.Armed" xml:space="preserve">
+    <value>Clic para tamaño predeterminado; arrastra desde una esquina para dibujar; Esc cancela</value>
+  </data>
+  <data name="Shortcuts.Draw.Modifiers" xml:space="preserve">
+    <value>Shift hace formas cuadradas o mantiene proporción de imagen; Alt desactiva ajuste; Ctrl no tiene efecto</value>
+  </data>
+  <data name="Shortcuts.Edit.Copy" xml:space="preserve">
+    <value>Copiar la selección</value>
+  </data>
+  <data name="Shortcuts.Edit.Cut" xml:space="preserve">
+    <value>Cortar la selección</value>
+  </data>
+  <data name="Shortcuts.Edit.Delete" xml:space="preserve">
+    <value>Eliminar la selección</value>
+  </data>
+  <data name="Shortcuts.Edit.Duplicate" xml:space="preserve">
+    <value>Duplicar la selección</value>
+  </data>
+  <data name="Shortcuts.Edit.EscInsert" xml:space="preserve">
+    <value>Cancelar una inserción que espera un clic</value>
+  </data>
+  <data name="Shortcuts.Edit.F2" xml:space="preserve">
+    <value>Editar el campo seleccionado en Propiedades</value>
+  </data>
+  <data name="Shortcuts.Edit.NextField" xml:space="preserve">
+    <value>Siguiente campo de contenido en Elementos</value>
+  </data>
+  <data name="Shortcuts.Edit.Paste" xml:space="preserve">
+    <value>Pegar, escalonado respecto al último</value>
+  </data>
+  <data name="Shortcuts.Edit.PasteInPlace" xml:space="preserve">
+    <value>Pegar en el lugar desde donde se copió</value>
+  </data>
+  <data name="Shortcuts.Edit.PrevField" xml:space="preserve">
+    <value>Campo de contenido anterior en Elementos</value>
+  </data>
+  <data name="Shortcuts.Edit.Redo" xml:space="preserve">
+    <value>Rehacer</value>
+  </data>
+  <data name="Shortcuts.Edit.Undo" xml:space="preserve">
+    <value>Deshacer</value>
+  </data>
+  <data name="Shortcuts.Edit.ZOrder" xml:space="preserve">
+    <value>Un paso adelante o atrás en el orden de apilado</value>
+  </data>
+  <data name="Shortcuts.Edit.ZOrderAlt" xml:space="preserve">
+    <value>Lo mismo, cuando los corchetes no tienen tecla propia</value>
+  </data>
+  <data name="Shortcuts.File.New" xml:space="preserve">
+    <value>Nueva etiqueta</value>
+  </data>
+  <data name="Shortcuts.File.Open" xml:space="preserve">
+    <value>Abrir un .lfl</value>
+  </data>
+  <data name="Shortcuts.File.Save" xml:space="preserve">
+    <value>Guardar (pregunta dónde la primera vez)</value>
+  </data>
+  <data name="Shortcuts.Group.Drawing" xml:space="preserve">
+    <value>Dibujo</value>
+  </data>
+  <data name="Shortcuts.Group.Drawing.Note" xml:space="preserve">
+    <value>El dibujo empieza libre; Shift restringe la forma nueva. Redimensionar una esquina existente mantiene proporción salvo con Shift.</value>
+  </data>
+  <data name="Shortcuts.Group.Editing" xml:space="preserve">
+    <value>Edición</value>
+  </data>
+  <data name="Shortcuts.Group.Editing.Note" xml:space="preserve">
+    <value>Copiar y cortar comparten elementos entre ventanas de LabelForge, incluidos grupos e imágenes.</value>
+  </data>
+  <data name="Shortcuts.Group.File" xml:space="preserve">
+    <value>Archivo</value>
+  </data>
+  <data name="Shortcuts.Group.Moving" xml:space="preserve">
+    <value>Mover y transformar</value>
+  </data>
+  <data name="Shortcuts.Group.Moving.Note" xml:space="preserve">
+    <value>Los elementos bloqueados ignoran estos comandos. Alt desactiva el ajuste en el lienzo, así que los modificadores de tamaño están en Ctrl y Shift. Ajustar a objetos también controla el espaciado igual.</value>
+  </data>
+  <data name="Shortcuts.Group.Rulers" xml:space="preserve">
+    <value>Reglas y guías</value>
+  </data>
+  <data name="Shortcuts.Group.Rulers.Note" xml:space="preserve">
+    <value>Las guías se guardan con la etiqueta y nunca se imprimen.</value>
+  </data>
+  <data name="Shortcuts.Group.Selecting" xml:space="preserve">
+    <value>Selección</value>
+  </data>
+  <data name="Shortcuts.Group.Selecting.Note" xml:space="preserve">
+    <value>El arrastre solo empieza cuando el puntero se mueve un poco, evitando mover por error al hacer clic.</value>
+  </data>
+  <data name="Shortcuts.Group.View" xml:space="preserve">
+    <value>La vista</value>
+  </data>
+  <data name="Shortcuts.Group.View.Note" xml:space="preserve">
+    <value>El zoom se centra en el puntero, manteniendo quieto lo que estás mirando.</value>
+  </data>
+  <data name="Shortcuts.Intro" xml:space="preserve">
+    <value>Crea elementos desde la barra izquierda. Usa el inspector para editar campos y Organizar para alinearlos o agruparlos. Haz doble clic o pulsa F2 para editar el campo seleccionado.</value>
+  </data>
+  <data name="Shortcuts.Keys.AltArrows" xml:space="preserve">
+    <value>Alt + flechas</value>
+  </data>
+  <data name="Shortcuts.Keys.AltClick" xml:space="preserve">
+    <value>Alt + clic</value>
+  </data>
+  <data name="Shortcuts.Keys.AltClickGroup" xml:space="preserve">
+    <value>Alt + clic en un grupo</value>
+  </data>
+  <data name="Shortcuts.Keys.AltDrag" xml:space="preserve">
+    <value>Alt + arrastrar</value>
+  </data>
+  <data name="Shortcuts.Keys.ArmedTool" xml:space="preserve">
+    <value>Herramienta activa: clic o arrastrar</value>
+  </data>
+  <data name="Shortcuts.Keys.Arrows" xml:space="preserve">
+    <value>Flechas</value>
+  </data>
+  <data name="Shortcuts.Keys.Click" xml:space="preserve">
+    <value>Clic</value>
+  </data>
+  <data name="Shortcuts.Keys.CtrlDrag" xml:space="preserve">
+    <value>Ctrl + arrastrar</value>
+  </data>
+  <data name="Shortcuts.Keys.CtrlDragHandle" xml:space="preserve">
+    <value>Ctrl + arrastrar tirador</value>
+  </data>
+  <data name="Shortcuts.Keys.CtrlShiftArea" xml:space="preserve">
+    <value>Ctrl / Shift + selección por área</value>
+  </data>
+  <data name="Shortcuts.Keys.CtrlShiftClick" xml:space="preserve">
+    <value>Ctrl / Shift + clic</value>
+  </data>
+  <data name="Shortcuts.Keys.CtrlWheel" xml:space="preserve">
+    <value>Ctrl + rueda</value>
+  </data>
+  <data name="Shortcuts.Keys.DoubleClick" xml:space="preserve">
+    <value>Doble clic</value>
+  </data>
+  <data name="Shortcuts.Keys.DoubleClickGroup" xml:space="preserve">
+    <value>Doble clic en un grupo</value>
+  </data>
+  <data name="Shortcuts.Keys.DoubleClickRuler" xml:space="preserve">
+    <value>Doble clic en una regla</value>
+  </data>
+  <data name="Shortcuts.Keys.Drag" xml:space="preserve">
+    <value>Arrastrar</value>
+  </data>
+  <data name="Shortcuts.Keys.DragGuide" xml:space="preserve">
+    <value>Arrastrar una guía</value>
+  </data>
+  <data name="Shortcuts.Keys.DragHandle" xml:space="preserve">
+    <value>Arrastrar un tirador</value>
+  </data>
+  <data name="Shortcuts.Keys.DragLeft" xml:space="preserve">
+    <value>Arrastrar a la izquierda en vacío</value>
+  </data>
+  <data name="Shortcuts.Keys.DragMultiHandle" xml:space="preserve">
+    <value>Arrastrar tiradores de selección múltiple</value>
+  </data>
+  <data name="Shortcuts.Keys.DragRight" xml:space="preserve">
+    <value>Arrastrar a la derecha en vacío</value>
+  </data>
+  <data name="Shortcuts.Keys.DragRoundHandle" xml:space="preserve">
+    <value>Arrastrar el tirador redondo</value>
+  </data>
+  <data name="Shortcuts.Keys.EscArea" xml:space="preserve">
+    <value>Esc durante selección por área</value>
+  </data>
+  <data name="Shortcuts.Keys.EscDrag" xml:space="preserve">
+    <value>Esc al arrastrar</value>
+  </data>
+  <data name="Shortcuts.Keys.HoldRuler" xml:space="preserve">
+    <value>Arrastrar desde una regla</value>
+  </data>
+  <data name="Shortcuts.Keys.MiddleDrag" xml:space="preserve">
+    <value>Arrastrar con botón central</value>
+  </data>
+  <data name="Shortcuts.Keys.RightClickElem" xml:space="preserve">
+    <value>Clic derecho en un elemento</value>
+  </data>
+  <data name="Shortcuts.Keys.RightClickEmpty" xml:space="preserve">
+    <value>Clic derecho en espacio vacío</value>
+  </data>
+  <data name="Shortcuts.Keys.RightClickGuide" xml:space="preserve">
+    <value>Clic derecho en una guía</value>
+  </data>
+  <data name="Shortcuts.Keys.RightClickRuler" xml:space="preserve">
+    <value>Clic derecho en una regla</value>
+  </data>
+  <data name="Shortcuts.Keys.ShiftAltDraw" xml:space="preserve">
+    <value>Shift / Alt al dibujar</value>
+  </data>
+  <data name="Shortcuts.Keys.ShiftArrows" xml:space="preserve">
+    <value>Shift + flechas</value>
+  </data>
+  <data name="Shortcuts.Keys.ShiftDrag" xml:space="preserve">
+    <value>Shift + arrastrar</value>
+  </data>
+  <data name="Shortcuts.Keys.ShiftDragCorner" xml:space="preserve">
+    <value>Shift + arrastrar esquina</value>
+  </data>
+  <data name="Shortcuts.Keys.ShiftWheel" xml:space="preserve">
+    <value>Shift + rueda</value>
+  </data>
+  <data name="Shortcuts.Keys.SpaceDrag" xml:space="preserve">
+    <value>Mantener Espacio y arrastrar</value>
+  </data>
+  <data name="Shortcuts.Keys.Wheel" xml:space="preserve">
+    <value>Rueda del ratón</value>
+  </data>
+  <data name="Shortcuts.Move.AltArrows" xml:space="preserve">
+    <value>Mover 1 punto (o 10 con Shift), incluso con cuadrícula activa</value>
+  </data>
+  <data name="Shortcuts.Move.AltDrag" xml:space="preserve">
+    <value>Mueve sin ajustar a nada, ignorando las opciones de Ver</value>
+  </data>
+  <data name="Shortcuts.Move.Arrows" xml:space="preserve">
+    <value>Mover un paso de cuadrícula, o 1 punto sin ajuste</value>
+  </data>
+  <data name="Shortcuts.Move.CtrlDrag" xml:space="preserve">
+    <value>Deja el original y mueve una copia</value>
+  </data>
+  <data name="Shortcuts.Move.CtrlDragHandle" xml:space="preserve">
+    <value>Redimensionar desde el centro en ambos lados</value>
+  </data>
+  <data name="Shortcuts.Move.CtrlR" xml:space="preserve">
+    <value>Gira 90 grados los campos que ZPL permite girar</value>
+  </data>
+  <data name="Shortcuts.Move.Drag" xml:space="preserve">
+    <value>Mueve la selección, muestra distancias en cm y ajusta a espaciado igual</value>
+  </data>
+  <data name="Shortcuts.Move.DragHandle" xml:space="preserve">
+    <value>Redimensiona; códigos de barras avanzan en módulos enteros</value>
+  </data>
+  <data name="Shortcuts.Move.DragMultiHandle" xml:space="preserve">
+    <value>Escala los campos seleccionados juntos respetando los límites de cada uno</value>
+  </data>
+  <data name="Shortcuts.Move.DragRoundHandle" xml:space="preserve">
+    <value>Girar, ajustando a 0, 90, 180 y 270 grados</value>
+  </data>
+  <data name="Shortcuts.Move.EscDrag" xml:space="preserve">
+    <value>Devuelve el elemento a donde empezó el gesto</value>
+  </data>
+  <data name="Shortcuts.Move.ShiftArrows" xml:space="preserve">
+    <value>Mover diez pasos</value>
+  </data>
+  <data name="Shortcuts.Move.ShiftDrag" xml:space="preserve">
+    <value>Mover en un solo eje</value>
+  </data>
+  <data name="Shortcuts.Move.ShiftDragCorner" xml:space="preserve">
+    <value>Redimensionar ambos lados de forma independiente</value>
+  </data>
+  <data name="Shortcuts.Rulers.DoubleClick" xml:space="preserve">
+    <value>Deja una guía en ese punto</value>
+  </data>
+  <data name="Shortcuts.Rulers.DragGuide" xml:space="preserve">
+    <value>La mueve; suéltala sobre una regla para eliminarla</value>
+  </data>
+  <data name="Shortcuts.Rulers.Hold" xml:space="preserve">
+    <value>Crea una guía que sigue al puntero hasta soltar</value>
+  </data>
+  <data name="Shortcuts.Rulers.RightClick" xml:space="preserve">
+    <value>Insertar una guía o quitar todas</value>
+  </data>
+  <data name="Shortcuts.Rulers.RightClickGuide" xml:space="preserve">
+    <value>Quitar esa guía</value>
+  </data>
+  <data name="Shortcuts.Select.AltClick" xml:space="preserve">
+    <value>Seleccionar el elemento debajo del actual, sucesivamente</value>
+  </data>
+  <data name="Shortcuts.Select.AltClickGroup" xml:space="preserve">
+    <value>Selecciona un miembro sin abrir el grupo</value>
+  </data>
+  <data name="Shortcuts.Select.Click" xml:space="preserve">
+    <value>Seleccionar lo que está bajo el puntero</value>
+  </data>
+  <data name="Shortcuts.Select.CtrlA" xml:space="preserve">
+    <value>Seleccionar todos los elementos visibles</value>
+  </data>
+  <data name="Shortcuts.Select.CtrlG" xml:space="preserve">
+    <value>Agrupar la selección; un clic selecciona todo el grupo</value>
+  </data>
+  <data name="Shortcuts.Select.CtrlShiftArea" xml:space="preserve">
+    <value>Añade el área a la selección actual</value>
+  </data>
+  <data name="Shortcuts.Select.CtrlShiftClick" xml:space="preserve">
+    <value>Añadir o quitar de la selección</value>
+  </data>
+  <data name="Shortcuts.Select.CtrlShiftG" xml:space="preserve">
+    <value>Desagrupar</value>
+  </data>
+  <data name="Shortcuts.Select.DoubleClick" xml:space="preserve">
+    <value>Sitúa el cursor en el texto del elemento listo para reemplazar</value>
+  </data>
+  <data name="Shortcuts.Select.DoubleClickGroup" xml:space="preserve">
+    <value>Abre el grupo y selecciona el miembro bajo el puntero</value>
+  </data>
+  <data name="Shortcuts.Select.DragLeft" xml:space="preserve">
+    <value>Selecciona campos o grupos cruzados por el área</value>
+  </data>
+  <data name="Shortcuts.Select.DragRight" xml:space="preserve">
+    <value>Selecciona campos o grupos totalmente dentro del área</value>
+  </data>
+  <data name="Shortcuts.Select.Esc" xml:space="preserve">
+    <value>Limpiar la selección cuando no hay otra acción activa</value>
+  </data>
+  <data name="Shortcuts.Select.EscArea" xml:space="preserve">
+    <value>Cancela y restaura la selección anterior</value>
+  </data>
+  <data name="Shortcuts.Select.RightClickElem" xml:space="preserve">
+    <value>Abre su menú, seleccionándolo antes si no lo estaba</value>
+  </data>
+  <data name="Shortcuts.Select.RightClickEmpty" xml:space="preserve">
+    <value>Pegar, insertar y ajustar zoom en ese punto</value>
+  </data>
+  <data name="Shortcuts.Select.Tab" xml:space="preserve">
+    <value>Avanza y retrocede en el orden de apilado</value>
+  </data>
+  <data name="Shortcuts.Title" xml:space="preserve">
+    <value>Teclado y Ratón</value>
+  </data>
+  <data name="Shortcuts.View.Ctrl0" xml:space="preserve">
+    <value>Ajustar la etiqueta a la ventana</value>
+  </data>
+  <data name="Shortcuts.View.Ctrl1" xml:space="preserve">
+    <value>Tamaño real, un punto por píxel</value>
+  </data>
+  <data name="Shortcuts.View.CtrlPlusMinus" xml:space="preserve">
+    <value>Acercar y alejar zoom desde el centro</value>
+  </data>
+  <data name="Shortcuts.View.CtrlShift0" xml:space="preserve">
+    <value>Encuadrar la selección</value>
+  </data>
+  <data name="Shortcuts.View.CtrlWheel" xml:space="preserve">
+    <value>Acercar y alejar zoom</value>
+  </data>
+  <data name="Shortcuts.View.MiddleDrag" xml:space="preserve">
+    <value>Desplazar vista (pan)</value>
+  </data>
+  <data name="Shortcuts.View.ShiftWheel" xml:space="preserve">
+    <value>Desplazar horizontalmente</value>
+  </data>
+  <data name="Shortcuts.View.SpaceDrag" xml:space="preserve">
+    <value>Desplazar vista en ratones sin botón central</value>
+  </data>
+  <data name="Shortcuts.View.Wheel" xml:space="preserve">
+    <value>Desplazar arriba y abajo</value>
+  </data>
+  <data name="Snap.Grid" xml:space="preserve">
+    <value>cuadrícula</value>
+  </data>
+  <data name="Snap.Guides" xml:space="preserve">
+    <value>guías</value>
+  </data>
+  <data name="Snap.Objects" xml:space="preserve">
+    <value>objetos</value>
+  </data>
+  <data name="Snap.Off" xml:space="preserve">
+    <value>Ajuste: desactivado</value>
+  </data>
+  <data name="Snap.Prefix" xml:space="preserve">
+    <value>Ajuste: {0}</value>
+  </data>
+  <data name="Start.FromSample" xml:space="preserve">
+    <value>Empezar desde una plantilla</value>
+  </data>
+  <data name="Start.Heading" xml:space="preserve">
+    <value>Inicio</value>
+  </data>
+  <data name="Start.NewBlank" xml:space="preserve">
+    <value>Nueva etiqueta en blanco</value>
+  </data>
+  <data name="Start.NoRecent" xml:space="preserve">
+    <value>Aún no hay etiquetas recientes.</value>
+  </data>
+  <data name="Start.OpenLabel" xml:space="preserve">
+    <value>Abrir etiqueta...</value>
+  </data>
+  <data name="Start.Recent" xml:space="preserve">
+    <value>Recientes</value>
+  </data>
+  <data name="Start.ShowAtStartup" xml:space="preserve">
+    <value>Mostrar al iniciar</value>
+  </data>
+  <data name="Start.ShowAtStartup.Tip" xml:space="preserve">
+    <value>Vuelve a abrirla cuando quieras desde Archivo &gt; Pantalla de inicio</value>
+  </data>
+  <data name="Starter.Create" xml:space="preserve">
+    <value>Crear etiqueta</value>
+  </data>
+  <data name="Starter.DensityDpi" xml:space="preserve">
+    <value>Dibujado a {0} dpi, la densidad configurada en el diseñador.</value>
+  </data>
+  <data name="Starter.DensityDpmm" xml:space="preserve">
+    <value>Dibujado a {0} puntos/mm, la densidad configurada en el diseñador.</value>
+  </data>
+  <data name="Starter.Heading" xml:space="preserve">
+    <value>Empezar desde una plantilla</value>
+  </data>
+  <data name="Starter.Intro" xml:space="preserve">
+    <value>Cada plantilla es una etiqueta funcional en tamaño real, editable desde el primer clic. Los campos rellenados por un sistema usan marcadores ##CAMPO## y el lienzo muestra un valor de ejemplo en cada uno.</value>
+  </data>
+  <data name="Starter.Title" xml:space="preserve">
+    <value>Empezar desde una plantilla</value>
+  </data>
+  <data name="Status.ClipboardUnavailable" xml:space="preserve">
+    <value>El portapapeles no está disponible.</value>
+  </data>
+  <data name="Status.CouldNotExport" xml:space="preserve">
+    <value>No se pudo exportar: {0}</value>
+  </data>
+  <data name="Status.CouldNotExportCsv" xml:space="preserve">
+    <value>No se pudo exportar el CSV: {0}</value>
+  </data>
+  <data name="Status.CouldNotExportJob" xml:space="preserve">
+    <value>No se pudo exportar el trabajo de impresión: {0}</value>
+  </data>
+  <data name="Status.CouldNotOpen" xml:space="preserve">
+    <value>No se pudo abrir: {0}</value>
+  </data>
+  <data name="Status.CouldNotOpenFile" xml:space="preserve">
+    <value>No se pudo abrir {0}: {1}</value>
+  </data>
+  <data name="Status.CouldNotReadFile" xml:space="preserve">
+    <value>No se pudo leer el archivo: {0}</value>
+  </data>
+  <data name="Status.CouldNotReadImage" xml:space="preserve">
+    <value>No se pudo leer {0} como imagen</value>
+  </data>
+  <data name="Status.CouldNotReadImageErr" xml:space="preserve">
+    <value>No se pudo leer la imagen: {0}</value>
+  </data>
+  <data name="Status.CouldNotSave" xml:space="preserve">
+    <value>No se pudo guardar: {0}</value>
+  </data>
+  <data name="Status.CouldNotSaveSettings" xml:space="preserve">
+    <value>No se pudo guardar la configuración: {0}</value>
+  </data>
+  <data name="Status.DiagnosticsCopied" xml:space="preserve">
+    <value>Información de diagnóstico copiada al portapapeles.</value>
+  </data>
+  <data name="Status.DiagnosticsCopyError" xml:space="preserve">
+    <value>No se pudo copiar el diagnóstico: {0}</value>
+  </data>
+  <data name="Status.Exported" xml:space="preserve">
+    <value>Exportado: {0}</value>
+  </data>
+  <data name="Status.ExportedJob" xml:space="preserve">
+    <value>Exportado {0}: {1}.{2}</value>
+  </data>
+  <data name="Status.ExportedTemplateCsv" xml:space="preserve">
+    <value>Plantilla CSV exportada a {0}</value>
+  </data>
+  <data name="Status.NoTemplateVars" xml:space="preserve">
+    <value>Esta etiqueta no tiene variables de plantilla para exportar.</value>
+  </data>
+  <data name="Status.OpenLogsError" xml:space="preserve">
+    <value>No se pudo abrir la carpeta de registros: {0}</value>
+  </data>
+  <data name="Status.Opened" xml:space="preserve">
+    <value>Abierto: {0}</value>
+  </data>
+  <data name="Status.QuantizedMany" xml:space="preserve">
+    <value>{0} elementos solo cambian en pasos, así que se ajustaron al más cercano</value>
+  </data>
+  <data name="Status.QuantizedOne" xml:space="preserve">
+    <value>Un elemento solo cambia en pasos, así que se ajustó al más cercano</value>
+  </data>
+  <data name="Status.Saved" xml:space="preserve">
+    <value>Guardado: {0}</value>
+  </data>
+  <data name="Status.StartedFrom" xml:space="preserve">
+    <value>Iniciado desde {0}, {1} x {2} cm</value>
+  </data>
+  <data name="Status.UnsupportedStartupFile" xml:space="preserve">
+    <value>LabelForge no abre archivos {0}. Abre etiquetas {1} y archivos ZPL.</value>
+  </data>
+  <data name="Tab.Designer" xml:space="preserve">
+    <value>Diseñador</value>
+  </data>
+  <data name="Tab.Viewer" xml:space="preserve">
+    <value>Visor ZPL</value>
+  </data>
+  <data name="Toolbar.LabelSetup" xml:space="preserve">
+    <value>Configurar etiqueta...</value>
+  </data>
+  <data name="Toolbar.OpenInViewer" xml:space="preserve">
+    <value>Abrir en Visor</value>
+  </data>
+  <data name="Toolbar.OpenInViewer.Tip" xml:space="preserve">
+    <value>Abre el ZPL generado en la pestaña Visor ZPL para inspeccionarlo o compararlo</value>
+  </data>
+  <data name="Toolbar.Redo" xml:space="preserve">
+    <value>Rehacer</value>
+  </data>
+  <data name="Toolbar.Redo.Tip" xml:space="preserve">
+    <value>Rehacer (Ctrl+Y)</value>
+  </data>
+  <data name="Toolbar.Save" xml:space="preserve">
+    <value>Guardar</value>
+  </data>
+  <data name="Toolbar.Save.Tip" xml:space="preserve">
+    <value>Guardar etiqueta (Ctrl+S)</value>
+  </data>
+  <data name="Toolbar.ShowInspector" xml:space="preserve">
+    <value>Mostrar inspector</value>
+  </data>
+  <data name="Toolbar.ShowInspector.Tip" xml:space="preserve">
+    <value>Abrir el inspector</value>
+  </data>
+  <data name="Toolbar.Undo" xml:space="preserve">
+    <value>Deshacer</value>
+  </data>
+  <data name="Toolbar.Undo.Tip" xml:space="preserve">
+    <value>Deshacer (Ctrl+Z)</value>
+  </data>
+  <data name="Unsaved.DontSave" xml:space="preserve">
+    <value>No guardar</value>
+  </data>
+  <data name="Unsaved.Question" xml:space="preserve">
+    <value>¿Guardar cambios en {0}?</value>
+  </data>
+  <data name="Unsaved.Warning" xml:space="preserve">
+    <value>Tus cambios se perderán si no los guardas.</value>
+  </data>
+  <data name="Updates.AvailableBadge" xml:space="preserve">
+    <value>Versión {0} disponible</value>
+  </data>
+  <data name="Updates.AvailableBody" xml:space="preserve">
+    <value>Tienes la versión {0}. ¿Descargarla y reiniciar LabelForge ahora?</value>
+  </data>
+  <data name="Updates.AvailableHeading" xml:space="preserve">
+    <value>LabelForge {0} está disponible</value>
+  </data>
+  <data name="Updates.CheckErrorHeading" xml:space="preserve">
+    <value>No se pudieron buscar actualizaciones</value>
+  </data>
+  <data name="Updates.Checking" xml:space="preserve">
+    <value>Buscando actualizaciones...</value>
+  </data>
+  <data name="Updates.DownloadErrorHeading" xml:space="preserve">
+    <value>No se pudo descargar la actualización</value>
+  </data>
+  <data name="Updates.Downloading" xml:space="preserve">
+    <value>Descargando actualización... {0}%</value>
+  </data>
+  <data name="Updates.InstallNow" xml:space="preserve">
+    <value>Actualizar y reiniciar</value>
+  </data>
+  <data name="Updates.Later" xml:space="preserve">
+    <value>Más tarde</value>
+  </data>
+  <data name="Updates.NotInstalledBody" xml:space="preserve">
+    <value>Esta copia se ejecuta desde una carpeta portátil o de compilación, por lo que no puede actualizarse en sitio. Instala LabelForge con su instalador para recibir actualizaciones.</value>
+  </data>
+  <data name="Updates.NotInstalledHeading" xml:space="preserve">
+    <value>Las actualizaciones solo están en la versión instalada</value>
+  </data>
+  <data name="Updates.RestartCancelled" xml:space="preserve">
+    <value>Reinicio cancelado para conservar tus cambios. Vuelve a buscar actualizaciones cuando estés listo.</value>
+  </data>
+  <data name="Updates.RestartErrorHeading" xml:space="preserve">
+    <value>No se pudo reiniciar para aplicar la actualización</value>
+  </data>
+  <data name="Updates.RestartErrorSuffix" xml:space="preserve">
+    <value> La etiqueta sigue abierta; guárdala antes de cerrar LabelForge.</value>
+  </data>
+  <data name="Updates.UpToDateBody" xml:space="preserve">
+    <value>La versión {0} es la más reciente.</value>
+  </data>
+  <data name="Updates.UpToDateHeading" xml:space="preserve">
+    <value>LabelForge está actualizado</value>
+  </data>
+  <data name="VPrint.Captured" xml:space="preserve">
+    <value>Capturados {0} bytes desde {1} a las {2}.</value>
+  </data>
+  <data name="VPrint.ListenError" xml:space="preserve">
+    <value>No se pudo escuchar en el puerto {0}: {1}</value>
+  </data>
+  <data name="VPrint.Listening" xml:space="preserve">
+    <value>Escuchando en {0}:{1}. Responde ~HS y ~HI.</value>
+  </data>
+  <data name="VPrint.SaveCaptureError" xml:space="preserve">
+    <value>No se pudo guardar la captura: {0}</value>
+  </data>
+  <data name="VPrint.SavedCapture" xml:space="preserve">
+    <value>Guardados {0} bytes sin procesar en {1}.</value>
+  </data>
+  <data name="VPrint.StartListening" xml:space="preserve">
+    <value>Iniciar escucha</value>
+  </data>
+  <data name="VPrint.StopListening" xml:space="preserve">
+    <value>Detener escucha</value>
+  </data>
+  <data name="VPrint.Stopped" xml:space="preserve">
+    <value>Detenida.</value>
+  </data>
+  <data name="VPrint.StoppedDefault" xml:space="preserve">
+    <value>Detenida. La escucha usa 127.0.0.1 por defecto.</value>
+  </data>
+  <data name="VPrint.ToolbarIdle" xml:space="preserve">
+    <value>Impresora virtual...</value>
+  </data>
+  <data name="VPrint.ToolbarListening" xml:space="preserve">
+    <value>Impresora virtual (:{0})</value>
+  </data>
+  <data name="Var.Hint.ClockFallback" xml:space="preserve">
+    <value>Este formato no tiene equivalente en la impresora, así que lo rellena el reloj de este PC.</value>
+  </data>
+  <data name="Var.Hint.HostCounter" xml:space="preserve">
+    <value>LabelForge numera cada copia y envía un bloque por etiqueta.</value>
+  </data>
+  <data name="Var.Hint.PcClock" xml:space="preserve">
+    <value>Tomado del reloj de este PC al imprimir o exportar la etiqueta.</value>
+  </data>
+  <data name="Var.Hint.PrinterClock" xml:space="preserve">
+    <value>Rellenado por el reloj de la impresora (^FC); desactívalo en impresoras sin reloj en tiempo real (RTC).</value>
+  </data>
+  <data name="Var.Hint.PrinterCounter" xml:space="preserve">
+    <value>La impresora numera la tirada (^SN) cuando el marcador cierra el campo; si no, LabelForge lo numera y envía un bloque por etiqueta.</value>
+  </data>
+  <data name="Var.UnrecognizedFormat" xml:space="preserve">
+    <value>Formato no reconocido; la etiqueta imprimiría {0}</value>
+  </data>
+  <data name="Viewer.Actual.Tip" xml:space="preserve">
+    <value>Tamaño real (Ctrl+0)</value>
+  </data>
+  <data name="Viewer.AllowLan" xml:space="preserve">
+    <value>Permitir conexiones LAN (requiere regla de firewall)</value>
+  </data>
+  <data name="Viewer.AlreadyFormatted" xml:space="preserve">
+    <value>El ZPL ya está formateado</value>
+  </data>
+  <data name="Viewer.AutoSize" xml:space="preserve">
+    <value>Tamaño auto</value>
+  </data>
+  <data name="Viewer.AutoSize.Tip" xml:space="preserve">
+    <value>Lee el tamaño de la etiqueta desde ^PW / ^LL en el ZPL</value>
+  </data>
+  <data name="Viewer.CapturedJobs" xml:space="preserve">
+    <value>Trabajos capturados (solo local)</value>
+  </data>
+  <data name="Viewer.CloseCompare" xml:space="preserve">
+    <value>Cerrar comparación</value>
+  </data>
+  <data name="Viewer.CloseDiff" xml:space="preserve">
+    <value>Cerrar diff</value>
+  </data>
+  <data name="Viewer.Cmd.AllSupported" xml:space="preserve">
+    <value>Todos los comandos soportados</value>
+  </data>
+  <data name="Viewer.Cmd.More" xml:space="preserve">
+    <value>{0}, +{1} más</value>
+  </data>
+  <data name="Viewer.Cmd.NotDrawnLine" xml:space="preserve">
+    <value>No dibujado en vista previa: {0}</value>
+  </data>
+  <data name="Viewer.Cmd.TipAllRendered" xml:space="preserve">
+    <value>Todos los comandos ZPL renderizados por la vista previa sin conexión.</value>
+  </data>
+  <data name="Viewer.Cmd.TipHandledByApp" xml:space="preserve">
+    <value>Gestionados por LabelForge: {0}</value>
+  </data>
+  <data name="Viewer.Cmd.TipNotDrawn" xml:space="preserve">
+    <value>No dibujados en vista previa offline: {0}</value>
+  </data>
+  <data name="Viewer.Cmd.TipPrinterControl" xml:space="preserve">
+    <value>Control de impresora (no visual): {0}</value>
+  </data>
+  <data name="Viewer.Cmd.TipUnsupported" xml:space="preserve">
+    <value>No soportados: {0}</value>
+  </data>
+  <data name="Viewer.Cmd.UnsupportedLine" xml:space="preserve">
+    <value>{0} no soportado(s): {1}</value>
+  </data>
+  <data name="Viewer.Compare" xml:space="preserve">
+    <value>Comparar...</value>
+  </data>
+  <data name="Viewer.Compare.Tip" xml:space="preserve">
+    <value>Renderiza el mismo ZPL en Labelary y compara (envía la etiqueta por internet)</value>
+  </data>
+  <data name="Viewer.CompareBtn" xml:space="preserve">
+    <value>Comparar</value>
+  </data>
+  <data name="Viewer.CompareFailed" xml:space="preserve">
+    <value>No se pudo realizar la comparación: {0}</value>
+  </data>
+  <data name="Viewer.CompareFileError" xml:space="preserve">
+    <value>No se pudo comparar el archivo: {0}</value>
+  </data>
+  <data name="Viewer.CompareLabelaryHeading" xml:space="preserve">
+    <value>Comparar con Labelary</value>
+  </data>
+  <data name="Viewer.CompareLabelaryWarn" xml:space="preserve">
+    <value>Labelary renderiza lo que imprime una impresora real, por lo que es la referencia si difiere de la vista previa offline.</value>
+  </data>
+  <data name="Viewer.CompareOfflineDesc" xml:space="preserve">
+    <value>Elige otro archivo .zpl (o pulsa Comparar en una captura virtual) para superposición en 3 colores y diff de ZPL.</value>
+  </data>
+  <data name="Viewer.CompareOfflineHeading" xml:space="preserve">
+    <value>Comparar dos etiquetas (sin conexión)</value>
+  </data>
+  <data name="Viewer.CompareWithFile" xml:space="preserve">
+    <value>Comparar con archivo ZPL...</value>
+  </data>
+  <data name="Viewer.Comparing" xml:space="preserve">
+    <value>Comparando...</value>
+  </data>
+  <data name="Viewer.CsvDesc" xml:space="preserve">
+    <value>Previsualiza filas de un CSV (UTF-8 o CP1252) sin modificar el código ZPL.</value>
+  </data>
+  <data name="Viewer.CsvHeading" xml:space="preserve">
+    <value>Datos CSV de vista previa</value>
+  </data>
+  <data name="Viewer.Current" xml:space="preserve">
+    <value>Actual</value>
+  </data>
+  <data name="Viewer.DataBtn.Tip" xml:space="preserve">
+    <value>Previsualiza este ZPL con filas de un CSV o exporta una plantilla CSV</value>
+  </data>
+  <data name="Viewer.DesignerLabel" xml:space="preserve">
+    <value>Etiqueta del Diseñador</value>
+  </data>
+  <data name="Viewer.DiagNotDrawn" xml:space="preserve">
+    <value>{0}: aceptado por la impresora, no dibujado en la vista previa</value>
+  </data>
+  <data name="Viewer.DiagUnsupported" xml:space="preserve">
+    <value>{0}: no soportado por la vista previa sin conexión</value>
+  </data>
+  <data name="Viewer.EditInDesigner" xml:space="preserve">
+    <value>Editar en Diseñador</value>
+  </data>
+  <data name="Viewer.EditInDesigner.Tip" xml:space="preserve">
+    <value>Importa este ZPL en la pestaña visual Diseñador</value>
+  </data>
+  <data name="Viewer.EncodingRecovered" xml:space="preserve">
+    <value>UTF-8 no válido; leído como {0}. Al guardar se escribe en UTF-8.</value>
+  </data>
+  <data name="Viewer.ErrorsPrefix" xml:space="preserve">
+    <value>{0} error(es): {1}</value>
+  </data>
+  <data name="Viewer.Export" xml:space="preserve">
+    <value>Exportar...</value>
+  </data>
+  <data name="Viewer.Export.Tip" xml:space="preserve">
+    <value>Exporta la etiqueta renderizada como PNG o PDF, o guarda una copia del ZPL</value>
+  </data>
+  <data name="Viewer.ExportPdf" xml:space="preserve">
+    <value>Exportar PDF...</value>
+  </data>
+  <data name="Viewer.ExportPdfError" xml:space="preserve">
+    <value>No se pudo exportar PDF: {0}</value>
+  </data>
+  <data name="Viewer.ExportPng" xml:space="preserve">
+    <value>Exportar PNG...</value>
+  </data>
+  <data name="Viewer.ExportPngError" xml:space="preserve">
+    <value>No se pudo exportar PNG: {0}</value>
+  </data>
+  <data name="Viewer.ExportTemplateCsv" xml:space="preserve">
+    <value>Exportar plantilla CSV...</value>
+  </data>
+  <data name="Viewer.ExportTemplateCsv.Tip" xml:space="preserve">
+    <value>Genera un CSV listo para editar con columnas para cada ##marcador## de este ZPL</value>
+  </data>
+  <data name="Viewer.Fit" xml:space="preserve">
+    <value>Ajustar</value>
+  </data>
+  <data name="Viewer.Fit.Tip" xml:space="preserve">
+    <value>Ajustar a la ventana (Ctrl+9)</value>
+  </data>
+  <data name="Viewer.Format" xml:space="preserve">
+    <value>Formatear</value>
+  </data>
+  <data name="Viewer.Format.Tip" xml:space="preserve">
+    <value>Formatea ZPL minificado en líneas legibles (Ctrl+Z para deshacer)</value>
+  </data>
+  <data name="Viewer.Formatted" xml:space="preserve">
+    <value>ZPL formateado</value>
+  </data>
+  <data name="Viewer.GoToLine" xml:space="preserve">
+    <value>Ir a línea...</value>
+  </data>
+  <data name="Viewer.GoToLine.Tip" xml:space="preserve">
+    <value>Lleva el editor ZPL a la línea del diagnóstico</value>
+  </data>
+  <data name="Viewer.HoverCommand" xml:space="preserve">
+    <value>{0} (línea {1}): {2}</value>
+  </data>
+  <data name="Viewer.ImportBtn" xml:space="preserve">
+    <value>Importar</value>
+  </data>
+  <data name="Viewer.LabelNumber" xml:space="preserve">
+    <value>Etiqueta {0}</value>
+  </data>
+  <data name="Viewer.LabelPicker.Tip" xml:space="preserve">
+    <value>Este archivo tiene varias etiquetas; elige una</value>
+  </data>
+  <data name="Viewer.MatchedMarkers" xml:space="preserve">
+    <value>Marcadores emparejados (mejor coincidencia):</value>
+  </data>
+  <data name="Viewer.NoCaptures" xml:space="preserve">
+    <value>Aún no se capturaron trabajos. Inicia la escucha y envía un trabajo ZPL al puerto 9100.</value>
+  </data>
+  <data name="Viewer.NoErrors" xml:space="preserve">
+    <value>Sin errores</value>
+  </data>
+  <data name="Viewer.NoImage" xml:space="preserve">
+    <value>sin imagen</value>
+  </data>
+  <data name="Viewer.NoMarkers" xml:space="preserve">
+    <value>No se encontraron marcadores en este ZPL.</value>
+  </data>
+  <data name="Viewer.NothingToExport" xml:space="preserve">
+    <value>Nada que exportar: la vista previa no generó imagen.</value>
+  </data>
+  <data name="Viewer.OfflineThisApp" xml:space="preserve">
+    <value>Sin conexión (esta app)</value>
+  </data>
+  <data name="Viewer.Open" xml:space="preserve">
+    <value>Abrir...</value>
+  </data>
+  <data name="Viewer.Open.Tip" xml:space="preserve">
+    <value>Abrir un archivo .zpl (Ctrl+O)</value>
+  </data>
+  <data name="Viewer.OutboundDescription" xml:space="preserve">
+    <value>Esto envía {0} bytes derivados del editor a labelary.com por internet, con marcadores sustituidos por valores de ejemplo. No envíes etiquetas confidenciales.</value>
+  </data>
+  <data name="Viewer.Overlay" xml:space="preserve">
+    <value>Superposición</value>
+  </data>
+  <data name="Viewer.Overlay.Tip" xml:space="preserve">
+    <value>Superposición en 3 colores: gris = igual, azul = solo actual, rojo = solo otra</value>
+  </data>
+  <data name="Viewer.OverlayLegend" xml:space="preserve">
+    <value>Superposición (gris = igual · azul = actual · rojo = otra)</value>
+  </data>
+  <data name="Viewer.Preview" xml:space="preserve">
+    <value>Vista previa</value>
+  </data>
+  <data name="Viewer.Print.Tip" xml:space="preserve">
+    <value>Envía a una impresora de red (sustituyendo marcadores con datos de ejemplo, igual que la vista previa)</value>
+  </data>
+  <data name="Viewer.Save.Tip" xml:space="preserve">
+    <value>Guardar archivo ZPL (Ctrl+S; Ctrl+Shift+S para Guardar como)</value>
+  </data>
+  <data name="Viewer.SaveCapturedZpl" xml:space="preserve">
+    <value>Guardar .zpl...</value>
+  </data>
+  <data name="Viewer.SaveError" xml:space="preserve">
+    <value>No se pudo guardar {0}: {1}</value>
+  </data>
+  <data name="Viewer.SaveZplAs" xml:space="preserve">
+    <value>Guardar ZPL como...</value>
+  </data>
+  <data name="Viewer.SendAndCompare" xml:space="preserve">
+    <value>Enviar y comparar</value>
+  </data>
+  <data name="Viewer.VirtualPrinter.Tip" xml:space="preserve">
+    <value>Escucha localmente en TCP 9100 para capturar trabajos ZPL enviados por servicios de impresión o una cola RAW de Windows</value>
+  </data>
+  <data name="Viewer.VirtualPrinterHeading" xml:space="preserve">
+    <value>Impresora Zebra virtual (TCP 9100)</value>
+  </data>
+  <data name="Viewer.WindowsQueueTip" xml:space="preserve">
+    <value>Consejo para cola Windows: añade un puerto TCP/IP estándar a 127.0.0.1:9100 con Generic / Text Only o ZDesigner en modo RAW.</value>
+  </data>
+  <data name="Viewer.ZoomIn.Tip" xml:space="preserve">
+    <value>Acercar zoom (Ctrl++)</value>
+  </data>
+  <data name="Viewer.ZoomOut.Tip" xml:space="preserve">
+    <value>Alejar zoom (Ctrl+-)</value>
+  </data>
+  <data name="Viewer.ZplSource" xml:space="preserve">
+    <value>Código ZPL</value>
+  </data>
+  <data name="Zoom.FitLabel" xml:space="preserve">
+    <value>Ajustar etiqueta</value>
+  </data>
+  <data name="Zoom.In.Tip" xml:space="preserve">
+    <value>Acercar zoom (Ctrl+rueda)</value>
+  </data>
+  <data name="Zoom.Out.Tip" xml:space="preserve">
+    <value>Alejar zoom (Ctrl+rueda)</value>
+  </data>
+  <data name="Zoom.Presets.Tip" xml:space="preserve">
+    <value>Niveles de zoom; 100% = 1 punto por píxel</value>
+  </data>
+  <data name="Zpl.GeneratedHeader" xml:space="preserve">
+    <value>ZPL generado</value>
+  </data>
+</root>

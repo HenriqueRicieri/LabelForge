@@ -16,6 +16,7 @@ using AvaloniaEdit.Document;
 using AvaloniaEdit.Editing;
 using AvaloniaEdit.Highlighting;
 using AvaloniaEdit.Highlighting.Xshd;
+using LabelForge.App.Localization;
 using LabelForge.App.ViewModels;
 using LabelForge.Core.Zpl;
 
@@ -264,7 +265,7 @@ public partial class ViewerView : UserControl
         _lastHoverOffset = hitKey;
         ToolTip.SetTip(ZplEditor, hit is null
             ? null
-            : $"{hit.CommandText} (line {hit.Span.Line}): {hit.Summary}");
+            : Localizer.F("Viewer.HoverCommand", hit.CommandText, hit.Span.Line, hit.Summary));
     }
 
     private void OnDiagnosticItemClick(object? sender, RoutedEventArgs e)
@@ -347,12 +348,12 @@ public partial class ViewerView : UserControl
 
         var files = await top.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
         {
-            Title = "Open ZPL file",
+            Title = Localizer.T("Picker.OpenZpl"),
             AllowMultiple = false,
             FileTypeFilter =
             [
-                new FilePickerFileType("ZPL files") { Patterns = ["*.zpl", "*.ZPL", "*.txt"] },
-                new FilePickerFileType("All files") { Patterns = ["*"] },
+                new FilePickerFileType(Localizer.T("Picker.ZplFiles")) { Patterns = ["*.zpl", "*.ZPL", "*.txt"] },
+                new FilePickerFileType(Localizer.T("Picker.AllFiles")) { Patterns = ["*"] },
             ],
         });
 
@@ -393,7 +394,7 @@ public partial class ViewerView : UserControl
         string formatted = ZplFormatter.Format(current);
         if (string.Equals(current, formatted, StringComparison.Ordinal))
         {
-            vm.StatusText = "ZPL already formatted";
+            vm.StatusText = Localizer.T("Viewer.AlreadyFormatted");
             return;
         }
 
@@ -408,7 +409,7 @@ public partial class ViewerView : UserControl
             ZplEditor.Document.EndUpdate();
         }
 
-        vm.StatusText = "Formatted ZPL";
+        vm.StatusText = Localizer.T("Viewer.Formatted");
     }
 
     private async void OnSaveFile(object? sender, RoutedEventArgs e)
@@ -444,12 +445,12 @@ public partial class ViewerView : UserControl
 
         IStorageFile? file = await top.StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
         {
-            Title = "Save ZPL file",
+            Title = Localizer.T("Picker.SaveZpl"),
             SuggestedFileName = suggested,
             DefaultExtension = "zpl",
             FileTypeChoices =
             [
-                new FilePickerFileType("ZPL files") { Patterns = ["*.zpl", "*.txt", "*.prn"] },
+                new FilePickerFileType(Localizer.T("Picker.ZplFiles")) { Patterns = ["*.zpl", "*.txt", "*.prn"] },
                 FilePickerFileTypes.All,
             ],
         });
@@ -472,11 +473,11 @@ public partial class ViewerView : UserControl
                 await stream.WriteAsync(bytes);
                 await stream.FlushAsync();
                 vm.DocumentName = file.Name;
-                vm.StatusText = $"Saved {file.Name}";
+                vm.StatusText = Localizer.F("Status.Saved", file.Name);
             }
             catch (Exception ex)
             {
-                vm.StatusText = $"Could not save {file.Name}: {ex.Message}";
+                vm.StatusText = Localizer.F("Viewer.SaveError", file.Name, ex.Message);
             }
         }
     }
@@ -491,11 +492,11 @@ public partial class ViewerView : UserControl
 
         var files = await top.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
         {
-            Title = "Load CSV data for ZPL preview",
+            Title = Localizer.T("Picker.LoadViewerCsv"),
             AllowMultiple = false,
             FileTypeFilter =
             [
-                new FilePickerFileType("CSV files") { Patterns = ["*.csv", "*.txt"] },
+                new FilePickerFileType(Localizer.T("Picker.CsvFiles")) { Patterns = ["*.csv", "*.txt"] },
                 FilePickerFileTypes.All,
             ],
         });
@@ -517,7 +518,7 @@ public partial class ViewerView : UserControl
         string csv = vm.BuildTemplateCsv();
         if (string.IsNullOrEmpty(csv))
         {
-            vm.StatusText = "No template markers found in this ZPL.";
+            vm.StatusText = Localizer.T("Viewer.NoMarkers");
             return;
         }
 
@@ -527,12 +528,12 @@ public partial class ViewerView : UserControl
 
         IStorageFile? file = await top.StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
         {
-            Title = "Export template CSV",
+            Title = Localizer.T("Picker.ExportTemplateCsv"),
             SuggestedFileName = baseName + ".csv",
             DefaultExtension = "csv",
             FileTypeChoices =
             [
-                new FilePickerFileType("CSV files") { Patterns = ["*.csv"] },
+                new FilePickerFileType(Localizer.T("Picker.CsvFiles")) { Patterns = ["*.csv"] },
                 FilePickerFileTypes.All,
             ],
         });
@@ -548,11 +549,11 @@ public partial class ViewerView : UserControl
             await using System.IO.Stream stream = await file.OpenWriteAsync();
             await stream.WriteAsync(bytes);
             await stream.FlushAsync();
-            vm.StatusText = $"Exported template CSV to {file.Name}";
+            vm.StatusText = Localizer.F("Status.ExportedTemplateCsv", file.Name);
         }
         catch (Exception ex)
         {
-            vm.StatusText = $"Could not export CSV: {ex.Message}";
+            vm.StatusText = Localizer.F("Status.CouldNotExportCsv", ex.Message);
         }
     }
 
@@ -570,12 +571,12 @@ public partial class ViewerView : UserControl
 
         IStorageFile? file = await top.StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
         {
-            Title = "Export rendered label as PNG",
+            Title = Localizer.T("Picker.ExportViewerPng"),
             SuggestedFileName = suggested,
             DefaultExtension = "png",
             FileTypeChoices =
             [
-                new FilePickerFileType("PNG image") { Patterns = ["*.png"] },
+                new FilePickerFileType(Localizer.T("Picker.PngImage")) { Patterns = ["*.png"] },
             ],
         });
 
@@ -589,18 +590,18 @@ public partial class ViewerView : UserControl
             byte[] png = await vm.RenderExportPngAsync();
             if (png.Length == 0)
             {
-                vm.StatusText = "Nothing to export: preview rendered no image.";
+                vm.StatusText = Localizer.T("Viewer.NothingToExport");
                 return;
             }
 
             await using System.IO.Stream stream = await file.OpenWriteAsync();
             await stream.WriteAsync(png);
             await stream.FlushAsync();
-            vm.StatusText = $"Exported {file.Name}";
+            vm.StatusText = Localizer.F("Status.Exported", file.Name);
         }
         catch (Exception ex)
         {
-            vm.StatusText = $"Could not export PNG: {ex.Message}";
+            vm.StatusText = Localizer.F("Viewer.ExportPngError", ex.Message);
         }
     }
 
@@ -618,12 +619,12 @@ public partial class ViewerView : UserControl
 
         IStorageFile? file = await top.StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
         {
-            Title = "Export rendered label as PDF",
+            Title = Localizer.T("Picker.ExportViewerPdf"),
             SuggestedFileName = suggested,
             DefaultExtension = "pdf",
             FileTypeChoices =
             [
-                new FilePickerFileType("PDF document") { Patterns = ["*.pdf"] },
+                new FilePickerFileType(Localizer.T("Picker.PdfDoc")) { Patterns = ["*.pdf"] },
             ],
         });
 
@@ -637,18 +638,18 @@ public partial class ViewerView : UserControl
             byte[] pdf = await vm.RenderExportPdfAsync();
             if (pdf.Length == 0)
             {
-                vm.StatusText = "Nothing to export: preview rendered no image.";
+                vm.StatusText = Localizer.T("Viewer.NothingToExport");
                 return;
             }
 
             await using System.IO.Stream stream = await file.OpenWriteAsync();
             await stream.WriteAsync(pdf);
             await stream.FlushAsync();
-            vm.StatusText = $"Exported {file.Name}";
+            vm.StatusText = Localizer.F("Status.Exported", file.Name);
         }
         catch (Exception ex)
         {
-            vm.StatusText = $"Could not export PDF: {ex.Message}";
+            vm.StatusText = Localizer.F("Viewer.ExportPdfError", ex.Message);
         }
     }
 
@@ -726,11 +727,11 @@ public partial class ViewerView : UserControl
 
         var files = await top.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
         {
-            Title = "Compare with ZPL file",
+            Title = Localizer.T("Picker.CompareZpl"),
             AllowMultiple = false,
             FileTypeFilter =
             [
-                new FilePickerFileType("ZPL files") { Patterns = ["*.zpl", "*.txt", "*.prn"] },
+                new FilePickerFileType(Localizer.T("Picker.ZplFiles")) { Patterns = ["*.zpl", "*.txt", "*.prn"] },
                 FilePickerFileTypes.All,
             ],
         });
@@ -747,7 +748,7 @@ public partial class ViewerView : UserControl
         }
         catch (Exception ex)
         {
-            vm.LabelDiffSummary = $"Could not compare file: {ex.Message}";
+            vm.LabelDiffSummary = Localizer.F("Viewer.CompareFileError", ex.Message);
         }
     }
 
@@ -766,12 +767,12 @@ public partial class ViewerView : UserControl
 
         IStorageFile? file = await top.StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
         {
-            Title = "Save captured ZPL job",
+            Title = Localizer.T("Picker.SaveCapturedZpl"),
             SuggestedFileName = $"capture-{job.Id}.zpl",
             DefaultExtension = "zpl",
             FileTypeChoices =
             [
-                new FilePickerFileType("ZPL files") { Patterns = ["*.zpl", "*.txt", "*.prn"] },
+                new FilePickerFileType(Localizer.T("Picker.ZplFiles")) { Patterns = ["*.zpl", "*.txt", "*.prn"] },
                 FilePickerFileTypes.All,
             ],
         });
@@ -788,14 +789,14 @@ public partial class ViewerView : UserControl
             await stream.FlushAsync();
             if (ViewModel is { } vm)
             {
-                vm.VirtualPrinter.StatusText = $"Saved {job.ByteCount} raw bytes to {file.Name}.";
+                vm.VirtualPrinter.StatusText = Localizer.F("VPrint.SavedCapture", job.ByteCount, file.Name);
             }
         }
         catch (Exception ex)
         {
             if (ViewModel is { } vm)
             {
-                vm.VirtualPrinter.StatusText = $"Could not save capture: {ex.Message}";
+                vm.VirtualPrinter.StatusText = Localizer.F("VPrint.SaveCaptureError", ex.Message);
             }
         }
     }

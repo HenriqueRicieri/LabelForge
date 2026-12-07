@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Runtime.CompilerServices;
 using CommunityToolkit.Mvvm.ComponentModel;
+using LabelForge.App.Localization;
 using LabelForge.Core.Model;
 using LabelForge.Core.Templating;
 
@@ -10,18 +11,18 @@ namespace LabelForge.App.ViewModels;
 
 /// <summary>A variable kind as offered in the panel: the model value plus a label that
 /// says what it means to the person filling the label in.</summary>
-public sealed class VariableKindOption(VariableKind kind, string label)
+public sealed class VariableKindOption(VariableKind kind, string labelKey)
 {
     public VariableKind Kind { get; } = kind;
 
-    public override string ToString() => label;
+    public override string ToString() => Localizer.T(labelKey);
 
     /// <summary>Shared instances so a ComboBox can match by reference.</summary>
     public static IReadOnlyList<VariableKindOption> All { get; } =
     [
-        new VariableKindOption(VariableKind.External, "Filled at print"),
-        new VariableKindOption(VariableKind.Counter, "Counter"),
-        new VariableKindOption(VariableKind.Clock, "Date and time"),
+        new VariableKindOption(VariableKind.External, "Opt.VarKind.External"),
+        new VariableKindOption(VariableKind.Counter, "Opt.VarKind.Counter"),
+        new VariableKindOption(VariableKind.Clock, "Opt.VarKind.Clock"),
     ];
 
     /// <summary>Shared option list for script function calls, which are always filled
@@ -227,8 +228,7 @@ public sealed class VariableSampleViewModel : ObservableObject
             {
                 return VariableDefinition.TryFormatClock(definition.ClockFormat, DateTime.Now, out string text)
                     ? text
-                    : "Unrecognized format; the label would print "
-                      + definition.FormatClock(DateTime.Now);
+                    : Localizer.F("Var.UnrecognizedFormat", definition.FormatClock(DateTime.Now));
             }
 
             return string.Empty;
@@ -239,16 +239,11 @@ public sealed class VariableSampleViewModel : ObservableObject
     /// options change how a run is sent, not just what it prints.</summary>
     public string KindHint => Kind switch
     {
-        VariableKind.Counter when Current.UsePrinterCounter =>
-            "The printer numbers the run (^SN) when the marker ends its field; otherwise LabelForge numbers it and sends one job per label.",
-        VariableKind.Counter =>
-            "LabelForge numbers every copy and sends one job per label.",
-        VariableKind.Clock when !Current.UsePrinterClock =>
-            "Stamped from this PC's clock when the label is printed or exported.",
-        VariableKind.Clock when ZplClockFormat.TryTranslate(Current.ClockFormat, out _) =>
-            "Filled by the printer's clock (^FC); printers without the real time clock option need this off.",
-        VariableKind.Clock =>
-            "This format has no printer equivalent, so this PC's clock fills it.",
+        VariableKind.Counter when Current.UsePrinterCounter => Localizer.T("Var.Hint.PrinterCounter"),
+        VariableKind.Counter => Localizer.T("Var.Hint.HostCounter"),
+        VariableKind.Clock when !Current.UsePrinterClock => Localizer.T("Var.Hint.PcClock"),
+        VariableKind.Clock when ZplClockFormat.TryTranslate(Current.ClockFormat, out _) => Localizer.T("Var.Hint.PrinterClock"),
+        VariableKind.Clock => Localizer.T("Var.Hint.ClockFallback"),
         _ => string.Empty,
     };
 

@@ -10,6 +10,7 @@ using Avalonia.Interactivity;
 using Avalonia.Platform.Storage;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using LabelForge.App.Localization;
 using LabelForge.App.Services;
 using LabelForge.App.ViewModels;
 using LabelForge.Core.Io;
@@ -281,6 +282,14 @@ public partial class DesignerView
 
     private void OnThemeDark(object? sender, RoutedEventArgs e) => SetTheme(Avalonia.Styling.ThemeVariant.Dark);
 
+    private void OnLanguageAuto(object? sender, RoutedEventArgs e) => ViewModel?.SetLanguagePreference(SupportedLanguages.Auto);
+
+    private void OnLanguageEnglish(object? sender, RoutedEventArgs e) => ViewModel?.SetLanguagePreference(SupportedLanguages.English);
+
+    private void OnLanguagePortuguese(object? sender, RoutedEventArgs e) => ViewModel?.SetLanguagePreference(SupportedLanguages.PortugueseBrazil);
+
+    private void OnLanguageSpanish(object? sender, RoutedEventArgs e) => ViewModel?.SetLanguagePreference(SupportedLanguages.Spanish);
+
     private static void SetTheme(Avalonia.Styling.ThemeVariant variant)
     {
         if (Application.Current is { } app)
@@ -289,8 +298,8 @@ public partial class DesignerView
         }
     }
 
-    private static FilePickerFileType LflType { get; } =
-        new("LabelForge label") { Patterns = ["*.lfl"] };
+    private static FilePickerFileType LflType =>
+        new(Localizer.T("Picker.LflType")) { Patterns = ["*.lfl"] };
 
     /// <summary>
     /// Asks what to do with unsaved changes before the label is replaced or the window
@@ -416,18 +425,18 @@ public partial class DesignerView
 
         if (TopLevel.GetTopLevel(this)?.Clipboard is not { } clipboard)
         {
-            vm.StatusText = "Clipboard is unavailable.";
+            vm.StatusText = Localizer.T("Status.ClipboardUnavailable");
             return;
         }
 
         try
         {
             await clipboard.SetTextAsync(BuildDiagnosticInfo());
-            vm.StatusText = "Diagnostic info copied to clipboard.";
+            vm.StatusText = Localizer.T("Status.DiagnosticsCopied");
         }
         catch (Exception ex)
         {
-            vm.StatusText = $"Could not copy diagnostic info: {ex.Message}";
+            vm.StatusText = Localizer.F("Status.DiagnosticsCopyError", ex.Message);
         }
     }
 
@@ -448,7 +457,7 @@ public partial class DesignerView
         }
         catch (Exception ex)
         {
-            vm.StatusText = $"Could not open logs folder: {ex.Message}";
+            vm.StatusText = Localizer.F("Status.OpenLogsError", ex.Message);
         }
     }
 
@@ -493,14 +502,13 @@ public partial class DesignerView
         IAppUpdates updates = vm.Updates;
         if (!updates.IsInstalled)
         {
-            await Tell(owner, "Updates come with the installed app",
-                "This copy runs from a build or portable folder, so there is nothing to update in place. "
-                + "Install LabelForge with its Setup to get updates.");
+            await Tell(owner, Localizer.T("Updates.NotInstalledHeading"),
+                Localizer.T("Updates.NotInstalledBody"));
             return;
         }
 
         AppUpdate? update;
-        vm.StatusText = "Checking for updates...";
+        vm.StatusText = Localizer.T("Updates.Checking");
         try
         {
             update = await updates.CheckAsync();
@@ -508,21 +516,22 @@ public partial class DesignerView
         catch (Exception ex)
         {
             vm.StatusText = string.Empty;
-            await Tell(owner, "Could not check for updates", ex.Message);
+            await Tell(owner, Localizer.T("Updates.CheckErrorHeading"), ex.Message);
             return;
         }
 
         vm.StatusText = string.Empty;
         if (update is null)
         {
-            await Tell(owner, "LabelForge is up to date", $"Version {updates.CurrentVersion} is the latest release.");
+            await Tell(owner, Localizer.T("Updates.UpToDateHeading"),
+                Localizer.F("Updates.UpToDateBody", updates.CurrentVersion));
             return;
         }
 
         bool install = await new MessageWindow(
-                $"LabelForge {update.Version} is available",
-                $"You have version {updates.CurrentVersion}. Download it and restart LabelForge now?",
-                "Update and restart", "Later")
+                Localizer.F("Updates.AvailableHeading", update.Version),
+                Localizer.F("Updates.AvailableBody", updates.CurrentVersion),
+                Localizer.T("Updates.InstallNow"), Localizer.T("Updates.Later"))
             .ShowDialog<bool>(owner);
         if (!install || !await ConfirmDiscardAsync(owner))
         {
@@ -536,19 +545,19 @@ public partial class DesignerView
         try
         {
             await updates.DownloadAsync(update, percent => Dispatcher.UIThread.Post(
-                () => vm.StatusText = $"Downloading the update... {percent}%"));
+                () => vm.StatusText = Localizer.F("Updates.Downloading", percent)));
         }
         catch (Exception ex)
         {
             vm.StatusText = string.Empty;
-            await Tell(owner, "Could not download the update", ex.Message);
+            await Tell(owner, Localizer.T("Updates.DownloadErrorHeading"), ex.Message);
             return;
         }
 
         if (LabelForge.Core.Io.LabelDocumentJson.Serialize(vm.Document) != answered &&
             !await ConfirmDiscardAsync(owner))
         {
-            vm.StatusText = "Restart cancelled to keep your changes. Check for Updates again when you are ready.";
+            vm.StatusText = Localizer.T("Updates.RestartCancelled");
             return;
         }
 
@@ -564,11 +573,11 @@ public partial class DesignerView
         catch (Exception ex)
         {
             // The session is already ended, so the crash snapshot is off from here on.
-            await Tell(owner, "Could not restart into the update",
-                ex.Message + " The label is still open; save it before closing LabelForge.");
+            await Tell(owner, Localizer.T("Updates.RestartErrorHeading"),
+                ex.Message + Localizer.T("Updates.RestartErrorSuffix"));
         }
     }
 
     private static Task Tell(Window owner, string heading, string body) =>
-        new MessageWindow(heading, body, "OK").ShowDialog(owner);
+        new MessageWindow(heading, body, Localizer.T("Common.OK")).ShowDialog(owner);
 }

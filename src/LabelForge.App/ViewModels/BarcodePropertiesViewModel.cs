@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using LabelForge.App.Localization;
 using LabelForge.Core.Editing;
 using LabelForge.Core.Model;
 
@@ -16,7 +17,7 @@ public sealed partial class BarcodePropertiesViewModel : ElementPropertiesViewMo
     public BarcodePropertiesViewModel(BarcodeElement element, LabelDocument document, Action<string> edited)
         : base(element, document, edited) => _barcode = element;
 
-    public override string TypeName => "Barcode";
+    public override string TypeName => Localizer.T("Elem.Barcode");
 
     public IReadOnlyList<BarcodeSymbology> Symbologies { get; } = Enum.GetValues<BarcodeSymbology>();
 
@@ -187,7 +188,7 @@ public sealed partial class QrPropertiesViewModel : ElementPropertiesViewModel
         SyncBuilderFromData();
     }
 
-    public override string TypeName => "QR Code";
+    public override string TypeName => Localizer.T("Elem.QrCode");
 
     public IReadOnlyList<QrErrorCorrection> ErrorCorrections { get; } = Enum.GetValues<QrErrorCorrection>();
 
@@ -353,7 +354,7 @@ public sealed class DataMatrixPropertiesViewModel : ElementPropertiesViewModel
     public DataMatrixPropertiesViewModel(DataMatrixElement element, LabelDocument document, Action<string> edited)
         : base(element, document, edited) => _dm = element;
 
-    public override string TypeName => "Data Matrix";
+    public override string TypeName => Localizer.T("Elem.DataMatrix");
 
     public string Data
     {
@@ -421,7 +422,7 @@ public sealed class Pdf417PropertiesViewModel : ElementPropertiesViewModel
     public Pdf417PropertiesViewModel(Pdf417Element element, LabelDocument document, Action<string> edited)
         : base(element, document, edited) => _pdf = element;
 
-    public override string TypeName => "PDF417";
+    public override string TypeName => Localizer.T("Elem.Pdf417");
 
     public string Data
     {
@@ -496,10 +497,15 @@ public sealed class Pdf417PropertiesViewModel : ElementPropertiesViewModel
         get
         {
             Pdf417Shape shape = Pdf417Metrics.Measure(_pdf);
-            string columns = Count(shape.Columns, "column");
-            return (shape.ColumnsAreAutomatic ? $"about {columns}" : columns)
-                   + $" x {Count(shape.Rows, "row")}, "
-                   + $"about {FromDots(shape.WidthDots)} x {FromDots(shape.HeightDots)} {UnitSuffix}";
+            string columns = shape.Columns == 1
+                ? Localizer.T("Pdf417.ColSingle")
+                : Localizer.F("Pdf417.ColPlural", shape.Columns);
+            string rows = shape.Rows == 1
+                ? Localizer.T("Pdf417.RowSingle")
+                : Localizer.F("Pdf417.RowPlural", shape.Rows);
+            return shape.ColumnsAreAutomatic
+                ? Localizer.F("Pdf417.ShapeAuto", columns, rows, FromDots(shape.WidthDots), FromDots(shape.HeightDots), UnitSuffix)
+                : Localizer.F("Pdf417.ShapeFixed", columns, rows, FromDots(shape.WidthDots), FromDots(shape.HeightDots), UnitSuffix);
         }
     }
 
@@ -515,22 +521,16 @@ public sealed class Pdf417PropertiesViewModel : ElementPropertiesViewModel
             Pdf417Shape shape = Pdf417Metrics.Measure(_pdf);
             if (shape.OverCapacity)
             {
-                return "This is more data than a PDF417 holds at this security level. "
-                       + "Shorten the data, add columns, or lower the security level.";
+                return Localizer.T("Pdf417.OverCapacity");
             }
 
             return shape.ColumnsAreAutomatic
-                ? "With columns set to automatic the printer chooses the symbol's shape, "
-                  + "so the preview shows one plausible layout rather than the one that "
-                  + "will print. Set a column count to pin it."
+                ? Localizer.T("Pdf417.AutoColWarn")
                 : string.Empty;
         }
     }
 
     public bool HasWarning => Warning.Length > 0;
-
-    private static string Count(int value, string noun) =>
-        value == 1 ? $"1 {noun}" : $"{value} {noun}s";
 
     private void OnShapeChanged()
     {

@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using LabelForge.App.Localization;
 using LabelForge.Core.Editing;
 using LabelForge.Core.Model;
 
@@ -37,17 +38,19 @@ public sealed record AnchorOption(FieldAnchor Value, string Label)
 /// ignoring an ^MM it cannot honour, so the list is the manual's and the choice is the
 /// person's.
 /// </summary>
-public sealed record MediaHandlingOption(MediaHandling Value, string Label)
+public sealed record MediaHandlingOption(MediaHandling Value, string LabelKey)
 {
+    public string Label => Localizer.T(LabelKey);
+
     public static IReadOnlyList<MediaHandlingOption> All { get; } =
     [
-        new(MediaHandling.PrinterDefault, "Whatever the printer is set to"),
-        new(MediaHandling.TearOff, "Tear-off"),
-        new(MediaHandling.PeelOff, "Peel-off"),
-        new(MediaHandling.Rewind, "Rewind"),
-        new(MediaHandling.Applicator, "Applicator"),
-        new(MediaHandling.Cutter, "Cutter (cuts every label)"),
-        new(MediaHandling.DelayedCutter, "Delayed cutter (cuts on ~JK)"),
+        new(MediaHandling.PrinterDefault, "Opt.MediaHandling.Default"),
+        new(MediaHandling.TearOff, "Opt.MediaHandling.TearOff"),
+        new(MediaHandling.PeelOff, "Opt.MediaHandling.PeelOff"),
+        new(MediaHandling.Rewind, "Opt.MediaHandling.Rewind"),
+        new(MediaHandling.Applicator, "Opt.MediaHandling.Applicator"),
+        new(MediaHandling.Cutter, "Opt.MediaHandling.Cutter"),
+        new(MediaHandling.DelayedCutter, "Opt.MediaHandling.DelayedCutter"),
     ];
 
     public static MediaHandlingOption For(MediaHandling value) =>
@@ -58,19 +61,21 @@ public sealed record MediaHandlingOption(MediaHandling Value, string Label)
 
 /// <summary>One of the printer's built-in fonts, named the way someone picking one would
 /// recognise it rather than by its ZPL letter alone.</summary>
-public sealed record FontOption(char Value, string Label)
+public sealed record FontOption(char Value, string LabelKey, bool IsLiteral = false)
 {
+    public string Label => IsLiteral ? LabelKey : Localizer.T(LabelKey);
+
     public static IReadOnlyList<FontOption> All { get; } =
     [
-        new('0', "0 - scalable (default)"),
-        new('A', "A - 9 x 5, smallest"),
-        new('B', "B - 11 x 7, capitals only"),
-        new('C', "C - 18 x 10"),
-        new('D', "D - 18 x 10"),
-        new('E', "E - OCR-B"),
-        new('F', "F - 26 x 13"),
-        new('G', "G - 60 x 40, largest"),
-        new('H', "H - OCR-A"),
+        new('0', "Opt.Font.0"),
+        new('A', "Opt.Font.A"),
+        new('B', "Opt.Font.B"),
+        new('C', "C - 18 x 10", IsLiteral: true),
+        new('D', "D - 18 x 10", IsLiteral: true),
+        new('E', "E - OCR-B", IsLiteral: true),
+        new('F', "F - 26 x 13", IsLiteral: true),
+        new('G', "Opt.Font.G"),
+        new('H', "H - OCR-A", IsLiteral: true),
     ];
 
     public override string ToString() => Label;
@@ -149,7 +154,7 @@ public abstract class ElementPropertiesViewModel : ObservableObject
         set => Edit(Element.Name, (value ?? string.Empty).Trim(), v => Element.Name = v);
     }
 
-    public string UnitSuffix => UseDots ? "dots" : "cm";
+    public string UnitSuffix => UseDots ? Localizer.T("Elem.UnitDots") : "cm";
 
     public string PositionFormat => UseDots ? "0" : "0.###";
 
@@ -232,8 +237,8 @@ public abstract class ElementPropertiesViewModel : ObservableObject
 
     public IReadOnlyList<AnchorOption> Anchors { get; } =
     [
-        new(FieldAnchor.TopLeft, "Top-left corner (^FO)"),
-        new(FieldAnchor.Baseline, "Baseline / bottom-left (^FT)"),
+        new(FieldAnchor.TopLeft, Localizer.T("Opt.Anchor.TopLeft")),
+        new(FieldAnchor.Baseline, Localizer.T("Opt.Anchor.Baseline")),
     ];
 
     /// <summary>Which point of the field X and Y name, and so which command places it.
@@ -253,8 +258,8 @@ public abstract class ElementPropertiesViewModel : ObservableObject
     }
 
     public string AnchorHint => Element.Anchor == FieldAnchor.Baseline
-        ? "X and Y are the field's bottom-left; text sits on that line."
-        : "X and Y are the top-left corner of the field.";
+        ? Localizer.T("Opt.Anchor.HintBaseline")
+        : Localizer.T("Opt.Anchor.HintTopLeft");
 
     /// <summary>Knocks this field out of whatever ink is under it (^FR) instead of
     /// adding to it. Applies to any element, which is why it lives on the base editor;

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using LabelForge.App.Localization;
 using LabelForge.Core.Checks;
 
 namespace LabelForge.App.ViewModels;
@@ -19,9 +20,9 @@ public sealed class PreflightItemViewModel(LabelFinding finding)
 
     public string SeverityBadge => Finding.Severity switch
     {
-        FindingSeverity.Error => "ERR",
-        FindingSeverity.Warning => "WARN",
-        _ => "INFO",
+        FindingSeverity.Error => Localizer.T("Preflight.BadgeErr"),
+        FindingSeverity.Warning => Localizer.T("Preflight.BadgeWarn"),
+        _ => Localizer.T("Preflight.BadgeInfo"),
     };
 
     public string BadgeBackground => Finding.Severity switch

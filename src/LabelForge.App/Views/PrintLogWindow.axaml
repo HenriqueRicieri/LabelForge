@@ -1,8 +1,9 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:printing="using:LabelForge.Core.Printing"
+        xmlns:loc="using:LabelForge.App.Localization"
         x:Class="LabelForge.App.Views.PrintLogWindow"
-        Title="Print Log"
+        Title="{loc:T PrintLog.Title}"
         Width="760" Height="480"
         MinWidth="560" MinHeight="340"
         WindowStartupLocation="CenterOwner"
@@ -11,9 +12,9 @@
 
     <Grid RowDefinitions="Auto,*,Auto" Margin="14" RowSpacing="10">
         <DockPanel Grid.Row="0" LastChildFill="False">
-            <TextBlock DockPanel.Dock="Left" Text="Local print history (newest first)" FontWeight="SemiBold" VerticalAlignment="Center" />
+            <TextBlock DockPanel.Dock="Left" Text="{loc:T PrintLog.Heading}" FontWeight="SemiBold" VerticalAlignment="Center" />
             <CheckBox Name="KeepZplCheck" DockPanel.Dock="Right"
-                      Content="Store sent ZPL in log (off by default)"
+                      Content="{loc:T PrintLog.KeepZpl}"
                       Click="OnKeepZplChanged" FontSize="12" />
         </DockPanel>
 
@@ -37,9 +38,9 @@
 
         <Grid Grid.Row="2" ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="8">
             <TextBlock Name="StatusLabel" Grid.Column="0" VerticalAlignment="Center" FontSize="12" Opacity="0.8" TextTrimming="CharacterEllipsis" />
-            <Button Name="OpenButton" Grid.Column="1" Content="Open" Click="OnOpenClick" IsEnabled="False" Padding="12,5" />
-            <Button Name="ReprintButton" Grid.Column="2" Content="Reprint" Click="OnReprintClick" IsEnabled="False" Padding="12,5" />
-            <Button Grid.Column="3" Content="Close" Click="OnCloseClick" Padding="12,5" />
+            <Button Name="OpenButton" Grid.Column="1" Content="{loc:T Common.Open}" Click="OnOpenClick" IsEnabled="False" Padding="12,5" />
+            <Button Name="ReprintButton" Grid.Column="2" Content="{loc:T PrintLog.Reprint}" Click="OnReprintClick" IsEnabled="False" Padding="12,5" />
+            <Button Grid.Column="3" Content="{loc:T Common.Close}" Click="OnCloseClick" Padding="12,5" />
         </Grid>
     </Grid>
 </Window>

@@ -1,6 +1,7 @@
 using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Markup.Xaml;
+using LabelForge.App.Localization;
 
 namespace LabelForge.App.Views;
 
@@ -20,14 +21,14 @@ public enum UnsavedChangesChoice
 public partial class UnsavedChangesWindow : Window
 {
     public UnsavedChangesWindow()
-        : this("Untitled")
+        : this(Localizer.T("Common.Untitled"))
     {
     }
 
     public UnsavedChangesWindow(string documentName)
     {
         InitializeComponent();
-        this.FindControl<TextBlock>("QuestionText")!.Text = $"Save changes to {documentName}?";
+        this.FindControl<TextBlock>("QuestionText")!.Text = Localizer.F("Unsaved.Question", documentName);
         Opened += (_, _) => this.FindControl<Button>("SaveButton")?.Focus();
     }
 

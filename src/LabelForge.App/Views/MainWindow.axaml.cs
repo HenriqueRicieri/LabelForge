@@ -1,5 +1,10 @@
+using System.Linq;
 using System.Threading.Tasks;
+using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Threading;
+using Avalonia.VisualTree;
+using LabelForge.App.Localization;
 using LabelForge.App.ViewModels;
 
 namespace LabelForge.App.Views;
@@ -15,6 +20,26 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        Localizer.Instance.LanguageChanged += OnUiLanguageChanged;
+        Closed += (_, _) => Localizer.Instance.LanguageChanged -= OnUiLanguageChanged;
+    }
+
+    private void OnUiLanguageChanged(string _)
+    {
+        Dispatcher.UIThread.Post(() =>
+        {
+            foreach (Visual child in MainTabs.GetVisualDescendants())
+            {
+                if (child is Avalonia.Layout.Layoutable layoutable)
+                {
+                    layoutable.InvalidateMeasure();
+                    layoutable.InvalidateArrange();
+                }
+            }
+
+            MainTabs.InvalidateMeasure();
+            MainTabs.UpdateLayout();
+        }, DispatcherPriority.Render);
     }
 
     /// <summary>
