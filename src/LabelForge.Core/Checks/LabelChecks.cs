@@ -35,6 +35,7 @@ public static class LabelChecks
         CollectGs1Findings(document, findings);
         CollectQuietZoneFindings(document, findings);
         CollectEncodingFindings(document, findings);
+        CollectMalformedMarkerFindings(document, findings);
         CollectUnknownFieldFindings(document, options.FieldCatalog, findings);
         CollectPlacementFindings(document, bounds, options.IncludeAdvisoryChecks, findings);
         if (options.IncludeAdvisoryChecks)
@@ -66,7 +67,8 @@ public static class LabelChecks
                 or FindingCodes.Gs1Structure
                 or FindingCodes.QuietZoneCrowded
                 or FindingCodes.QuietZoneOffLabel
-                or FindingCodes.EncodingUnencodable)
+                or FindingCodes.EncodingUnencodable
+                or FindingCodes.MarkerMalformed)
             .Select(f => f.Message)
             .ToArray();
 
@@ -311,6 +313,76 @@ public static class LabelChecks
                 FindingSeverity.Error,
                 [element.Id],
                 $"'{ElementDisplayName(element)}' has character(s) not available in Legacy CP850: {listed}."));
+        }
+    }
+
+    private static void CollectMalformedMarkerFindings(LabelDocument document, List<LabelFinding> findings)
+    {
+        MarkerSyntax syntax = document.Markers;
+        if (!syntax.IsValid)
+        {
+            return;
+        }
+
+        foreach (Element element in document.Elements.Where(e => e.IsVisible && !e.DoNotPrint))
+        {
+            string? content = element switch
+            {
+                TextElement t => t.Text,
+                BarcodeElement b => b.Data,
+                QrCodeElement q => q.Data,
+                DataMatrixElement dm => dm.Data,
+                Pdf417Element p => p.Data,
+                _ => null,
+            };
+
+            if (string.IsNullOrEmpty(content))
+            {
+                continue;
+            }
+
+            TemplateSegment[] segments = TemplateScanner.Scan(content, syntax).ToArray();
+            for (int i = 0; i < segments.Length; i++)
+            {
+                if (segments[i].Kind != TemplateSegmentKind.Literal)
+                {
+                    continue;
+                }
+
+                string literal = segments[i].Text;
+                int openIdx = literal.IndexOf(syntax.Open, StringComparison.Ordinal);
+                int closeIdx = literal.IndexOf(syntax.Close, StringComparison.Ordinal);
+                if (openIdx < 0 && closeIdx < 0)
+                {
+                    continue;
+                }
+
+                string name = ElementDisplayName(element);
+                if (i > 0 &&
+                    segments[i - 1].Kind is TemplateSegmentKind.Variable or TemplateSegmentKind.FunctionCall &&
+                    literal.Length > 1 &&
+                    literal[0] == syntax.ModifierSeparator &&
+                    closeIdx > 1)
+                {
+                    string misplacedModifier = literal[..closeIdx];
+                    string written = segments[i - 1].Text + literal[..(closeIdx + syntax.Close.Length)];
+                    string fixedMarker = syntax.Open + segments[i - 1].Inner + misplacedModifier + syntax.Close;
+                    findings.Add(new LabelFinding(
+                        FindingCodes.MarkerMalformed,
+                        FindingSeverity.Warning,
+                        [element.Id],
+                        $"'{name}' has a modifier outside its marker ('{written}'): write '{fixedMarker}' instead."));
+                    break;
+                }
+
+                string delimiter = openIdx >= 0 ? syntax.Open : syntax.Close;
+                findings.Add(new LabelFinding(
+                    FindingCodes.MarkerMalformed,
+                    FindingSeverity.Warning,
+                    [element.Id],
+                    $"'{name}' has an unmatched marker delimiter ('{delimiter}') that will print literally."));
+                break;
+            }
         }
     }
 

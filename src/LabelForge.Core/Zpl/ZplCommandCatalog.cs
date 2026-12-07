@@ -115,35 +115,16 @@ public static class ZplCommandCatalog
         IReadOnlyList<(string InsertText, string DisplayName, string Detail, bool IsFunction)>? catalogMarkers,
         MarkerSyntax syntax)
     {
-        int lineStart = text.LastIndexOf('\n', Math.Max(0, caret - 1));
-        lineStart = lineStart < 0 ? 0 : lineStart + 1;
-
-        string linePrefix = text[lineStart..caret];
-        int relOpen = linePrefix.LastIndexOf(syntax.Open, StringComparison.Ordinal);
-        if (relOpen < 0)
+        MarkerCompletionContext? context = MarkerCompletion.Find(text, caret, syntax);
+        if (context is null)
         {
             return null;
         }
-
-        string fragment = linePrefix[(relOpen + syntax.Open.Length)..];
-        if (fragment.Contains(syntax.Close, StringComparison.Ordinal) ||
-            fragment.IndexOfAny(['^', '~', '\r', '\n']) >= 0)
-        {
-            return null;
-        }
-
-        int openOffset = lineStart + relOpen;
-        bool alreadyClosed = caret + syntax.Close.Length <= text.Length &&
-                             string.Compare(text, caret, syntax.Close, 0, syntax.Close.Length, StringComparison.Ordinal) == 0;
-        string closing = alreadyClosed ? string.Empty : syntax.Close;
 
         char sep = syntax.ModifierSeparator;
-        int modAt = fragment.IndexOf(sep);
-        if (modAt > 0)
+        if (context.Kind == MarkerCompletionKind.Modifier)
         {
-            // Typing "##FIELD@..." -> suggest modifiers.
-            string fieldPart = fragment[..modAt];
-            string modQuery = fragment[modAt..];
+            string modQuery = context.Query;
             var modItems = new List<ZplCompletionItem>();
             foreach (ModifierSuggestion mod in TemplateModifier.CommonModifiers)
             {
@@ -152,7 +133,7 @@ public static class ZplCommandCatalog
                     mod.Description.Contains(modQuery.TrimStart(sep), StringComparison.OrdinalIgnoreCase))
                 {
                     modItems.Add(new ZplCompletionItem(
-                        syntax.Open + fieldPart + fullMod + closing,
+                        MarkerCompletion.BuildInsertion(context, fullMod, isModifier: true, syntax),
                         fullMod,
                         mod.Description,
                         "MOD"));
@@ -160,7 +141,7 @@ public static class ZplCommandCatalog
             }
 
             return modItems.Count > 0
-                ? new ZplCompletionResult(openOffset, caret - openOffset, modItems)
+                ? new ZplCompletionResult(context.ReplaceStart, context.Caret - context.ReplaceStart, modItems)
                 : null;
         }
 
@@ -172,13 +153,11 @@ public static class ZplCommandCatalog
         var items = new List<ZplCompletionItem>();
         foreach ((string insertText, string displayName, string detail, bool isFunction) in catalogMarkers)
         {
-            if (insertText.Contains(fragment, StringComparison.OrdinalIgnoreCase) ||
-                displayName.Contains(fragment, StringComparison.OrdinalIgnoreCase) ||
-                detail.Contains(fragment, StringComparison.OrdinalIgnoreCase))
+            if (insertText.Contains(context.Query, StringComparison.OrdinalIgnoreCase) ||
+                displayName.Contains(context.Query, StringComparison.OrdinalIgnoreCase) ||
+                detail.Contains(context.Query, StringComparison.OrdinalIgnoreCase))
             {
-                string toInsert = alreadyClosed && insertText.EndsWith(syntax.Close, StringComparison.Ordinal)
-                    ? insertText[..^syntax.Close.Length]
-                    : insertText;
+                string toInsert = MarkerCompletion.BuildInsertion(context, insertText, isModifier: false, syntax);
                 items.Add(new ZplCompletionItem(
                     toInsert,
                     insertText,
@@ -188,7 +167,7 @@ public static class ZplCommandCatalog
         }
 
         return items.Count > 0
-            ? new ZplCompletionResult(openOffset, caret - openOffset, items)
+            ? new ZplCompletionResult(context.ReplaceStart, context.Caret - context.ReplaceStart, items)
             : null;
     }
 

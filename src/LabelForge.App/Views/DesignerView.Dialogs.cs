@@ -14,6 +14,7 @@ using LabelForge.App.Services;
 using LabelForge.App.ViewModels;
 using LabelForge.Core.Io;
 using LabelForge.Core.Model;
+using LabelForge.Core.Templating;
 
 namespace LabelForge.App.Views;
 
@@ -134,18 +135,26 @@ public partial class DesignerView
             return;
         }
 
+        // Track the caret seen during filtering because Avalonia's AutoCompleteBox can
+        // update or blur the inner TextBox right before ItemSelector runs.
+        string? lastFilterText = null;
+        int lastFilterCaret = 0;
+
         // A hidden editor can receive property changes before it is attached. Set the
         // predicates before enabling Custom, or that notification can throw.
         box.ItemFilter = (search, item) =>
         {
-            if (!TryGetOpenMarker(box, search, out _, out _, out string fragment))
+            MarkerCompletionContext? ctx = FindMarkerCompletion(
+                box, search, ref lastFilterText, ref lastFilterCaret, recordCaret: true);
+            if (ctx is null)
             {
                 return false;
             }
 
             if (item is string plainMarker)
             {
-                return plainMarker.Contains(fragment, StringComparison.OrdinalIgnoreCase);
+                return ctx.Kind == MarkerCompletionKind.FieldOrFunction &&
+                       plainMarker.Contains(ctx.Query, StringComparison.OrdinalIgnoreCase);
             }
 
             if (item is not FieldSuggestionItem suggestion)
@@ -153,39 +162,39 @@ public partial class DesignerView
                 return false;
             }
 
-            char sep = ModifierSeparator;
-            int modifierAt = fragment.IndexOf(sep);
-            if (modifierAt > 0)
+            if (ctx.Kind == MarkerCompletionKind.Modifier)
             {
-                // User typed "##FIELD@..." -> offer marker modifiers only.
                 if (!suggestion.IsModifier)
                 {
                     return false;
                 }
 
-                string modQuery = fragment[modifierAt..];
-                return suggestion.InsertText.Contains(modQuery, StringComparison.OrdinalIgnoreCase) ||
-                       suggestion.Detail.Contains(modQuery.TrimStart(sep), StringComparison.OrdinalIgnoreCase);
+                char sep = CurrentMarkerSyntax.ModifierSeparator;
+                return suggestion.InsertText.Contains(ctx.Query, StringComparison.OrdinalIgnoreCase) ||
+                       suggestion.Detail.Contains(ctx.Query.TrimStart(sep), StringComparison.OrdinalIgnoreCase);
             }
 
-            // User typed "##..." or "##@Class..." -> offer fields and script macros.
             if (suggestion.IsModifier)
             {
                 return false;
             }
 
-            return suggestion.InsertText.Contains(fragment, StringComparison.OrdinalIgnoreCase) ||
-                   suggestion.DisplayName.Contains(fragment, StringComparison.OrdinalIgnoreCase) ||
-                   suggestion.Detail.Contains(fragment, StringComparison.OrdinalIgnoreCase);
+            return suggestion.InsertText.Contains(ctx.Query, StringComparison.OrdinalIgnoreCase) ||
+                   suggestion.DisplayName.Contains(ctx.Query, StringComparison.OrdinalIgnoreCase) ||
+                   suggestion.Detail.Contains(ctx.Query, StringComparison.OrdinalIgnoreCase);
         };
         box.TextFilter = (search, text) =>
         {
-            if (text is null || !TryGetOpenMarker(box, search, out _, out _, out string fragment))
+            if (text is null)
             {
                 return false;
             }
 
-            return text.Contains(fragment, StringComparison.OrdinalIgnoreCase);
+            MarkerCompletionContext? ctx = FindMarkerCompletion(
+                box, search, ref lastFilterText, ref lastFilterCaret, recordCaret: true);
+            return ctx is not null &&
+                   ctx.Kind == MarkerCompletionKind.FieldOrFunction &&
+                   text.Contains(ctx.Query, StringComparison.OrdinalIgnoreCase);
         };
         box.FilterMode = AutoCompleteFilterMode.Custom;
 
@@ -196,24 +205,15 @@ public partial class DesignerView
                 return item?.ToString() ?? string.Empty;
             }
 
-            if (search is null || !TryGetOpenMarker(box, search, out int openStart, out int caret, out string fragment))
+            MarkerCompletionContext? ctx = FindMarkerCompletion(
+                box, search, ref lastFilterText, ref lastFilterCaret, recordCaret: false);
+            if (search is null || ctx is null)
             {
                 return suggestion.InsertText;
             }
 
-            string prefix = search[..openStart];
-            string suffix = caret < search.Length ? search[caret..] : string.Empty;
-
-            if (suggestion.IsModifier)
-            {
-                char sep = ModifierSeparator;
-                int modifierAt = fragment.IndexOf(sep);
-                string fieldPart = modifierAt > 0 ? fragment[..modifierAt] : fragment;
-                string closing = suffix.StartsWith(Close, StringComparison.Ordinal) ? string.Empty : Close;
-                return prefix + Open + fieldPart + suggestion.InsertText + closing + suffix;
-            }
-
-            return prefix + suggestion.InsertText + suffix;
+            return MarkerCompletion.Apply(
+                search, ctx, suggestion.InsertText, suggestion.IsModifier, CurrentMarkerSyntax);
         };
     }
 
@@ -233,52 +233,46 @@ public partial class DesignerView
         }
     }
 
-    /// <summary>Finds an unterminated marker immediately before the caret (or end of text).
-    /// Returns false when the caret is outside a marker so ordinary typing stays quiet.</summary>
-    private bool TryGetOpenMarker(
+    /// <summary>Resolves the active marker or trailing-modifier completion context at the
+    /// box's current caret using balanced delimiter scanning.</summary>
+    private MarkerCompletionContext? FindMarkerCompletion(
         AutoCompleteBox box,
         string? text,
-        out int openStart,
-        out int caret,
-        out string fragment)
+        ref string? lastFilterText,
+        ref int lastFilterCaret,
+        bool recordCaret)
     {
-        openStart = -1;
-        caret = 0;
-        fragment = string.Empty;
         if (string.IsNullOrEmpty(text))
         {
-            return false;
+            return null;
         }
 
         TextBox? inner = box.GetVisualDescendants().OfType<TextBox>().FirstOrDefault();
-        int rawCaret = inner is not null && string.Equals(inner.Text, text, StringComparison.Ordinal)
-            ? inner.CaretIndex
-            : text.Length;
-        caret = Math.Clamp(rawCaret, 0, text.Length);
-
-        string beforeCaret = text[..caret];
-        int start = beforeCaret.LastIndexOf(Open, StringComparison.Ordinal);
-        if (start < 0)
+        int rawCaret;
+        if (inner is not null && string.Equals(inner.Text, text, StringComparison.Ordinal))
         {
-            return false;
+            rawCaret = inner.CaretIndex;
+        }
+        else if (string.Equals(lastFilterText, text, StringComparison.Ordinal))
+        {
+            rawCaret = lastFilterCaret;
+        }
+        else
+        {
+            rawCaret = text.Length;
         }
 
-        string tail = beforeCaret[(start + Open.Length)..];
-        if (tail.Contains(Close, StringComparison.Ordinal))
+        int caret = Math.Clamp(rawCaret, 0, text.Length);
+        if (recordCaret)
         {
-            return false;
+            lastFilterText = text;
+            lastFilterCaret = caret;
         }
 
-        openStart = start;
-        fragment = tail;
-        return true;
+        return MarkerCompletion.Find(text, caret, CurrentMarkerSyntax);
     }
 
-    private string Open => ViewModel?.Document.Markers.Open ?? "##";
-
-    private string Close => ViewModel?.Document.Markers.Close ?? "##";
-
-    private char ModifierSeparator => ViewModel?.Document.Markers.ModifierSeparator ?? '@';
+    private MarkerSyntax CurrentMarkerSyntax => ViewModel?.Document.Markers ?? MarkerSyntax.Default;
 
 
     private void OnThemeSystem(object? sender, RoutedEventArgs e) => SetTheme(Avalonia.Styling.ThemeVariant.Default);

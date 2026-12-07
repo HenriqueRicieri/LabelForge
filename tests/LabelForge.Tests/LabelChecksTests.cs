@@ -149,4 +149,61 @@ public class LabelChecksTests
         Assert.Contains(findings, f => f.Code == FindingCodes.PrinterDensity);
         Assert.Contains(findings, f => f.Code == FindingCodes.PrinterHeadWidth);
     }
+
+    [Fact]
+    public void DetectsMisplacedModifierOutsideMarker_AndUnclosedDelimiters()
+    {
+        var doc = new LabelDocument { WidthMm = 100, HeightMm = 60, Dpmm = 8 };
+        var misplaced = new TextElement
+        {
+            Name = "Ship date",
+            X = 40,
+            Y = 40,
+            Text = "##SHIP_DATE##@dd/MM/yyyy##",
+            FontHeightDots = 30,
+        };
+        var unclosed = new TextElement
+        {
+            Name = "Lot",
+            X = 40,
+            Y = 100,
+            Text = "##LOTE",
+            FontHeightDots = 30,
+        };
+        var validModifier = new TextElement
+        {
+            Name = "Valid date",
+            X = 40,
+            Y = 160,
+            Text = "##SHIP_DATE@dd/MM/yyyy##",
+            FontHeightDots = 30,
+        };
+        var literalEmail = new TextElement
+        {
+            Name = "Contact",
+            X = 40,
+            Y = 220,
+            Text = "##USER##@company.com",
+            FontHeightDots = 30,
+        };
+        doc.Elements.Add(misplaced);
+        doc.Elements.Add(unclosed);
+        doc.Elements.Add(validModifier);
+        doc.Elements.Add(literalEmail);
+
+        IReadOnlyList<LabelFinding> findings = LabelChecks.Run(doc);
+        LabelFinding[] markerFindings = findings.Where(f => f.Code == FindingCodes.MarkerMalformed).ToArray();
+
+        Assert.Equal(2, markerFindings.Length);
+
+        LabelFinding misplacedFinding = Assert.Single(markerFindings, f => f.ElementIds.Contains(misplaced.Id));
+        Assert.Equal(FindingSeverity.Warning, misplacedFinding.Severity);
+        Assert.Contains("##SHIP_DATE@dd/MM/yyyy##", misplacedFinding.Message);
+
+        LabelFinding unclosedFinding = Assert.Single(markerFindings, f => f.ElementIds.Contains(unclosed.Id));
+        Assert.Equal(FindingSeverity.Warning, unclosedFinding.Severity);
+        Assert.Contains("unmatched marker delimiter", unclosedFinding.Message);
+
+        Assert.Contains("##SHIP_DATE@dd/MM/yyyy##", LabelChecks.FormatValidationSummary(findings));
+    }
 }

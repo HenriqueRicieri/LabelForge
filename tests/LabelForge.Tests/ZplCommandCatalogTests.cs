@@ -63,9 +63,27 @@ public sealed class ZplCommandCatalogTests
     }
 
     [Fact]
+    public void SuggestsModifiers_WhenTypingAtAfterClosedMarker()
+    {
+        const string zpl = "^FO20,20^FD##SHIP_DATE##@dd";
+        ZplCompletionResult? result = ZplCommandCatalog.GetSuggestions(zpl, zpl.Length);
+
+        Assert.NotNull(result);
+        Assert.Equal("^FO20,20^FD".Length, result.ReplaceOffset);
+        Assert.Equal("##SHIP_DATE##@dd".Length, result.ReplaceLength);
+        Assert.Contains(result.Items, i => i.InsertText == "##SHIP_DATE@dd/MM/yyyy##" && i.Category == "MOD");
+    }
+
+    [Fact]
     public void ReturnsNull_OutsideCommandsAndMarkers()
     {
-        Assert.Null(ZplCommandCatalog.GetSuggestions("^FO20,20^FDPlain text", 21));
-        Assert.Null(ZplCommandCatalog.GetSuggestions("^FO20,20^FD##LOTE## done", 24));
+        var catalog = new (string InsertText, string DisplayName, string Detail, bool IsFunction)[]
+        {
+            ("##LOTE##", "LOTE", "String", false),
+        };
+
+        Assert.Null(ZplCommandCatalog.GetSuggestions("^FO20,20^FDPlain text", 21, catalog));
+        Assert.Null(ZplCommandCatalog.GetSuggestions("^FO20,20^FD##LOTE## done", 24, catalog));
+        Assert.Null(ZplCommandCatalog.GetSuggestions("^FO20,20^FD##LOTE##", 19, catalog));
     }
 }

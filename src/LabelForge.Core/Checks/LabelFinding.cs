@@ -26,6 +26,7 @@ public static class FindingCodes
     public const string QuietZoneCrowded = "quietzone.crowded";
     public const string QuietZoneOffLabel = "quietzone.offlabel";
     public const string FieldUnknown = "field.unknown";
+    public const string MarkerMalformed = "marker.malformed";
     public const string PlacementOffLabel = "placement.offlabel";
     public const string PlacementClipped = "placement.clipped";
     public const string PlacementSuppressed = "placement.suppressed";
