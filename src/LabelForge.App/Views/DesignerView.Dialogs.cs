@@ -138,56 +138,147 @@ public partial class DesignerView
         // predicates before enabling Custom, or that notification can throw.
         box.ItemFilter = (search, item) =>
         {
-            string? fragment = OpenFragment(search);
-            return fragment is not null && item is string marker &&
-                   marker.Contains(fragment, StringComparison.OrdinalIgnoreCase);
+            if (!TryGetOpenMarker(box, search, out _, out _, out string fragment))
+            {
+                return false;
+            }
+
+            if (item is string plainMarker)
+            {
+                return plainMarker.Contains(fragment, StringComparison.OrdinalIgnoreCase);
+            }
+
+            if (item is not FieldSuggestionItem suggestion)
+            {
+                return false;
+            }
+
+            char sep = ModifierSeparator;
+            int modifierAt = fragment.IndexOf(sep);
+            if (modifierAt > 0)
+            {
+                // User typed "##FIELD@..." -> offer marker modifiers only.
+                if (!suggestion.IsModifier)
+                {
+                    return false;
+                }
+
+                string modQuery = fragment[modifierAt..];
+                return suggestion.InsertText.Contains(modQuery, StringComparison.OrdinalIgnoreCase) ||
+                       suggestion.Detail.Contains(modQuery.TrimStart(sep), StringComparison.OrdinalIgnoreCase);
+            }
+
+            // User typed "##..." or "##@Class..." -> offer fields and script macros.
+            if (suggestion.IsModifier)
+            {
+                return false;
+            }
+
+            return suggestion.InsertText.Contains(fragment, StringComparison.OrdinalIgnoreCase) ||
+                   suggestion.DisplayName.Contains(fragment, StringComparison.OrdinalIgnoreCase) ||
+                   suggestion.Detail.Contains(fragment, StringComparison.OrdinalIgnoreCase);
         };
-        box.TextFilter = (search, item) =>
+        box.TextFilter = (search, text) =>
         {
-            string? fragment = OpenFragment(search);
-            return fragment is not null && item is not null &&
-                   item.Contains(fragment, StringComparison.OrdinalIgnoreCase);
+            if (text is null || !TryGetOpenMarker(box, search, out _, out _, out string fragment))
+            {
+                return false;
+            }
+
+            return text.Contains(fragment, StringComparison.OrdinalIgnoreCase);
         };
         box.FilterMode = AutoCompleteFilterMode.Custom;
 
         box.ItemSelector = (search, item) =>
         {
-            string marker = item as string ?? string.Empty;
-            if (search is null || OpenFragment(search) is null)
+            if (item is not FieldSuggestionItem suggestion)
             {
-                return marker;
+                return item?.ToString() ?? string.Empty;
             }
 
-            // Everything before the marker being typed is kept verbatim.
-            int start = search.LastIndexOf(Open, StringComparison.Ordinal);
-            return search[..start] + marker;
+            if (search is null || !TryGetOpenMarker(box, search, out int openStart, out int caret, out string fragment))
+            {
+                return suggestion.InsertText;
+            }
+
+            string prefix = search[..openStart];
+            string suffix = caret < search.Length ? search[caret..] : string.Empty;
+
+            if (suggestion.IsModifier)
+            {
+                char sep = ModifierSeparator;
+                int modifierAt = fragment.IndexOf(sep);
+                string fieldPart = modifierAt > 0 ? fragment[..modifierAt] : fragment;
+                string closing = suffix.StartsWith(Close, StringComparison.Ordinal) ? string.Empty : Close;
+                return prefix + Open + fieldPart + suggestion.InsertText + closing + suffix;
+            }
+
+            return prefix + suggestion.InsertText + suffix;
         };
     }
 
-    /// <summary>The part of a field's text that is being typed as a marker: what follows
-    /// the last opening delimiter, when that delimiter has not been closed again. Null
-    /// when the caret is not inside a marker, which is how completion stays out of the
-    /// way while ordinary text is typed.</summary>
-    private string? OpenFragment(string? text)
+    private void OnAddCatalogFieldClick(object? sender, RoutedEventArgs e)
     {
-        if (text is null)
+        if (sender is Button { Tag: FieldSuggestionItem item } && ViewModel is { } vm)
         {
-            return null;
+            vm.AddCatalogFieldElement(item);
+        }
+    }
+
+    private void OnInsertCatalogMarkerClick(object? sender, RoutedEventArgs e)
+    {
+        if (sender is Button { Tag: FieldSuggestionItem item } && ViewModel is { } vm)
+        {
+            vm.InsertCatalogMarkerIntoSelection(item);
+        }
+    }
+
+    /// <summary>Finds an unterminated marker immediately before the caret (or end of text).
+    /// Returns false when the caret is outside a marker so ordinary typing stays quiet.</summary>
+    private bool TryGetOpenMarker(
+        AutoCompleteBox box,
+        string? text,
+        out int openStart,
+        out int caret,
+        out string fragment)
+    {
+        openStart = -1;
+        caret = 0;
+        fragment = string.Empty;
+        if (string.IsNullOrEmpty(text))
+        {
+            return false;
         }
 
-        int start = text.LastIndexOf(Open, StringComparison.Ordinal);
+        TextBox? inner = box.GetVisualDescendants().OfType<TextBox>().FirstOrDefault();
+        int rawCaret = inner is not null && string.Equals(inner.Text, text, StringComparison.Ordinal)
+            ? inner.CaretIndex
+            : text.Length;
+        caret = Math.Clamp(rawCaret, 0, text.Length);
+
+        string beforeCaret = text[..caret];
+        int start = beforeCaret.LastIndexOf(Open, StringComparison.Ordinal);
         if (start < 0)
         {
-            return null;
+            return false;
         }
 
-        string tail = text[(start + Open.Length)..];
-        return tail.Contains(Close, StringComparison.Ordinal) ? null : tail;
+        string tail = beforeCaret[(start + Open.Length)..];
+        if (tail.Contains(Close, StringComparison.Ordinal))
+        {
+            return false;
+        }
+
+        openStart = start;
+        fragment = tail;
+        return true;
     }
 
     private string Open => ViewModel?.Document.Markers.Open ?? "##";
 
     private string Close => ViewModel?.Document.Markers.Close ?? "##";
+
+    private char ModifierSeparator => ViewModel?.Document.Markers.ModifierSeparator ?? '@';
 
 
     private void OnThemeSystem(object? sender, RoutedEventArgs e) => SetTheme(Avalonia.Styling.ThemeVariant.Default);

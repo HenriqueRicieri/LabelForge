@@ -11,6 +11,9 @@ using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Avalonia.Platform;
 using Avalonia.Platform.Storage;
+using AvaloniaEdit.CodeCompletion;
+using AvaloniaEdit.Document;
+using AvaloniaEdit.Editing;
 using AvaloniaEdit.Highlighting;
 using AvaloniaEdit.Highlighting.Xshd;
 using LabelForge.App.ViewModels;
@@ -31,6 +34,7 @@ public partial class ViewerView : UserControl
     private string _annotatedText = string.Empty;
     private IReadOnlyList<ZplAnnotation> _annotations = [];
     private int _lastHoverOffset = -1;
+    private CompletionWindow? _completionWindow;
 
     public ViewerView()
     {
@@ -39,6 +43,9 @@ public partial class ViewerView : UserControl
         ActualThemeVariantChanged += (_, _) => LoadZplHighlighting();
 
         ZplEditor.TextChanged += OnEditorTextChanged;
+        ZplEditor.TextArea.TextEntered += OnEditorTextEntered;
+        ZplEditor.TextArea.TextEntering += OnEditorTextEntering;
+        ZplEditor.TextArea.KeyDown += OnEditorAreaKeyDown;
         ZplEditor.PointerMoved += OnEditorPointerMoved;
         ZplEditor.PointerExited += (_, _) =>
         {
@@ -77,7 +84,119 @@ public partial class ViewerView : UserControl
             _topLevel = null;
         }
 
+        _completionWindow?.Close();
+        _completionWindow = null;
+
         base.OnDetachedFromVisualTree(e);
+    }
+
+    private void OnEditorTextEntered(object? sender, TextInputEventArgs e)
+    {
+        if (string.IsNullOrEmpty(e.Text) || _completionWindow is not null)
+        {
+            return;
+        }
+
+        char ch = e.Text[^1];
+        if (ch is '^' or '~' or '#' or '@')
+        {
+            TryShowCompletionWindow();
+        }
+    }
+
+    private void OnEditorTextEntering(object? sender, TextInputEventArgs e)
+    {
+        if (_completionWindow is null || string.IsNullOrEmpty(e.Text))
+        {
+            return;
+        }
+
+        char ch = e.Text[0];
+        if (ch is '\r' or '\n' or '\t')
+        {
+            _completionWindow.CompletionList.RequestInsertion(e);
+        }
+        else if (ch is ' ' or ',' or ';')
+        {
+            _completionWindow.Close();
+        }
+    }
+
+    private void OnEditorAreaKeyDown(object? sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Space && e.KeyModifiers == KeyModifiers.Control)
+        {
+            e.Handled = true;
+            TryShowCompletionWindow();
+        }
+    }
+
+    private void TryShowCompletionWindow()
+    {
+        if (ZplEditor.Document is null)
+        {
+            return;
+        }
+
+        string text = ZplEditor.Text ?? string.Empty;
+        int caret = ZplEditor.TextArea.Caret.Offset;
+        IReadOnlyList<FieldSuggestionItem> catalogFields = ViewModel?.GetFieldCompletions() ?? [];
+        var catalogTuples = catalogFields.Count > 0
+            ? catalogFields
+                .Select(f => (f.InsertText, f.DisplayName, f.Detail, f.IsFunction))
+                .ToArray()
+            : null;
+
+        ZplCompletionResult? result = ZplCommandCatalog.GetSuggestions(text, caret, catalogTuples);
+        if (result is null || result.Items.Count == 0)
+        {
+            return;
+        }
+
+        _completionWindow?.Close();
+        var window = new CompletionWindow(ZplEditor.TextArea)
+        {
+            StartOffset = result.ReplaceOffset,
+            EndOffset = caret,
+            MinWidth = 300,
+            MaxWidth = 480,
+        };
+
+        foreach (ZplCompletionItem item in result.Items)
+        {
+            window.CompletionList.CompletionData.Add(new ZplEditorCompletionData(item));
+        }
+
+        window.Closed += (_, _) =>
+        {
+            if (ReferenceEquals(_completionWindow, window))
+            {
+                _completionWindow = null;
+            }
+        };
+
+        _completionWindow = window;
+        window.Show();
+    }
+
+    private sealed class ZplEditorCompletionData(ZplCompletionItem item) : ICompletionData
+    {
+        public IImage? Image => null;
+
+        public string Text => item.InsertText;
+
+        public object Content => string.IsNullOrEmpty(item.Detail)
+            ? item.Label
+            : $"{item.Label}  -  {item.Detail}";
+
+        public object Description => string.IsNullOrEmpty(item.Detail)
+            ? item.Category
+            : $"[{item.Category}] {item.Detail}";
+
+        public double Priority => 0;
+
+        public void Complete(TextArea textArea, ISegment completionSegment, EventArgs insertionRequestEventArgs) =>
+            textArea.Document.Replace(completionSegment, item.InsertText);
     }
 
     private void LoadZplHighlighting()

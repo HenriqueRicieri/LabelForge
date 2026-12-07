@@ -95,7 +95,10 @@ public partial class DesignerViewModel
 
             Document.FieldCatalog = next;
             OnPropertyChanged();
+            OnPropertyChanged(nameof(HasSelectedFieldCatalog));
             OnPropertyChanged(nameof(FieldSuggestions));
+            OnPropertyChanged(nameof(FilteredCatalogItems));
+            OnPropertyChanged(nameof(CatalogItemsSummary));
             if (!_restoring)
             {
                 RecordUndo("doc-catalog");
@@ -104,23 +107,218 @@ public partial class DesignerViewModel
         }
     }
 
+    public bool HasSelectedFieldCatalog => SelectedFieldCatalog is not null;
+
     private IReadOnlyList<Core.Fields.FieldCatalog> _catalogs = [];
 
+    private int _catalogPlaceCascade;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(FilteredCatalogItems))]
+    [NotifyPropertyChangedFor(nameof(CatalogItemsSummary))]
+    public partial string CatalogFilterText { get; set; } = string.Empty;
+
     /// <summary>
-    /// Ready-to-paste markers from the bound catalog, for the completion boxes.
-    ///
-    /// Full markers rather than bare names, because that is what goes in the field and
-    /// typing the delimiters by hand is half the mistakes. A label with no catalog gets
-    /// an empty list and the boxes behave like plain text boxes.
+    /// Ready-to-paste markers from the bound catalog plus common marker modifiers
+    /// (<c>@dd/MM/yyyy</c>, <c>@0,000</c>, <c>@SUBSTRING(1,10)</c>, etc.) for completion boxes.
     /// </summary>
-    public IReadOnlyList<string> FieldSuggestions =>
-        SelectedFieldCatalog is { } catalog
-            ?
-            [
-                .. catalog.Fields.Select(f => Document.Markers.Marker(f.Name)),
-                .. catalog.Functions.Select(f => f.Marker(Document.Markers)),
-            ]
-            : [];
+    public IReadOnlyList<FieldSuggestionItem> FieldSuggestions
+    {
+        get
+        {
+            var items = new List<FieldSuggestionItem>();
+            if (SelectedFieldCatalog is { } catalog)
+            {
+                AppendCatalogItems(items, catalog, Document.Markers);
+            }
+
+            char sep = Document.Markers.ModifierSeparator;
+            foreach (ModifierSuggestion mod in TemplateModifier.CommonModifiers)
+            {
+                items.Add(new FieldSuggestionItem(
+                    $"{sep}{mod.Suffix}",
+                    $"{sep}{mod.Suffix}",
+                    mod.Description,
+                    IsModifier: true));
+            }
+
+            return items;
+        }
+    }
+
+    /// <summary>Fields and script macros from the bound catalog filtered by
+    /// <see cref="CatalogFilterText"/> for the Data tab quick-insert palette.</summary>
+    public IReadOnlyList<FieldSuggestionItem> FilteredCatalogItems
+    {
+        get
+        {
+            if (SelectedFieldCatalog is not { } catalog)
+            {
+                return [];
+            }
+
+            var all = new List<FieldSuggestionItem>(catalog.Fields.Count + catalog.Functions.Count);
+            AppendCatalogItems(all, catalog, Document.Markers);
+
+            string query = CatalogFilterText.Trim();
+            if (query.Length == 0)
+            {
+                return all;
+            }
+
+            return all.Where(item =>
+                    item.DisplayName.Contains(query, StringComparison.OrdinalIgnoreCase) ||
+                    item.InsertText.Contains(query, StringComparison.OrdinalIgnoreCase) ||
+                    item.Detail.Contains(query, StringComparison.OrdinalIgnoreCase))
+                .ToArray();
+        }
+    }
+
+    public string CatalogItemsSummary
+    {
+        get
+        {
+            if (SelectedFieldCatalog is not { } catalog)
+            {
+                return string.Empty;
+            }
+
+            int total = catalog.Fields.Count + catalog.Functions.Count;
+            int shown = FilteredCatalogItems.Count;
+            return shown == total ? $"{total} items" : $"{shown} of {total} items";
+        }
+    }
+
+    /// <summary>Returns catalog field and script macro completions for the ZPL Viewer:
+    /// prefers the active document's catalog, or falls back to all installed catalogs.</summary>
+    public IReadOnlyList<FieldSuggestionItem> GetViewerFieldCompletions()
+    {
+        var items = new List<FieldSuggestionItem>();
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+        IEnumerable<Core.Fields.FieldCatalog> sources = SelectedFieldCatalog is { } active
+            ? [active]
+            : _catalogs;
+
+        foreach (Core.Fields.FieldCatalog catalog in sources)
+        {
+            var batch = new List<FieldSuggestionItem>(catalog.Fields.Count + catalog.Functions.Count);
+            AppendCatalogItems(batch, catalog, Document.Markers);
+            foreach (FieldSuggestionItem item in batch)
+            {
+                if (seen.Add(item.InsertText))
+                {
+                    items.Add(item);
+                }
+            }
+        }
+
+        return items;
+    }
+
+    /// <summary>Creates a new <see cref="TextElement"/> bound to a catalog field or macro
+    /// and selects it on the canvas.</summary>
+    public void AddCatalogFieldElement(FieldSuggestionItem? item)
+    {
+        if (item is null || string.IsNullOrEmpty(item.InsertText))
+        {
+            return;
+        }
+
+        int step = (_catalogPlaceCascade++ % 8) * 36;
+        int x = Math.Clamp(24 + (step / 2), 0, Math.Max(Document.WidthDots - 40, 0));
+        int y = Math.Clamp(24 + step, 0, Math.Max(Document.HeightDots - 40, 0));
+
+        var element = new TextElement
+        {
+            X = x,
+            Y = y,
+            Text = item.InsertText,
+            FontHeightDots = 32,
+            FontWidthDots = 32,
+            ZOrder = Document.Elements.Count == 0
+                ? 0
+                : Document.Elements.Max(e => e.ZOrder) + 1,
+        };
+
+        Document.Elements.Add(element);
+        Selection.Set(element);
+        RecordUndo();
+        ScheduleRender();
+        Notify($"Added {item.DisplayName}");
+    }
+
+    /// <summary>Appends a catalog marker to the currently selected text or barcode element.</summary>
+    public void InsertCatalogMarkerIntoSelection(FieldSuggestionItem? item)
+    {
+        if (item is null || string.IsNullOrEmpty(item.InsertText))
+        {
+            return;
+        }
+
+        Element? target = Selection.Primary;
+        if (target is null || target.IsLocked)
+        {
+            AddCatalogFieldElement(item);
+            return;
+        }
+
+        switch (target)
+        {
+            case TextElement t:
+                t.Text = string.IsNullOrEmpty(t.Text) ? item.InsertText : $"{t.Text}{item.InsertText}";
+                break;
+            case BarcodeElement b:
+                b.Data = string.IsNullOrEmpty(b.Data) ? item.InsertText : $"{b.Data}{item.InsertText}";
+                break;
+            case QrCodeElement q:
+                q.Data = string.IsNullOrEmpty(q.Data) ? item.InsertText : $"{q.Data}{item.InsertText}";
+                break;
+            case DataMatrixElement dm:
+                dm.Data = string.IsNullOrEmpty(dm.Data) ? item.InsertText : $"{dm.Data}{item.InsertText}";
+                break;
+            case Pdf417Element p:
+                p.Data = string.IsNullOrEmpty(p.Data) ? item.InsertText : $"{p.Data}{item.InsertText}";
+                break;
+            default:
+                AddCatalogFieldElement(item);
+                return;
+        }
+
+        SelectionProperties?.Refresh();
+        RecordUndo($"catalog-insert:{target.Id}");
+        ScheduleRender();
+        Notify($"Inserted {item.DisplayName}");
+    }
+
+    private static void AppendCatalogItems(
+        List<FieldSuggestionItem> target,
+        Core.Fields.FieldCatalog catalog,
+        MarkerSyntax syntax)
+    {
+        foreach (Core.Fields.FieldDefinition field in catalog.Fields)
+        {
+            string detail = string.Join(
+                " - ",
+                new[] { field.Type, field.Origin }.Where(p => !string.IsNullOrWhiteSpace(p)));
+            target.Add(new FieldSuggestionItem(
+                syntax.Marker(field.Name),
+                field.Name,
+                detail,
+                IsModifier: false,
+                IsFunction: false));
+        }
+
+        foreach (Core.Fields.FieldFunction fn in catalog.Functions)
+        {
+            target.Add(new FieldSuggestionItem(
+                fn.Marker(syntax),
+                fn.ToString(),
+                "Script macro",
+                IsModifier: false,
+                IsFunction: true));
+        }
+    }
 
     /// <summary>
     /// Imports a field list or a script of callable helpers, naming the catalog after
@@ -201,7 +399,10 @@ public partial class DesignerViewModel
         OnPropertyChanged(nameof(HasFieldCatalogs));
         OnPropertyChanged(nameof(CatalogChoices));
         OnPropertyChanged(nameof(SelectedFieldCatalog));
+        OnPropertyChanged(nameof(HasSelectedFieldCatalog));
         OnPropertyChanged(nameof(FieldSuggestions));
+        OnPropertyChanged(nameof(FilteredCatalogItems));
+        OnPropertyChanged(nameof(CatalogItemsSummary));
     }
 
     /// <summary>What the picker offers: the installed catalogs, plus a null entry so a

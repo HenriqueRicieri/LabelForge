@@ -40,15 +40,18 @@ for history, and [Documentation](docs/README.md) for the full index.
   Data Matrix with GS1 DataMatrix support, PDF417), shapes (`^GB`, `^GE`, `^GD`), lines, and
   1-bit dithered images (embedded as `^GF` or deduplicated via `~DG`/`^XG`).
 - **Offline ZPL viewer, virtual printer and diff**: Syntax-highlighted ZPL editor with hover
-  command explanations, clickable `Go to line...` diagnostics, live offline rendering via
-  internal `LabelForge.ZplEngine`, auto-sizing from `^PW`/`^LL`, multi-label block selector,
-  local TCP 9100 Virtual Zebra printer (`~HS`/`~HI` capture list), offline two-label 3-color
-  overlay and ZPL diff, one-click `Open in Viewer` / `Edit in Designer`, `File > Import ZPL`,
-  and graphics extraction from existing ZPL files.
+  command explanations, `^`/`~` command and `##` catalog/modifier autocomplete (`Ctrl+Space`),
+  clickable `Go to line...` diagnostics, live offline rendering via internal
+  `LabelForge.ZplEngine`, auto-sizing from `^PW`/`^LL`, multi-label block selector, local
+  TCP 9100 Virtual Zebra printer (`~HS`/`~HI` capture list), offline two-label 3-color overlay
+  and ZPL diff, one-click `Open in Viewer` / `Edit in Designer`, `File > Import ZPL`, and
+  graphics extraction from existing ZPL files.
 - **Templates, variables and CSV batching**: Auto-discovered `##MARKER##` placeholders (or
-  custom delimiters), counters (`^SN` serialization or host-expanded jobs), PC and
-  printer-clock (`^FC`) date/time variables, imported field catalogs and script signature
-  completion, Designer CSV record browser and saved test-data scenarios (`Record 1 / N`,
+  custom delimiters), script-macro preview samples (`##@Class.Method(...)##`) and safe modifier
+  formatting (`@dd/MM/yyyy`, `@0,000`, `@SUBSTRING(1,10)`), counters (`^SN` serialization or
+  host-expanded jobs), PC and printer-clock (`^FC`) date/time variables, imported field catalogs
+  and script signature completion with a searchable Data-tab quick-insert palette, Designer CSV
+  record browser (UTF-8 and CP1252) and saved test-data scenarios (`Record 1 / N`,
   `Check all rows`), plus per-label job settings (`^PQ`, `^MD`, `^PR`).
 - **Media, firmware, export and printing**: Built-in catalog of 797 Zebra media specs plus
   custom presets, 203/300/600 dpi printer profiles with `~HI` firmware identification and

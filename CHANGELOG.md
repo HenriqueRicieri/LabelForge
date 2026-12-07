@@ -29,6 +29,27 @@ User-visible changes on `main` since `v0.3.0`, updated through 2026-12-07.
   recovering `VariableKind.Clock` (`UsePrinterClock = true`) definitions for exact round-trip
   generation and warning on unsupported clock specifiers or secondary indicators.
 
+### Templates, catalog workflow and ZPL Viewer autocomplete
+
+- Distinguished script function calls (`##@Class.Method(ARGS)##`) from control directives
+  (`##@SET_PRINTER(...)##`, `##@PRINT_REGION(...)##`) in `TemplateScanner` and
+  `TemplateSubstitutor`: script calls now appear in the Designer **Variables** panel for preview
+  sample editing, accept optional CSV columns, and render a compact preview fallback instead of
+  vanishing while keeping `UnknownFieldCheck` and CSV required-column checks unchanged.
+- Added safe preview and CSV formatting for marker modifiers (`TemplateModifier`): `SUBSTRING(a,b)`
+  (1-based inclusive), numeric zero-masks (`@0,000`, `@0.000`, `@000`, `@0,000 [libra]`), and
+  date/time formats (`@dd/MM/yyyy`, `@ddMMyyyy`, `@yyyy-MM-dd`) without ever mutating saved
+  template markers.
+- Updated `CsvTable.LoadFile` to decode BOM, strict UTF-8, and Windows-1252/CP1252 fallback so
+  Brazilian/European Excel CSV exports keep accented characters intact.
+- Upgraded Designer field autocomplete (`AutoCompleteBox`) with `FLD`/`FN`/`MOD` kind badges,
+  field type/origin details, caret-aware mid-string completion, and `@` modifier suggestions;
+  added a searchable **Catalog field & macro palette** (`+ Text` and `Insert`) inside the
+  Designer **Data** tab.
+- Added offline ZPL command (`^`/`~`), catalog field/macro (`##`), and modifier (`@`) autocomplete
+  (`ZplCommandCatalog` + AvaloniaEdit `CompletionWindow`, triggered automatically or with
+  `Ctrl+Space`) in the ZPL Viewer.
+
 ### Documentation, screenshots and release workflow
 
 - Refreshed `docs/images/designer.png` and `docs/images/viewer.png` for the `v0.9.0` UI (including

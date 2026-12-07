@@ -22,11 +22,52 @@ public sealed class CsvTable
         Delimiter = delimiter;
     }
 
+    private static readonly UTF8Encoding StrictUtf8 = new(
+        encoderShouldEmitUTF8Identifier: false, throwOnInvalidBytes: true);
+
+    private static readonly UTF8Encoding LenientUtf8 = new(
+        encoderShouldEmitUTF8Identifier: false, throwOnInvalidBytes: false);
+
+    private static readonly Encoding Cp1252 =
+        CodePagesEncodingProvider.Instance.GetEncoding(1252) ?? Encoding.Latin1;
+
     public static CsvTable LoadFile(string path)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
-        string text = File.ReadAllText(path, Encoding.UTF8);
+        byte[] bytes = File.ReadAllBytes(path);
+        string text = DecodeBytes(bytes);
         return Parse(text);
+    }
+
+    /// <summary>Decodes CSV bytes with BOM detection, strict UTF-8, and Windows-1252
+    /// fallback so Excel exports from pt-BR/European locales keep accented characters.</summary>
+    public static string DecodeBytes(byte[] bytes)
+    {
+        ArgumentNullException.ThrowIfNull(bytes);
+
+        if (bytes.Length >= 3 && bytes[0] == 0xEF && bytes[1] == 0xBB && bytes[2] == 0xBF)
+        {
+            return LenientUtf8.GetString(bytes, 3, bytes.Length - 3);
+        }
+
+        if (bytes.Length >= 2 && bytes[0] == 0xFF && bytes[1] == 0xFE)
+        {
+            return Encoding.Unicode.GetString(bytes, 2, bytes.Length - 2);
+        }
+
+        if (bytes.Length >= 2 && bytes[0] == 0xFE && bytes[1] == 0xFF)
+        {
+            return Encoding.BigEndianUnicode.GetString(bytes, 2, bytes.Length - 2);
+        }
+
+        try
+        {
+            return StrictUtf8.GetString(bytes);
+        }
+        catch (DecoderFallbackException)
+        {
+            return Cp1252.GetString(bytes);
+        }
     }
 
     /// <summary>
@@ -286,22 +327,54 @@ public static class CsvBatchEngine
         ArgumentNullException.ThrowIfNull(values);
 
         LabelDocument clone = LabelDocumentJson.Deserialize(LabelDocumentJson.Serialize(document));
-        var substitutor = new TemplateSubstitutor(clone.Markers);
 
-        string Resolve(string text) =>
-            substitutor.Substitute(text, inner =>
+        string Resolve(string text)
+        {
+            var sb = new StringBuilder(text.Length);
+            foreach (TemplateSegment segment in TemplateScanner.Scan(text, clone.Markers))
             {
-                string name = clone.Markers.NameOf(inner);
-                if (clone.Variables.TryGetValue(name, out VariableDefinition? def) &&
-                    def.Kind is VariableKind.Counter or VariableKind.Clock)
+                if (segment.Kind == TemplateSegmentKind.Variable)
                 {
-                    return $"{clone.Markers.Open}{inner}{clone.Markers.Close}";
+                    string name = clone.Markers.NameOf(segment.Inner);
+                    if (clone.Variables.TryGetValue(name, out VariableDefinition? def) &&
+                        def.Kind is VariableKind.Counter or VariableKind.Clock)
+                    {
+                        sb.Append(segment.Text);
+                    }
+                    else if (values.TryGetValue(name, out string? value))
+                    {
+                        sb.Append(TemplateModifier.Apply(value, segment.Inner, clone.Markers));
+                    }
+                    else
+                    {
+                        sb.Append(segment.Text);
+                    }
                 }
+                else if (segment.Kind == TemplateSegmentKind.FunctionCall)
+                {
+                    string callKey = TemplateScanner.FunctionCallKey(segment.Inner, clone.Markers);
+                    string shortName = TemplateScanner.FunctionCallShortName(segment.Inner, clone.Markers);
+                    if (values.TryGetValue(callKey, out string? callVal))
+                    {
+                        sb.Append(TemplateModifier.Apply(callVal, segment.Inner, clone.Markers));
+                    }
+                    else if (shortName.Length > 0 && values.TryGetValue(shortName, out string? shortVal))
+                    {
+                        sb.Append(TemplateModifier.Apply(shortVal, segment.Inner, clone.Markers));
+                    }
+                    else
+                    {
+                        sb.Append(segment.Text);
+                    }
+                }
+                else
+                {
+                    sb.Append(segment.Text);
+                }
+            }
 
-                return values.TryGetValue(name, out string? value)
-                    ? value
-                    : $"{clone.Markers.Open}{inner}{clone.Markers.Close}";
-            });
+            return sb.ToString();
+        }
 
         foreach (Element element in clone.Elements)
         {
@@ -477,6 +550,23 @@ public static class CsvBatchEngine
         {
             string filled = substitutor.Substitute(zplTemplate, inner =>
             {
+                if (TemplateScanner.IsFunctionCall(inner, syntax))
+                {
+                    string callKey = TemplateScanner.FunctionCallKey(inner, syntax);
+                    if (row.Values.TryGetValue(callKey, out string? callVal))
+                    {
+                        return callVal;
+                    }
+
+                    string shortName = TemplateScanner.FunctionCallShortName(inner, syntax);
+                    if (shortName.Length > 0 && row.Values.TryGetValue(shortName, out string? shortVal))
+                    {
+                        return shortVal;
+                    }
+
+                    return null;
+                }
+
                 string name = syntax.NameOf(inner);
                 return row.Values.TryGetValue(name, out string? val) ? val : string.Empty;
             });

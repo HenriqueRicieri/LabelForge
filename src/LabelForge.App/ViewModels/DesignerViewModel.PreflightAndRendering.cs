@@ -471,7 +471,7 @@ public partial class DesignerViewModel
     private void RefreshVariables()
     {
         RefreshSampleScenarios();
-        IReadOnlyList<string> names = TemplateVariables.Discover(Document);
+        IReadOnlyList<string> names = TemplateVariables.DiscoverAllPreviewKeys(Document);
         bool unchanged = ReferenceEquals(_variablesDocument, Document)
             && names.Count == Variables.Count
             && !names.Where((name, i) => Variables[i].Name != name).Any();
@@ -602,10 +602,27 @@ public partial class DesignerViewModel
             {
                 if (request.CsvPreviewValues is { } csv)
                 {
-                    string name = document.Markers.NameOf(inner);
-                    if (csv.TryGetValue(name, out string? supplied) && supplied is not null)
+                    if (TemplateScanner.IsFunctionCall(inner, document.Markers))
                     {
-                        return supplied;
+                        string callKey = TemplateScanner.FunctionCallKey(inner, document.Markers);
+                        if (csv.TryGetValue(callKey, out string? suppliedCall) && suppliedCall is not null)
+                        {
+                            return suppliedCall;
+                        }
+
+                        string shortName = TemplateScanner.FunctionCallShortName(inner, document.Markers);
+                        if (shortName.Length > 0 && csv.TryGetValue(shortName, out string? suppliedShort) && suppliedShort is not null)
+                        {
+                            return suppliedShort;
+                        }
+                    }
+                    else
+                    {
+                        string name = document.Markers.NameOf(inner);
+                        if (csv.TryGetValue(name, out string? supplied) && supplied is not null)
+                        {
+                            return supplied;
+                        }
                     }
                 }
 

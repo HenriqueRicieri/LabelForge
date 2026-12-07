@@ -1124,7 +1124,8 @@ internal static class UiLayoutChecks
                 Check("quick editor filters marker suggestions",
                     jobBox?.FilterMode == AutoCompleteFilterMode.Custom &&
                     jobBox.ItemFilter?.Invoke("##CO", "##CODIGO##") == true &&
-                    jobBox.ItemFilter?.Invoke("plain", "##CODIGO##") == false);
+                    jobBox.ItemFilter?.Invoke("plain", "##CODIGO##") == false &&
+                    jobBox.ItemFilter?.Invoke("##PESO@0", new FieldSuggestionItem("@0,000", "@0,000", "Number", IsModifier: true)) == true);
                 jobBox?.Focus();
                 var jobInner = jobBox?.GetVisualDescendants().OfType<TextBox>().FirstOrDefault();
                 jobInner?.SelectAll();

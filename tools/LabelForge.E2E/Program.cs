@@ -1559,7 +1559,9 @@ if (mode == "designer")
         + $"{d.SelectedFieldCatalog?.Fields.Count} fields, bound={d.Document.FieldCatalog.Length > 0} "
         + "(expected the typed name, 3, True)");
     Console.WriteLine(
-        $"completion offers: {string.Join(" ", d.FieldSuggestions)} (expected full markers)");
+        $"completion offers: {string.Join(" ", d.FieldSuggestions.Where(s => !s.IsModifier))} (expected full markers)");
+    Console.WriteLine(
+        $"modifier offers: {d.FieldSuggestions.Any(s => s.IsModifier && s.InsertText == "@dd/MM/yyyy")} (expected True)");
 
     var good = new LabelForge.Core.Model.TextElement
     {
@@ -1597,7 +1599,11 @@ if (mode == "designer")
         $"script import: '{d.SelectedFieldCatalog}' "
         + "(expected 3 fields kept, 1 function added)");
     Console.WriteLine(
-        $"call offered: {d.FieldSuggestions.Contains("##@Abate.maturidade(COD_MATURIDADE)##")} (expected True)");
+        $"call offered: {d.FieldSuggestions.Any(s => s.InsertText == "##@Abate.maturidade(COD_MATURIDADE)##")} (expected True)");
+    d.CatalogFilterText = "matur";
+    Console.WriteLine(
+        $"palette filter: {d.FilteredCatalogItems.Count} item(s), first='{d.FilteredCatalogItems.FirstOrDefault()?.InsertText}' (expected 1, ##@Abate.maturidade(COD_MATURIDADE)##)");
+    d.CatalogFilterText = string.Empty;
 
     // A call is a directive rather than a variable, so it is never checked against the
     // field list; nor is a directive the catalog could not possibly list.

@@ -178,6 +178,11 @@ public partial class ViewerViewModel : ViewModelBase
     private string? _openedFilePath;
     private readonly LabelForge.Core.Printing.PrintLogStore _printLogs;
     private readonly Func<bool> _keepPrintLogZpl;
+    private readonly Func<IReadOnlyList<FieldSuggestionItem>>? _fieldCompletions;
+
+    /// <summary>Catalog field and script macro completions available to the ZPL editor.</summary>
+    public IReadOnlyList<FieldSuggestionItem> GetFieldCompletions() =>
+        _fieldCompletions?.Invoke() ?? [];
 
     /// <summary>Sends what the preview shows: the current ZPL with sample data substituted.</summary>
     [RelayCommand]
@@ -210,11 +215,13 @@ public partial class ViewerViewModel : ViewModelBase
         Func<IZplRenderer>? comparisonRenderer = null,
         LabelForge.Core.Printing.VirtualPrinterStore? virtualPrinterStore = null,
         LabelForge.Core.Printing.PrintLogStore? printLogStore = null,
-        Func<bool>? keepPrintLogZpl = null)
+        Func<bool>? keepPrintLogZpl = null,
+        Func<IReadOnlyList<FieldSuggestionItem>>? fieldCompletions = null)
     {
         _comparisonRenderer = comparisonRenderer ?? (() => new LabelaryRenderer());
         _printLogs = printLogStore ?? new LabelForge.Core.Printing.PrintLogStore();
         _keepPrintLogZpl = keepPrintLogZpl ?? (() => false);
+        _fieldCompletions = fieldCompletions;
         VirtualPrinter = new VirtualPrinterViewModel(
             virtualPrinterStore,
             openInViewer: LoadCapturedJob,

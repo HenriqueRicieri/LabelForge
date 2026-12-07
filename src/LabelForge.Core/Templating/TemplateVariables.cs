@@ -11,17 +11,36 @@ namespace LabelForge.Core.Templating;
 public sealed class TemplateVariables : IElementVisitor
 {
     private readonly MarkerSyntax _syntax;
+    private readonly bool _includeFunctionCalls;
     private readonly List<string> _names = [];
     private readonly HashSet<string> _seen = [];
 
-    public TemplateVariables(MarkerSyntax? syntax = null) =>
+    public TemplateVariables(MarkerSyntax? syntax = null, bool includeFunctionCalls = false)
+    {
         _syntax = syntax ?? MarkerSyntax.Default;
+        _includeFunctionCalls = includeFunctionCalls;
+    }
 
-    /// <summary>Distinct variable names in the order they first appear.</summary>
+    /// <summary>Distinct variable names in the order they first appear (excluding
+    /// directives and script function calls).</summary>
     public static IReadOnlyList<string> Discover(LabelDocument document)
     {
         ArgumentNullException.ThrowIfNull(document);
-        var finder = new TemplateVariables(document.Markers);
+        var finder = new TemplateVariables(document.Markers, includeFunctionCalls: false);
+        foreach (Element element in document.Elements)
+        {
+            element.Accept(finder);
+        }
+
+        return finder._names;
+    }
+
+    /// <summary>Distinct previewable keys in encounter order: plain variables plus script
+    /// function calls (such as <c>@Abate.maturidade(COD_MATURIDADE)</c>).</summary>
+    public static IReadOnlyList<string> DiscoverAllPreviewKeys(LabelDocument document)
+    {
+        ArgumentNullException.ThrowIfNull(document);
+        var finder = new TemplateVariables(document.Markers, includeFunctionCalls: true);
         foreach (Element element in document.Elements)
         {
             element.Accept(finder);
@@ -75,15 +94,21 @@ public sealed class TemplateVariables : IElementVisitor
     {
         foreach (TemplateSegment segment in TemplateScanner.Scan(content, _syntax))
         {
-            if (segment.Kind != TemplateSegmentKind.Variable)
+            if (segment.Kind == TemplateSegmentKind.Variable)
             {
-                continue;
+                string name = _syntax.NameOf(segment.Inner);
+                if (name.Length > 0 && _seen.Add(name))
+                {
+                    _names.Add(name);
+                }
             }
-
-            string name = _syntax.NameOf(segment.Inner);
-            if (name.Length > 0 && _seen.Add(name))
+            else if (_includeFunctionCalls && segment.Kind == TemplateSegmentKind.FunctionCall)
             {
-                _names.Add(name);
+                string key = TemplateScanner.FunctionCallKey(segment.Inner, _syntax);
+                if (key.Length > 0 && _seen.Add(key))
+                {
+                    _names.Add(key);
+                }
             }
         }
     }

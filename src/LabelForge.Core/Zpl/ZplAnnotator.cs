@@ -137,7 +137,7 @@ public static class ZplAnnotator
         var markers = new List<string>();
         foreach (TemplateSegment seg in TemplateScanner.Scan(command.Parameters, syntax))
         {
-            if (seg.Kind is TemplateSegmentKind.Variable or TemplateSegmentKind.Directive &&
+            if (seg.Kind is TemplateSegmentKind.Variable or TemplateSegmentKind.Directive or TemplateSegmentKind.FunctionCall &&
                 !string.IsNullOrWhiteSpace(seg.Inner))
             {
                 markers.Add(seg.Inner.Trim());

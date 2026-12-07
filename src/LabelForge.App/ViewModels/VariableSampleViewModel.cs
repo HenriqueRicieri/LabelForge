@@ -23,6 +23,10 @@ public sealed class VariableKindOption(VariableKind kind, string label)
         new VariableKindOption(VariableKind.Counter, "Counter"),
         new VariableKindOption(VariableKind.Clock, "Date and time"),
     ];
+
+    /// <summary>Shared option list for script function calls, which are always filled
+    /// downstream and never turned into counters or printer clocks.</summary>
+    public static IReadOnlyList<VariableKindOption> ExternalOnly { get; } = [All[0]];
 }
 
 /// <summary>
@@ -54,9 +58,14 @@ public sealed class VariableSampleViewModel : ObservableObject
 
     public string Name { get; }
 
-    public string DefaultHint => TemplateSubstitutor.DefaultSampleValue;
+    public bool IsFunctionCall => TemplateScanner.IsFunctionCall(Name, _document.Markers);
 
-    public IReadOnlyList<VariableKindOption> Kinds => VariableKindOption.All;
+    public string DefaultHint => IsFunctionCall
+        ? TemplateModifier.DefaultPreviewForFunctionCall(Name, _document.Markers)
+        : TemplateSubstitutor.DefaultSampleValue;
+
+    public IReadOnlyList<VariableKindOption> Kinds =>
+        IsFunctionCall ? VariableKindOption.ExternalOnly : VariableKindOption.All;
 
     public IReadOnlyList<string> ClockFormats => ZplClockFormat.Presets;
 

@@ -21,8 +21,7 @@ namespace LabelForge.Core.Templating;
 /// </summary>
 public sealed class TemplateSubstitutor
 {
-    private readonly string _open;
-    private readonly string _close;
+    private readonly Model.MarkerSyntax _syntax;
 
     /// <summary>A numeric default that satisfies both text fields and numeric barcodes
     /// (Code128 and EAN/UPC accept it; EAN computes its own check digit from 12 digits).</summary>
@@ -36,8 +35,7 @@ public sealed class TemplateSubstitutor
             throw new ArgumentException("Delimiters required.", nameof(syntax));
         }
 
-        _open = resolved.Open;
-        _close = resolved.Close;
+        _syntax = resolved;
     }
 
     /// <param name="resolve">
@@ -49,7 +47,7 @@ public sealed class TemplateSubstitutor
         ArgumentNullException.ThrowIfNull(zpl);
 
         var sb = new StringBuilder(zpl.Length);
-        foreach (TemplateSegment segment in TemplateScanner.Scan(zpl, _open, _close))
+        foreach (TemplateSegment segment in TemplateScanner.Scan(zpl, _syntax))
         {
             switch (segment.Kind)
             {
@@ -58,10 +56,22 @@ public sealed class TemplateSubstitutor
                     break;
 
                 case TemplateSegmentKind.Variable:
-                    sb.Append(resolve?.Invoke(segment.Inner) ?? DefaultSampleValue);
+                {
+                    string raw = resolve?.Invoke(segment.Inner) ?? DefaultSampleValue;
+                    sb.Append(TemplateModifier.Apply(raw, segment.Inner, _syntax));
                     break;
+                }
 
-                // Internal directive (##@...##): not printable data, dropped for preview.
+                case TemplateSegmentKind.FunctionCall:
+                {
+                    string? supplied = resolve?.Invoke(segment.Inner);
+                    sb.Append(supplied is not null
+                        ? TemplateModifier.Apply(supplied, segment.Inner, _syntax)
+                        : TemplateModifier.DefaultPreviewForFunctionCall(segment.Inner, _syntax));
+                    break;
+                }
+
+                // Internal directive (##@SET_PRINTER(1)##, ##@PRINT_REGION(...)##): dropped for preview.
             }
         }
 

@@ -41,6 +41,25 @@ public static class VariableValues
             return definition.FormatClock(now);
         }
 
+        if (TemplateScanner.IsFunctionCall(innerExpression, document.Markers))
+        {
+            string callKey = TemplateScanner.FunctionCallKey(innerExpression, document.Markers);
+            if (document.SampleValues.TryGetValue(callKey, out string? callSample) && callSample.Length > 0)
+            {
+                return callSample;
+            }
+
+            string shortName = TemplateScanner.FunctionCallShortName(innerExpression, document.Markers);
+            if (shortName.Length > 0 &&
+                document.SampleValues.TryGetValue(shortName, out string? shortSample) &&
+                shortSample.Length > 0)
+            {
+                return shortSample;
+            }
+
+            return null;
+        }
+
         string name = document.Markers.NameOf(innerExpression);
         return document.SampleValues.TryGetValue(name, out string? sample) && sample.Length > 0
             ? sample

@@ -77,6 +77,25 @@
         <Style Selector="ListBox#ElementsList ListBoxItem">
             <Setter Property="HorizontalContentAlignment" Value="Stretch" />
         </Style>
+        <Style Selector="AutoCompleteBox">
+            <Setter Property="ItemTemplate">
+                <DataTemplate DataType="vm:FieldSuggestionItem">
+                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="6" Margin="0,2">
+                        <Border Grid.Column="0" Background="{Binding BadgeBackground}"
+                                CornerRadius="3" Padding="4,1" VerticalAlignment="Center">
+                            <TextBlock Text="{Binding KindBadge}" Foreground="White"
+                                       FontSize="9" FontWeight="SemiBold" />
+                        </Border>
+                        <StackPanel Grid.Column="1" Spacing="1">
+                            <TextBlock Text="{Binding InsertText}" FontFamily="Consolas,Menlo,Monospace"
+                                       FontSize="12" TextTrimming="CharacterEllipsis" />
+                            <TextBlock Text="{Binding Detail}" IsVisible="{Binding HasDetail}"
+                                       FontSize="10" Opacity="0.7" TextTrimming="CharacterEllipsis" />
+                        </StackPanel>
+                    </Grid>
+                </DataTemplate>
+            </Setter>
+        </Style>
     </UserControl.Styles>
 
     <UserControl.DataTemplates>
@@ -1115,6 +1134,47 @@
                                    IsVisible="{Binding UnknownFieldWarning, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
                                    Foreground="#D97706" FontSize="11" FontWeight="SemiBold"
                                    TextWrapping="Wrap" />
+                        <StackPanel IsVisible="{Binding HasSelectedFieldCatalog}" Spacing="4" Margin="0,4,0,0">
+                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+                                <TextBox Name="CatalogFilterInput" Grid.Column="0"
+                                         Text="{Binding CatalogFilterText}"
+                                         PlaceholderText="Filter fields or macros..."
+                                         FontSize="12" />
+                                <TextBlock Grid.Column="1" Text="{Binding CatalogItemsSummary}"
+                                           VerticalAlignment="Center" FontSize="11" Opacity="0.65" />
+                            </Grid>
+                            <Border BorderBrush="{DynamicResource AppSeparator}" BorderThickness="1"
+                                    CornerRadius="4" Padding="2">
+                                <ScrollViewer MaxHeight="185" VerticalScrollBarVisibility="Auto">
+                                    <ItemsControl ItemsSource="{Binding FilteredCatalogItems}">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate DataType="vm:FieldSuggestionItem">
+                                                <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="4" Margin="2,2">
+                                                    <Border Grid.Column="0" Background="{Binding BadgeBackground}"
+                                                            CornerRadius="3" Padding="4,1" VerticalAlignment="Center">
+                                                        <TextBlock Text="{Binding KindBadge}" Foreground="White"
+                                                                   FontSize="9" FontWeight="SemiBold" />
+                                                    </Border>
+                                                    <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="0">
+                                                        <TextBlock Text="{Binding DisplayName}" FontSize="11"
+                                                                   FontWeight="SemiBold" TextTrimming="CharacterEllipsis"
+                                                                   ToolTip.Tip="{Binding InsertText}" />
+                                                        <TextBlock Text="{Binding Detail}" IsVisible="{Binding HasDetail}"
+                                                                   FontSize="10" Opacity="0.65" TextTrimming="CharacterEllipsis" />
+                                                    </StackPanel>
+                                                    <Button Grid.Column="2" Content="+ Text" Padding="5,2" FontSize="10"
+                                                            Tag="{Binding}" Click="OnAddCatalogFieldClick"
+                                                            ToolTip.Tip="Create a new text element with this marker" />
+                                                    <Button Grid.Column="3" Content="Insert" Padding="5,2" FontSize="10"
+                                                            Tag="{Binding}" Click="OnInsertCatalogMarkerClick"
+                                                            ToolTip.Tip="Append this marker to the selected text or barcode element" />
+                                                </Grid>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </ScrollViewer>
+                            </Border>
+                        </StackPanel>
                         <Rectangle Height="1" Fill="{DynamicResource AppSeparator}" Margin="0,6,0,0" />
                     </StackPanel>
 
