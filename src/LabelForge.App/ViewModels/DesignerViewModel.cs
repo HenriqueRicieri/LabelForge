@@ -47,8 +47,6 @@ public partial class DesignerViewModel : ViewModelBase
     /// <summary>Where the pointer last was, in dots, or null when it is off the label.</summary>
     private (double X, double Y)? _pointerDots;
 
-    private readonly ElementBoundsCalculator _readoutBounds = new();
-
     private readonly IZplRenderer _renderer = new BinaryKitsRenderer();
 
     /// <summary>One render at a time, and the one waiting is always the newest. Built in
@@ -406,10 +404,11 @@ public partial class DesignerViewModel : ViewModelBase
 
         if (Selection.Count > 0)
         {
+            ElementBoundsCalculator bounds = ElementBoundsCalculator.ForDocument(Document, ActiveCsvValues);
             DotRect? union = null;
             foreach (Element element in Selection.Items)
             {
-                DotRect b = _readoutBounds.GetBounds(element);
+                DotRect b = bounds.GetBounds(element);
                 union = union is { } u ? Union(u, b) : b;
             }
 

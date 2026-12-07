@@ -29,7 +29,7 @@ public static class LabelChecks
         options ??= new LabelCheckOptions();
 
         var findings = new List<LabelFinding>();
-        var bounds = new ElementBoundsCalculator();
+        var bounds = ElementBoundsCalculator.ForDocument(document);
 
         CollectBarcodeFindings(document, findings);
         CollectGs1Findings(document, findings);

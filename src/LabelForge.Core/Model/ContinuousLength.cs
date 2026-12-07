@@ -38,7 +38,7 @@ public static class ContinuousLength
     {
         ArgumentNullException.ThrowIfNull(document);
 
-        var calculator = new ElementBoundsCalculator();
+        var calculator = ElementBoundsCalculator.ForDocument(document);
         int bottomDots = 0;
         foreach (Element element in document.Elements)
         {

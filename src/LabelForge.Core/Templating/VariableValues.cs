@@ -28,8 +28,40 @@ public static class VariableValues
     /// has no real time clock. External markers resolve to the user's sample.
     /// </summary>
     /// <returns>Null when nothing better than the default sample is available.</returns>
-    public static string? ForPreview(LabelDocument document, string innerExpression, DateTime now)
+    public static string? ForPreview(
+        LabelDocument document,
+        string innerExpression,
+        DateTime now,
+        IReadOnlyDictionary<string, string>? csvPreviewValues = null)
     {
+        if (csvPreviewValues is not null)
+        {
+            if (TemplateScanner.IsFunctionCall(innerExpression, document.Markers))
+            {
+                string callKey = TemplateScanner.FunctionCallKey(innerExpression, document.Markers);
+                if (csvPreviewValues.TryGetValue(callKey, out string? suppliedCall) && suppliedCall is not null)
+                {
+                    return suppliedCall;
+                }
+
+                string shortName = TemplateScanner.FunctionCallShortName(innerExpression, document.Markers);
+                if (shortName.Length > 0 &&
+                    csvPreviewValues.TryGetValue(shortName, out string? suppliedShort) &&
+                    suppliedShort is not null)
+                {
+                    return suppliedShort;
+                }
+            }
+            else
+            {
+                string csvName = document.Markers.NameOf(innerExpression);
+                if (csvPreviewValues.TryGetValue(csvName, out string? supplied) && supplied is not null)
+                {
+                    return supplied;
+                }
+            }
+        }
+
         VariableDefinition? definition = Find(document, innerExpression);
         if (definition is { Kind: VariableKind.Counter })
         {

@@ -72,6 +72,13 @@ public static class Pdf417Metrics
     public static Pdf417Shape Measure(Pdf417Element element)
     {
         ArgumentNullException.ThrowIfNull(element);
+        return Measure(element, element.Data);
+    }
+
+    public static Pdf417Shape Measure(Pdf417Element element, string data)
+    {
+        ArgumentNullException.ThrowIfNull(element);
+        ArgumentNullException.ThrowIfNull(data);
 
         int moduleWidth = Math.Max(element.ModuleWidthDots, 1);
         int rowHeight = Math.Max(element.RowHeightDots, 1);
@@ -79,7 +86,7 @@ public static class Pdf417Metrics
         // One descriptor codeword states the symbol length, then the data, then the
         // correction block.
         int payload = 1
-                      + EstimateDataCodewords(element.Data)
+                      + EstimateDataCodewords(data)
                       + ErrorCorrectionCodewords(element.SecurityLevel);
 
         bool automatic = element.DataColumns <= 0;

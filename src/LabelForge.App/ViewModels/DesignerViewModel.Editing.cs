@@ -413,7 +413,11 @@ public partial class DesignerViewModel
     [RelayCommand(CanExecute = nameof(HasSelection))]
     private void CenterOnLabel()
     {
-        if (!Aligner.CenterOnLabel(SelectedUnits(), Document.WidthDots, Document.HeightDots))
+        if (!Aligner.CenterOnLabel(
+                SelectedUnits(),
+                Document.WidthDots,
+                Document.HeightDots,
+                ElementBoundsCalculator.ForDocument(Document, ActiveCsvValues)))
         {
             return;
         }
@@ -447,7 +451,12 @@ public partial class DesignerViewModel
             return;
         }
 
-        SizeMatch result = SizeMatcher.Match(Selection.Items.ToList(), reference, width, height);
+        SizeMatch result = SizeMatcher.Match(
+            Selection.Items.ToList(),
+            reference,
+            width,
+            height,
+            ElementBoundsCalculator.ForDocument(Document, ActiveCsvValues));
         if (result.Resized == 0 && result.Quantized == 0)
         {
             return;
@@ -469,7 +478,12 @@ public partial class DesignerViewModel
     private void ApplyAlign(AlignEdge edge)
     {
         if (Aligner.AlignUnits(
-                SelectedUnits(), edge, Document.WidthDots, Document.HeightDots, AlignToLabel))
+                SelectedUnits(),
+                edge,
+                Document.WidthDots,
+                Document.HeightDots,
+                AlignToLabel,
+                ElementBoundsCalculator.ForDocument(Document, ActiveCsvValues)))
         {
             SelectionProperties?.Refresh();
             RefreshReadout();
@@ -480,7 +494,10 @@ public partial class DesignerViewModel
 
     private void ApplyDistribute(bool horizontal)
     {
-        if (Aligner.DistributeUnits(SelectedUnits(), horizontal))
+        if (Aligner.DistributeUnits(
+                SelectedUnits(),
+                horizontal,
+                ElementBoundsCalculator.ForDocument(Document, ActiveCsvValues)))
         {
             SelectionProperties?.Refresh();
             RefreshReadout();

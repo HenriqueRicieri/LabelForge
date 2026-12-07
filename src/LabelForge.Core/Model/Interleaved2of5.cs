@@ -59,10 +59,16 @@ public static class Interleaved2of5
     public static int WidthDots(BarcodeElement element)
     {
         ArgumentNullException.ThrowIfNull(element);
+        return WidthDots(element, element.Data);
+    }
+
+    public static int WidthDots(BarcodeElement element, string data)
+    {
+        ArgumentNullException.ThrowIfNull(element);
 
         int module = Math.Max(element.ModuleWidthDots, 1);
         int wide = Math.Max((int)(element.WideBarRatio * module), module);
-        int pairs = Encoded(element).Length / 2;
+        int pairs = Encoded(data, element.AddCheckDigit).Length / 2;
 
         return (pairs * (4 * wide + 6 * module)) + wide + (6 * module);
     }

@@ -316,5 +316,7 @@ public partial class DesignerViewModel
         OnPropertyChanged(nameof(CanPreviousCsvRecord));
         OnPropertyChanged(nameof(CanNextCsvRecord));
         OnPropertyChanged(nameof(ActiveCsvValues));
+        RefreshReadout();
+        CanvasRevision++;
     }
 }

@@ -28,7 +28,7 @@ public static class QuietZoneChecker
             return [];
         }
 
-        var calculator = new ElementBoundsCalculator();
+        var calculator = ElementBoundsCalculator.ForDocument(document);
 
         // Only what prints can crowd anything, and only what prints needs to be read.
         Element[] printing = document.Elements
@@ -77,7 +77,7 @@ public static class QuietZoneChecker
         QuietZoneMargin margin = QuietZone.For(code);
         if (margin.IsEmpty) return false;
 
-        var calculator = new ElementBoundsCalculator();
+        var calculator = ElementBoundsCalculator.ForDocument(document);
         DotRect zone = QuietZone.Area(code, calculator);
         if (IsOffLabel(zone, document)) return true;
 

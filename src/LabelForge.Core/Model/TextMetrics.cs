@@ -156,10 +156,20 @@ public static class TextMetrics
     public static int WidthDots(TextElement element)
     {
         ArgumentNullException.ThrowIfNull(element);
+        return WidthDots(element, element.Text);
+    }
+
+    /// <summary>Measures <paramref name="text"/> using <paramref name="element"/>'s font
+    /// and dimensions, allowing callers to measure substituted preview text rather than
+    /// raw template markers.</summary>
+    public static int WidthDots(TextElement element, string text)
+    {
+        ArgumentNullException.ThrowIfNull(element);
+        ArgumentNullException.ThrowIfNull(text);
 
         if (ZplFont.Cell(element.Font, Dpmm203) is not { } cell)
         {
-            return WidthDots(element.Text, element.FontHeightDots, element.FontWidthDots);
+            return WidthDots(text, element.FontHeightDots, element.FontWidthDots);
         }
 
         // A bitmapped font prints in whole multiples of its cell. If ZPL omitted
@@ -172,7 +182,7 @@ public static class TextMetrics
 
         return ZplFont.WidthDots(
             element.Font,
-            element.Text.Length,
+            text.Length,
             ZplFont.Magnification(element.Font, requested, vertical: false, Dpmm203));
     }
 

@@ -43,7 +43,10 @@ public static class Aligner
     /// <summary>Puts the selection in the middle of the label on both axes at once, which
     /// is two commands people always run together.</summary>
     public static bool CenterOnLabel(
-        IReadOnlyList<IReadOnlyList<Element>> units, int labelWidthDots, int labelHeightDots)
+        IReadOnlyList<IReadOnlyList<Element>> units,
+        int labelWidthDots,
+        int labelHeightDots,
+        ElementBoundsCalculator? bounds = null)
     {
         ArgumentNullException.ThrowIfNull(units);
 
@@ -51,9 +54,9 @@ public static class Aligner
         // short-circuiting expression, which would skip the second axis whenever the first
         // one had nothing to do.
         bool horizontal = AlignUnits(
-            units, AlignEdge.CenterHorizontal, labelWidthDots, labelHeightDots, toLabel: true);
+            units, AlignEdge.CenterHorizontal, labelWidthDots, labelHeightDots, toLabel: true, bounds);
         bool vertical = AlignUnits(
-            units, AlignEdge.Middle, labelWidthDots, labelHeightDots, toLabel: true);
+            units, AlignEdge.Middle, labelWidthDots, labelHeightDots, toLabel: true, bounds);
         return horizontal || vertical;
     }
 
@@ -82,11 +85,12 @@ public static class Aligner
         AlignEdge edge,
         int labelWidthDots,
         int labelHeightDots,
-        bool toLabel = false)
+        bool toLabel = false,
+        ElementBoundsCalculator? bounds = null)
     {
         ArgumentNullException.ThrowIfNull(units);
 
-        var bounds = new ElementBoundsCalculator();
+        bounds ??= new ElementBoundsCalculator();
         List<IReadOnlyList<Element>> items = Movable(units);
         if (items.Count == 0)
         {
@@ -131,11 +135,13 @@ public static class Aligner
     /// Three units, not three elements: a group counts once however many members it
     /// has.</summary>
     public static bool DistributeUnits(
-        IReadOnlyList<IReadOnlyList<Element>> units, bool horizontal)
+        IReadOnlyList<IReadOnlyList<Element>> units,
+        bool horizontal,
+        ElementBoundsCalculator? bounds = null)
     {
         ArgumentNullException.ThrowIfNull(units);
 
-        var bounds = new ElementBoundsCalculator();
+        bounds ??= new ElementBoundsCalculator();
         List<IReadOnlyList<Element>> items = Movable(units);
         if (items.Count < 3)
         {

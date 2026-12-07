@@ -24,7 +24,11 @@ public static class SizeMatcher
     /// reference itself and anything locked are left alone.
     /// </summary>
     public static SizeMatch Match(
-        IEnumerable<Element> elements, Element reference, bool width, bool height)
+        IEnumerable<Element> elements,
+        Element reference,
+        bool width,
+        bool height,
+        ElementBoundsCalculator? bounds = null)
     {
         ArgumentNullException.ThrowIfNull(elements);
         ArgumentNullException.ThrowIfNull(reference);
@@ -34,7 +38,7 @@ public static class SizeMatcher
             return default;
         }
 
-        var bounds = new ElementBoundsCalculator();
+        bounds ??= new ElementBoundsCalculator();
         DotRect target = bounds.GetBounds(reference);
 
         int resized = 0;

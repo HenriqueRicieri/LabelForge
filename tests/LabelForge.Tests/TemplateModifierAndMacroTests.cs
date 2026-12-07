@@ -126,4 +126,70 @@ public sealed class TemplateModifierAndMacroTests
         Assert.True(batch2.Success);
         Assert.Contains("12,500 M", batch2.Zpl, StringComparison.Ordinal);
     }
+
+    [Fact]
+    public void ElementBoundsCalculator_ForDocument_MeasuresResolvedPreviewTextAndBarcodes()
+    {
+        var doc = new LabelDocument { WidthMm = 100, HeightMm = 60, Dpmm = 8 };
+        doc.SampleValues["SHIP_DATE"] = "2026-08-02";
+        doc.SampleValues["TRACKING"] = "9405511899223197428490";
+
+        var templateText = new TextElement
+        {
+            X = 20,
+            Y = 20,
+            Text = "##SHIP_DATE@dd/MM/yyyy##",
+            FontHeightDots = 40,
+            FontWidthDots = 40,
+        };
+        var literalText = new TextElement
+        {
+            X = 20,
+            Y = 20,
+            Text = "02/08/2026",
+            FontHeightDots = 40,
+            FontWidthDots = 40,
+        };
+        var templateBarcode = new BarcodeElement
+        {
+            X = 20,
+            Y = 100,
+            Symbology = BarcodeSymbology.Code128,
+            Data = "##TRACKING##",
+            ModuleWidthDots = 2,
+            HeightDots = 80,
+        };
+        var literalBarcode = new BarcodeElement
+        {
+            X = 20,
+            Y = 100,
+            Symbology = BarcodeSymbology.Code128,
+            Data = "9405511899223197428490",
+            ModuleWidthDots = 2,
+            HeightDots = 80,
+        };
+
+        ElementBoundsCalculator previewBounds = ElementBoundsCalculator.ForDocument(doc);
+        DotRect resolvedTextBox = previewBounds.GetBounds(templateText);
+        DotRect literalTextBox = new ElementBoundsCalculator().GetBounds(literalText);
+        Assert.Equal(literalTextBox, resolvedTextBox);
+        Assert.True(resolvedTextBox.Width < new ElementBoundsCalculator().GetBounds(templateText).Width);
+
+        DotRect resolvedBarcodeBox = previewBounds.GetBounds(templateBarcode);
+        DotRect literalBarcodeBox = new ElementBoundsCalculator().GetBounds(literalBarcode);
+        Assert.Equal(literalBarcodeBox, resolvedBarcodeBox);
+
+        var csvOverride = new Dictionary<string, string> { ["SHIP_DATE"] = "2026-12-31" };
+        ElementBoundsCalculator csvBounds = ElementBoundsCalculator.ForDocument(doc, csvOverride);
+        Assert.Equal(
+            new ElementBoundsCalculator().GetBounds(new TextElement
+            {
+                X = 20,
+                Y = 20,
+                Text = "31/12/2026",
+                FontHeightDots = 40,
+                FontWidthDots = 40,
+            }),
+            csvBounds.GetBounds(templateText));
+    }
 }

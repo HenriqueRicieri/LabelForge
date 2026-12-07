@@ -19,7 +19,39 @@ public readonly record struct DotRect(int X, int Y, int Width, int Height)
 /// </summary>
 public sealed class ElementBoundsCalculator : IElementVisitor
 {
+    private readonly Func<string, string>? _resolveContent;
     private DotRect _result;
+
+    public ElementBoundsCalculator(Func<string, string>? resolveContent = null) =>
+        _resolveContent = resolveContent;
+
+    /// <summary>Creates a bounds calculator that resolves template markers against the
+    /// document's preview samples, counters, clocks, modifiers, and optional CSV record so
+    /// selection outlines, snapping, alignment, and placement checks match the rendered
+    /// preview rather than raw <c>##MARKER##</c> text.</summary>
+    public static ElementBoundsCalculator ForDocument(
+        LabelDocument document,
+        IReadOnlyDictionary<string, string>? csvPreviewValues = null,
+        DateTime? now = null)
+    {
+        ArgumentNullException.ThrowIfNull(document);
+        MarkerSyntax syntax = document.Markers;
+        if (!syntax.IsValid)
+        {
+            return new ElementBoundsCalculator();
+        }
+
+        var substitutor = new Templating.TemplateSubstitutor(syntax);
+        DateTime timestamp = now ?? DateTime.Now;
+        return new ElementBoundsCalculator(raw =>
+            raw.Contains(syntax.Open, StringComparison.Ordinal)
+                ? substitutor.Substitute(
+                    raw,
+                    inner => Templating.VariableValues.ForPreview(document, inner, timestamp, csvPreviewValues))
+                : raw);
+    }
+
+    private string Resolve(string raw) => _resolveContent is null ? raw : _resolveContent(raw);
 
     public DotRect GetBounds(Element element)
     {
@@ -158,7 +190,7 @@ public sealed class ElementBoundsCalculator : IElementVisitor
         // capitals and 0.94 once a descender appears, so a box that hugged one string
         // would jump the moment someone typed a "g". The font size is the line the field
         // occupies, and it is the stable answer.
-        int naturalWidth = Math.Max(TextMetrics.WidthDots(element), 1);
+        int naturalWidth = Math.Max(TextMetrics.WidthDots(element, Resolve(element.Text)), 1);
 
         if (!element.IsBlock)
         {
@@ -190,12 +222,13 @@ public sealed class ElementBoundsCalculator : IElementVisitor
         // than in modules, because its wide bar is floor(ratio * module) dots and so is
         // not a whole number of them. Interleaved2of5 also knows the digits the printer
         // encodes, which are not always the digits typed.
+        string data = Resolve(element.Data);
         if (element.Symbology == BarcodeSymbology.Interleaved2of5)
         {
             _result = new DotRect(
                 0,
                 0,
-                Interleaved2of5.WidthDots(element),
+                Interleaved2of5.WidthDots(element, data),
                 element.HeightDots + BarcodeInterpretation.HeightDots(element));
             return;
         }
@@ -208,14 +241,14 @@ public sealed class ElementBoundsCalculator : IElementVisitor
             // Code 39: 3 wide and 6 narrow elements plus an inter-character gap, for the
             // data plus the start and stop characters. The last gap is not printed.
             BarcodeSymbology.Code39 => (int)Math.Ceiling(
-                (3 * element.WideBarRatio + 7) * (element.Data.Length + 2)) - 1,
+                (3 * element.WideBarRatio + 7) * (data.Length + 2)) - 1,
 
             // Code 128: start + one symbol per character + checksum + stop(13). Digits
             // are NOT paired on their own: that needs subset C, and neither the offline
             // renderer nor a printer in ^BC's default mode switches to it unasked. The
             // data can ask, though, and a GS1 payload always does, so the symbol count
             // is worked out by Code128Encoding rather than assumed from the length.
-            _ => Zpl.Code128Encoding.WidthModules(element.Data),
+            _ => Zpl.Code128Encoding.WidthModules(data),
         };
 
         // The interpretation line is the one part of a barcode's footprint that is not the
@@ -229,7 +262,7 @@ public sealed class ElementBoundsCalculator : IElementVisitor
     public void Visit(QrCodeElement element)
     {
         // The version the renderer's own encoder picks for this data and level.
-        int modules = QrSymbol.Modules(element.Data, element.ErrorCorrection);
+        int modules = QrSymbol.Modules(Resolve(element.Data), element.ErrorCorrection);
         int side = modules * Math.Max(element.Magnification, 1);
 
         // BinaryKits' QR drawer paints 10 dots below the field origin. A fixed number of
@@ -251,9 +284,10 @@ public sealed class ElementBoundsCalculator : IElementVisitor
         // codeword, so sixteen digits cost eight and fit a symbol that holds eight; taking
         // the character count instead picked a symbol two sizes too big and drew the
         // outline four modules wider than the ink on every numeric code.
+        string resolvedData = Resolve(element.Data);
         string raw = element.IsGs1
-            ? Zpl.Gs1Payload.NormalizeDataMatrix(element.Data)
-            : element.Data;
+            ? Zpl.Gs1Payload.NormalizeDataMatrix(resolvedData)
+            : resolvedData;
         int codewords = CountDataMatrixCodewords(raw, element.IsGs1);
 
         // Classic rectangular ECC 200 (ISO/IEC 16022) has six sizes, 8x18 through 16x48.
@@ -324,7 +358,7 @@ public sealed class ElementBoundsCalculator : IElementVisitor
     {
         // The one place the symbol's shape is worked out; see Pdf417Metrics for how
         // exact each half of it is.
-        Pdf417Shape shape = Pdf417Metrics.Measure(element);
+        Pdf417Shape shape = Pdf417Metrics.Measure(element, Resolve(element.Data));
         _result = new DotRect(0, 0, shape.WidthDots, shape.HeightDots);
     }
 

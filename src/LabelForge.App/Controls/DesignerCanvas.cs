@@ -195,7 +195,13 @@ public sealed partial class DesignerCanvas : Control
     private static readonly Pen HoverPen =
         new(new SolidColorBrush(Color.FromArgb(0x99, 0x25, 0x63, 0xEB)), 1);
 
-    private readonly ElementBoundsCalculator _bounds = new();
+    private static readonly ElementBoundsCalculator FallbackBounds = new();
+
+    private ElementBoundsCalculator _bounds => Document is { } document
+        ? ElementBoundsCalculator.ForDocument(
+            document,
+            (DataContext as ViewModels.DesignerViewModel)?.ActiveCsvValues)
+        : FallbackBounds;
 
     // A press that has not become a drag yet. Below the threshold a press and a release
     // is a click, and a click is where the modifiers decide the selection; past it the

@@ -494,6 +494,8 @@ public partial class DesignerViewModel
     /// typing a sample and nudging a counter never merge into one undo step.</summary>
     private void OnVariableEdited(string undoKey)
     {
+        RefreshReadout();
+        CanvasRevision++;
         RecordUndo(undoKey);
         ScheduleRender();
     }
@@ -571,7 +573,7 @@ public partial class DesignerViewModel
         GenerationInfo run = generator.LastRun;
         IReadOnlyDictionary<Guid, ZplLineRange> elementSpans = generator.LastElementSpans;
 
-        var bounds = new ElementBoundsCalculator();
+        var bounds = ElementBoundsCalculator.ForDocument(document, request.CsvPreviewValues, now);
         var offLabel = document.Elements
             .Where(e => e.IsVisible)
             .Select(e => (Element: e, Bounds: bounds.GetBounds(e)))
@@ -598,36 +600,7 @@ public partial class DesignerViewModel
         // welcome as the default.
         previewZpl = new TemplateSubstitutor(document.Markers).Substitute(
             previewZpl,
-            inner =>
-            {
-                if (request.CsvPreviewValues is { } csv)
-                {
-                    if (TemplateScanner.IsFunctionCall(inner, document.Markers))
-                    {
-                        string callKey = TemplateScanner.FunctionCallKey(inner, document.Markers);
-                        if (csv.TryGetValue(callKey, out string? suppliedCall) && suppliedCall is not null)
-                        {
-                            return suppliedCall;
-                        }
-
-                        string shortName = TemplateScanner.FunctionCallShortName(inner, document.Markers);
-                        if (shortName.Length > 0 && csv.TryGetValue(shortName, out string? suppliedShort) && suppliedShort is not null)
-                        {
-                            return suppliedShort;
-                        }
-                    }
-                    else
-                    {
-                        string name = document.Markers.NameOf(inner);
-                        if (csv.TryGetValue(name, out string? supplied) && supplied is not null)
-                        {
-                            return supplied;
-                        }
-                    }
-                }
-
-                return VariableValues.ForPreview(document, inner, now);
-            });
+            inner => VariableValues.ForPreview(document, inner, now, request.CsvPreviewValues));
 
         // Everything the drawn bitmap depends on. A clock variable makes this differ
         // whenever its formatted value does, which is exactly when the picture would
