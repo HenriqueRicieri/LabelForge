@@ -382,6 +382,276 @@ public partial class ViewerView : UserControl
         }
     }
 
+    private void OnFormatZpl(object? sender, RoutedEventArgs e)
+    {
+        if (ZplEditor.Document is null || ViewModel is not { } vm)
+        {
+            return;
+        }
+
+        string current = ZplEditor.Text ?? string.Empty;
+        string formatted = ZplFormatter.Format(current);
+        if (string.Equals(current, formatted, StringComparison.Ordinal))
+        {
+            vm.StatusText = "ZPL already formatted";
+            return;
+        }
+
+        // Replace through AvaloniaEdit.Document so Ctrl+Z reverts the format in one undo step.
+        ZplEditor.Document.BeginUpdate();
+        try
+        {
+            ZplEditor.Document.Replace(0, ZplEditor.Document.TextLength, formatted);
+        }
+        finally
+        {
+            ZplEditor.Document.EndUpdate();
+        }
+
+        vm.StatusText = "Formatted ZPL";
+    }
+
+    private async void OnSaveFile(object? sender, RoutedEventArgs e)
+    {
+        if (ViewModel is not { } vm)
+        {
+            return;
+        }
+
+        if (!string.IsNullOrWhiteSpace(vm.OpenedFilePath))
+        {
+            await vm.SaveFileAsync(vm.OpenedFilePath);
+            return;
+        }
+
+        await SaveFileAsAsync();
+    }
+
+    private async void OnSaveFileAs(object? sender, RoutedEventArgs e) =>
+        await SaveFileAsAsync();
+
+    private async System.Threading.Tasks.Task SaveFileAsAsync()
+    {
+        TopLevel? top = TopLevel.GetTopLevel(this);
+        if (top is null || ViewModel is not { } vm)
+        {
+            return;
+        }
+
+        string suggested = string.IsNullOrWhiteSpace(vm.DocumentName)
+            ? "label.zpl"
+            : System.IO.Path.ChangeExtension(vm.DocumentName, ".zpl");
+
+        IStorageFile? file = await top.StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
+        {
+            Title = "Save ZPL file",
+            SuggestedFileName = suggested,
+            DefaultExtension = "zpl",
+            FileTypeChoices =
+            [
+                new FilePickerFileType("ZPL files") { Patterns = ["*.zpl", "*.txt", "*.prn"] },
+                FilePickerFileTypes.All,
+            ],
+        });
+
+        if (file is null)
+        {
+            return;
+        }
+
+        if (file.TryGetLocalPath() is { } path)
+        {
+            await vm.SaveFileAsync(path);
+        }
+        else
+        {
+            try
+            {
+                byte[] bytes = LabelForge.Core.Io.ZplTextFile.ToBytes(vm.ZplText ?? string.Empty);
+                await using System.IO.Stream stream = await file.OpenWriteAsync();
+                await stream.WriteAsync(bytes);
+                await stream.FlushAsync();
+                vm.DocumentName = file.Name;
+                vm.StatusText = $"Saved {file.Name}";
+            }
+            catch (Exception ex)
+            {
+                vm.StatusText = $"Could not save {file.Name}: {ex.Message}";
+            }
+        }
+    }
+
+    private async void OnLoadViewerCsv(object? sender, RoutedEventArgs e)
+    {
+        TopLevel? top = TopLevel.GetTopLevel(this);
+        if (top is null || ViewModel is not { } vm)
+        {
+            return;
+        }
+
+        var files = await top.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
+        {
+            Title = "Load CSV data for ZPL preview",
+            AllowMultiple = false,
+            FileTypeFilter =
+            [
+                new FilePickerFileType("CSV files") { Patterns = ["*.csv", "*.txt"] },
+                FilePickerFileTypes.All,
+            ],
+        });
+
+        if (files.FirstOrDefault()?.TryGetLocalPath() is { } path)
+        {
+            vm.LoadCsvFile(path);
+        }
+    }
+
+    private async void OnExportViewerTemplateCsv(object? sender, RoutedEventArgs e)
+    {
+        TopLevel? top = TopLevel.GetTopLevel(this);
+        if (top is null || ViewModel is not { } vm)
+        {
+            return;
+        }
+
+        string csv = vm.BuildTemplateCsv();
+        if (string.IsNullOrEmpty(csv))
+        {
+            vm.StatusText = "No template markers found in this ZPL.";
+            return;
+        }
+
+        string baseName = string.IsNullOrWhiteSpace(vm.DocumentName)
+            ? "label-data"
+            : System.IO.Path.GetFileNameWithoutExtension(vm.DocumentName) + "-data";
+
+        IStorageFile? file = await top.StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
+        {
+            Title = "Export template CSV",
+            SuggestedFileName = baseName + ".csv",
+            DefaultExtension = "csv",
+            FileTypeChoices =
+            [
+                new FilePickerFileType("CSV files") { Patterns = ["*.csv"] },
+                FilePickerFileTypes.All,
+            ],
+        });
+
+        if (file is null)
+        {
+            return;
+        }
+
+        try
+        {
+            byte[] bytes = LabelForge.Core.Templating.CsvBatchEngine.EncodeTemplateCsvUtf8Bom(csv);
+            await using System.IO.Stream stream = await file.OpenWriteAsync();
+            await stream.WriteAsync(bytes);
+            await stream.FlushAsync();
+            vm.StatusText = $"Exported template CSV to {file.Name}";
+        }
+        catch (Exception ex)
+        {
+            vm.StatusText = $"Could not export CSV: {ex.Message}";
+        }
+    }
+
+    private async void OnExportViewerPng(object? sender, RoutedEventArgs e)
+    {
+        TopLevel? top = TopLevel.GetTopLevel(this);
+        if (top is null || ViewModel is not { } vm)
+        {
+            return;
+        }
+
+        string suggested = string.IsNullOrWhiteSpace(vm.DocumentName)
+            ? "label.png"
+            : System.IO.Path.ChangeExtension(vm.DocumentName, ".png");
+
+        IStorageFile? file = await top.StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
+        {
+            Title = "Export rendered label as PNG",
+            SuggestedFileName = suggested,
+            DefaultExtension = "png",
+            FileTypeChoices =
+            [
+                new FilePickerFileType("PNG image") { Patterns = ["*.png"] },
+            ],
+        });
+
+        if (file is null)
+        {
+            return;
+        }
+
+        try
+        {
+            byte[] png = await vm.RenderExportPngAsync();
+            if (png.Length == 0)
+            {
+                vm.StatusText = "Nothing to export: preview rendered no image.";
+                return;
+            }
+
+            await using System.IO.Stream stream = await file.OpenWriteAsync();
+            await stream.WriteAsync(png);
+            await stream.FlushAsync();
+            vm.StatusText = $"Exported {file.Name}";
+        }
+        catch (Exception ex)
+        {
+            vm.StatusText = $"Could not export PNG: {ex.Message}";
+        }
+    }
+
+    private async void OnExportViewerPdf(object? sender, RoutedEventArgs e)
+    {
+        TopLevel? top = TopLevel.GetTopLevel(this);
+        if (top is null || ViewModel is not { } vm)
+        {
+            return;
+        }
+
+        string suggested = string.IsNullOrWhiteSpace(vm.DocumentName)
+            ? "label.pdf"
+            : System.IO.Path.ChangeExtension(vm.DocumentName, ".pdf");
+
+        IStorageFile? file = await top.StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
+        {
+            Title = "Export rendered label as PDF",
+            SuggestedFileName = suggested,
+            DefaultExtension = "pdf",
+            FileTypeChoices =
+            [
+                new FilePickerFileType("PDF document") { Patterns = ["*.pdf"] },
+            ],
+        });
+
+        if (file is null)
+        {
+            return;
+        }
+
+        try
+        {
+            byte[] pdf = await vm.RenderExportPdfAsync();
+            if (pdf.Length == 0)
+            {
+                vm.StatusText = "Nothing to export: preview rendered no image.";
+                return;
+            }
+
+            await using System.IO.Stream stream = await file.OpenWriteAsync();
+            await stream.WriteAsync(pdf);
+            await stream.FlushAsync();
+            vm.StatusText = $"Exported {file.Name}";
+        }
+        catch (Exception ex)
+        {
+            vm.StatusText = $"Could not export PDF: {ex.Message}";
+        }
+    }
+
     private void ApplyZoom()
     {
         _zoom = Math.Clamp(_zoom, MinZoom, MaxZoom);
@@ -542,6 +812,17 @@ public partial class ViewerView : UserControl
         {
             case Key.O:
                 OnOpenFile(sender, e);
+                e.Handled = true;
+                break;
+            case Key.S:
+                if (e.KeyModifiers.HasFlag(KeyModifiers.Shift))
+                {
+                    OnSaveFileAs(sender, e);
+                }
+                else
+                {
+                    OnSaveFile(sender, e);
+                }
                 e.Handled = true;
                 break;
             case Key.D0 or Key.NumPad0:

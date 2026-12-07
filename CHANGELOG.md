@@ -49,6 +49,12 @@ User-visible changes on `main` since `v0.3.0`, updated through 2026-12-07.
 - Added offline ZPL command (`^`/`~`), catalog field/macro (`##`), and modifier (`@`) autocomplete
   (`ZplCommandCatalog` + AvaloniaEdit `CompletionWindow`, triggered automatically or with
   `Ctrl+Space`) in the ZPL Viewer.
+- Added ZPL Viewer **Save / Save As** (`Ctrl+S` / `Ctrl+Shift+S`), lossless **Format ZPL**
+  (`ZplFormatter`, single-step undoable in the editor, verified at 0 disagreeing pixels across
+  the full corpus), **Export PNG / PDF** (exact physical size), and **Data > CSV preview**
+  (`Load CSV...`, `Prev`/`Next`, `Export template CSV...`).
+- Added **Export template...** in the Designer **Data > CSV record preview** section to generate a
+  ready-to-edit UTF-8 BOM CSV pre-populated with all label variables and current preview samples.
 
 ### Documentation, screenshots and release workflow
 

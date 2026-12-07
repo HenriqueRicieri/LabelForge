@@ -41,7 +41,8 @@ for history, and [Documentation](docs/README.md) for the full index.
   1-bit dithered images (embedded as `^GF` or deduplicated via `~DG`/`^XG`).
 - **Offline ZPL viewer, virtual printer and diff**: Syntax-highlighted ZPL editor with hover
   command explanations, `^`/`~` command and `##` catalog/modifier autocomplete (`Ctrl+Space`),
-  clickable `Go to line...` diagnostics, live offline rendering via internal
+  one-click lossless ZPL formatting, `Save`/`Save As` (`Ctrl+S`), PNG/PDF export, CSV preview and
+  template CSV export, clickable `Go to line...` diagnostics, live offline rendering via internal
   `LabelForge.ZplEngine`, auto-sizing from `^PW`/`^LL`, multi-label block selector, local
   TCP 9100 Virtual Zebra printer (`~HS`/`~HI` capture list), offline two-label 3-color overlay
   and ZPL diff, one-click `Open in Viewer` / `Edit in Designer`, `File > Import ZPL`, and

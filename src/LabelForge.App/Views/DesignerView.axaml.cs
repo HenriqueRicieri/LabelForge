@@ -430,6 +430,55 @@ public partial class DesignerView : UserControl
         }
     }
 
+    private async void OnExportTemplateCsvClick(object? sender, RoutedEventArgs e)
+    {
+        if (ViewModel is not { } vm || TopLevel.GetTopLevel(this) is not { } topLevel)
+        {
+            return;
+        }
+
+        string csv = LabelForge.Core.Templating.CsvBatchEngine.BuildTemplateCsv(vm.Document);
+        if (string.IsNullOrEmpty(csv))
+        {
+            vm.StatusText = "This label has no template variables to export.";
+            return;
+        }
+
+        string baseName = string.IsNullOrWhiteSpace(vm.DocumentName)
+            ? "label-data"
+            : System.IO.Path.GetFileNameWithoutExtension(vm.DocumentName) + "-data";
+
+        IStorageFile? file = await topLevel.StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
+        {
+            Title = "Export template CSV",
+            SuggestedFileName = baseName + ".csv",
+            DefaultExtension = "csv",
+            FileTypeChoices =
+            [
+                new FilePickerFileType("CSV files") { Patterns = ["*.csv"] },
+                FilePickerFileTypes.All,
+            ],
+        });
+
+        if (file is null)
+        {
+            return;
+        }
+
+        try
+        {
+            byte[] bytes = LabelForge.Core.Templating.CsvBatchEngine.EncodeTemplateCsvUtf8Bom(csv);
+            await using System.IO.Stream stream = await file.OpenWriteAsync();
+            await stream.WriteAsync(bytes);
+            await stream.FlushAsync();
+            vm.StatusText = $"Exported template CSV to {file.Name}";
+        }
+        catch (Exception ex)
+        {
+            vm.StatusText = $"Could not export CSV: {ex.Message}";
+        }
+    }
+
     private void OnCsvIssueRowClick(object? sender, RoutedEventArgs e)
     {
         if (sender is Button { Tag: CsvIssueRowViewModel row } && ViewModel is { } vm)

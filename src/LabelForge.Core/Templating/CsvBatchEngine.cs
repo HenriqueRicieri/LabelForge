@@ -584,4 +584,154 @@ public static class CsvBatchEngine
 
         return new CsvBatchResult(true, sb.ToString(), table.Rows.Count, table.Rows.Count * copies, rowResults, []);
     }
+
+    /// <summary>Builds a ready-to-edit template CSV (header row + 1 sample row) from all
+    /// external variables (and optional script function calls) on <paramref name="document"/>.</summary>
+    public static string BuildTemplateCsv(
+        LabelDocument document,
+        char delimiter = ';',
+        bool includeFunctionCalls = true)
+    {
+        ArgumentNullException.ThrowIfNull(document);
+
+        var columns = new List<string>();
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+        foreach (string name in GetRequiredVariables(document))
+        {
+            if (seen.Add(name))
+            {
+                columns.Add(name);
+            }
+        }
+
+        if (includeFunctionCalls)
+        {
+            foreach (string key in TemplateVariables.DiscoverAllPreviewKeys(document))
+            {
+                if (TemplateScanner.IsFunctionCall(key, document.Markers) && seen.Add(key))
+                {
+                    columns.Add(key);
+                }
+            }
+        }
+
+        if (columns.Count == 0)
+        {
+            return string.Empty;
+        }
+
+        var sampleRow = new List<string>(columns.Count);
+        foreach (string col in columns)
+        {
+            if (document.SampleValues.TryGetValue(col, out string? supplied) && supplied.Length > 0)
+            {
+                sampleRow.Add(supplied);
+            }
+            else if (TemplateScanner.IsFunctionCall(col, document.Markers))
+            {
+                sampleRow.Add(TemplateModifier.DefaultPreviewForFunctionCall(col, document.Markers));
+            }
+            else
+            {
+                sampleRow.Add(TemplateSubstitutor.DefaultSampleValue);
+            }
+        }
+
+        return FormatCsvRows([columns, sampleRow], delimiter);
+    }
+
+    /// <summary>Builds a ready-to-edit template CSV (header row + 1 sample row) from all
+    /// template variables (and optional script function calls) discovered in raw ZPL.</summary>
+    public static string BuildTemplateCsvFromZpl(
+        string zpl,
+        MarkerSyntax? markers = null,
+        char delimiter = ';',
+        bool includeFunctionCalls = true)
+    {
+        ArgumentNullException.ThrowIfNull(zpl);
+        MarkerSyntax syntax = markers ?? MarkerSyntax.Default;
+
+        var columns = new List<string>();
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+        foreach (TemplateSegment seg in TemplateScanner.Scan(zpl, syntax))
+        {
+            if (seg.Kind == TemplateSegmentKind.Variable)
+            {
+                string name = syntax.NameOf(seg.Inner);
+                if (name.Length > 0 && seen.Add(name))
+                {
+                    columns.Add(name);
+                }
+            }
+            else if (includeFunctionCalls && seg.Kind == TemplateSegmentKind.FunctionCall)
+            {
+                string key = TemplateScanner.FunctionCallKey(seg.Inner, syntax);
+                if (key.Length > 0 && seen.Add(key))
+                {
+                    columns.Add(key);
+                }
+            }
+        }
+
+        if (columns.Count == 0)
+        {
+            return string.Empty;
+        }
+
+        var sampleRow = columns
+            .Select(col => TemplateScanner.IsFunctionCall(col, syntax)
+                ? TemplateModifier.DefaultPreviewForFunctionCall(col, syntax)
+                : TemplateSubstitutor.DefaultSampleValue)
+            .ToList();
+
+        return FormatCsvRows([columns, sampleRow], delimiter);
+    }
+
+    /// <summary>Encodes CSV text as UTF-8 with BOM so spreadsheet apps (including pt-BR Excel)
+    /// open accented headers and values cleanly without encoding prompts.</summary>
+    public static byte[] EncodeTemplateCsvUtf8Bom(string csv)
+    {
+        ArgumentNullException.ThrowIfNull(csv);
+        byte[] body = Encoding.UTF8.GetBytes(csv);
+        byte[] result = new byte[3 + body.Length];
+        result[0] = 0xEF;
+        result[1] = 0xBB;
+        result[2] = 0xBF;
+        Buffer.BlockCopy(body, 0, result, 3, body.Length);
+        return result;
+    }
+
+    private static string FormatCsvRows(IReadOnlyList<IReadOnlyList<string>> rows, char delimiter)
+    {
+        var sb = new StringBuilder();
+        foreach (IReadOnlyList<string> row in rows)
+        {
+            for (int i = 0; i < row.Count; i++)
+            {
+                if (i > 0)
+                {
+                    sb.Append(delimiter);
+                }
+
+                string cell = row[i] ?? string.Empty;
+                bool needsQuotes = cell.Contains(delimiter) || cell.Contains('"') || cell.Contains('\n') || cell.Contains('\r');
+                if (needsQuotes)
+                {
+                    sb.Append('"');
+                    sb.Append(cell.Replace("\"", "\"\"", StringComparison.Ordinal));
+                    sb.Append('"');
+                }
+                else
+                {
+                    sb.Append(cell);
+                }
+            }
+
+            sb.Append("\r\n");
+        }
+
+        return sb.ToString();
+    }
 }

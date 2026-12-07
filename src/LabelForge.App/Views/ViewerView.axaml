@@ -142,9 +142,19 @@
         <!-- Editor | Preview -->
         <Grid ColumnDefinitions="*,4,1.4*">
             <Grid Grid.Column="0" RowDefinitions="Auto,*">
-                <Border Padding="8,5" Background="{DynamicResource AppToolbarBackground}"
+                <Border Padding="8,4" Background="{DynamicResource AppToolbarBackground}"
                         BorderBrush="{DynamicResource AppSeparator}" BorderThickness="0,0,0,1">
-                    <TextBlock Text="ZPL source" FontSize="12" FontWeight="SemiBold" />
+                    <DockPanel>
+                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="6">
+                            <Button Name="FormatZplButton" Content="Format" Padding="8,2" FontSize="11"
+                                    Click="OnFormatZpl"
+                                    ToolTip.Tip="Pretty-print minified ZPL into readable lines (Ctrl+Z to undo)" />
+                            <Button Name="SaveZplButton" Content="Save" Padding="8,2" FontSize="11"
+                                    Click="OnSaveFile"
+                                    ToolTip.Tip="Save ZPL file (Ctrl+S; Ctrl+Shift+S for Save As)" />
+                        </StackPanel>
+                        <TextBlock Text="ZPL source" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center" />
+                    </DockPanel>
                 </Border>
                 <aedit:TextEditor Grid.Row="1"
                                   Name="ZplEditor"
@@ -177,6 +187,57 @@
                               IsVisible="{Binding HasMultipleLabels}"
                               MinWidth="100" Margin="0,0,10,4"
                               ToolTip.Tip="This file has several labels; pick one" />
+
+                    <Button Name="ViewerDataButton" Content="{Binding CsvToolbarButtonText}"
+                            Margin="0,0,8,4"
+                            ToolTip.Tip="Preview this ZPL with rows from a CSV file or export a template CSV">
+                        <Button.Flyout>
+                            <Flyout Placement="Bottom">
+                                <StackPanel Spacing="6" Width="280">
+                                    <TextBlock Text="CSV preview data" FontWeight="SemiBold" />
+                                    <TextBlock Text="Preview rows from a CSV file (UTF-8 or CP1252) without changing the ZPL source."
+                                               TextWrapping="Wrap" FontSize="11" Opacity="0.75" />
+                                    <StackPanel Orientation="Horizontal" Spacing="6">
+                                        <Button Content="Load CSV..." Click="OnLoadViewerCsv" Padding="10,4" FontSize="12" />
+                                        <Button Content="Clear" Command="{Binding ClearCsvCommand}"
+                                                IsVisible="{Binding HasCsvLoaded}" Padding="8,4" FontSize="12" />
+                                    </StackPanel>
+                                    <StackPanel IsVisible="{Binding HasCsvLoaded}" Spacing="6">
+                                        <TextBlock Text="{Binding CsvSourceName}" FontSize="11" Opacity="0.7"
+                                                   TextTrimming="CharacterEllipsis" />
+                                        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="6">
+                                            <Button Grid.Column="0" Content="Prev" Command="{Binding PreviousCsvRecordCommand}"
+                                                    IsEnabled="{Binding CanPreviousCsvRecord}" Padding="8,3" FontSize="12" />
+                                            <TextBlock Grid.Column="1" Text="{Binding CsvRecordLabel}"
+                                                       HorizontalAlignment="Center" VerticalAlignment="Center"
+                                                       FontSize="12" FontWeight="SemiBold" />
+                                            <Button Grid.Column="2" Content="Next" Command="{Binding NextCsvRecordCommand}"
+                                                    IsEnabled="{Binding CanNextCsvRecord}" Padding="8,3" FontSize="12" />
+                                        </Grid>
+                                    </StackPanel>
+                                    <Rectangle Height="1" Fill="{DynamicResource AppSeparator}" Margin="0,2" />
+                                    <Button Content="Export template CSV..." Click="OnExportViewerTemplateCsv"
+                                            HorizontalAlignment="Stretch" Padding="8,4" FontSize="12"
+                                            ToolTip.Tip="Generate a ready-to-edit CSV with columns for every ##marker## in this ZPL" />
+                                </StackPanel>
+                            </Flyout>
+                        </Button.Flyout>
+                    </Button>
+
+                    <Button Name="ViewerExportButton" Content="Export..."
+                            Margin="0,0,8,4"
+                            ToolTip.Tip="Export the rendered label as PNG or PDF, or save a copy of the ZPL">
+                        <Button.Flyout>
+                            <Flyout Placement="Bottom">
+                                <StackPanel Spacing="6" Width="210">
+                                    <Button Content="Export PNG..." Click="OnExportViewerPng" HorizontalAlignment="Stretch" />
+                                    <Button Content="Export PDF..." Click="OnExportViewerPdf" HorizontalAlignment="Stretch" />
+                                    <Rectangle Height="1" Fill="{DynamicResource AppSeparator}" Margin="0,2" />
+                                    <Button Content="Save ZPL As..." Click="OnSaveFileAs" HorizontalAlignment="Stretch" />
+                                </StackPanel>
+                            </Flyout>
+                        </Button.Flyout>
+                    </Button>
 
                     <Button Name="VirtualPrinterButton" Content="{Binding VirtualPrinter.ToolbarButtonText}"
                             Margin="0,0,8,4"

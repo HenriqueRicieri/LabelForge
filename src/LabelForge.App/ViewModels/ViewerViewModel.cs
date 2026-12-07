@@ -179,10 +179,221 @@ public partial class ViewerViewModel : ViewModelBase
     private readonly LabelForge.Core.Printing.PrintLogStore _printLogs;
     private readonly Func<bool> _keepPrintLogZpl;
     private readonly Func<IReadOnlyList<FieldSuggestionItem>>? _fieldCompletions;
+    private CsvTable? _csvTable;
+    private int _csvRecordIndex = -1;
+
+    /// <summary>Full path of the currently opened or saved ZPL file, if any.</summary>
+    public string? OpenedFilePath => _openedFilePath;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasCsvLoaded))]
+    [NotifyPropertyChangedFor(nameof(CsvRecordLabel))]
+    [NotifyPropertyChangedFor(nameof(CsvToolbarButtonText))]
+    [NotifyPropertyChangedFor(nameof(CanPreviousCsvRecord))]
+    [NotifyPropertyChangedFor(nameof(CanNextCsvRecord))]
+    public partial string CsvSourceName { get; set; } = string.Empty;
+
+    public bool HasCsvLoaded => _csvTable is { Rows.Count: > 0 };
+
+    public bool CanPreviousCsvRecord => _csvTable is { Rows.Count: > 0 } && _csvRecordIndex > 0;
+
+    public bool CanNextCsvRecord => _csvTable is { Rows.Count: > 0 } && _csvRecordIndex + 1 < _csvTable.Rows.Count;
+
+    public string CsvRecordLabel => _csvTable is { Rows.Count: > 0 } && _csvRecordIndex >= 0
+        ? $"Record {_csvRecordIndex + 1} / {_csvTable.Rows.Count}"
+        : "No CSV loaded";
+
+    public string CsvToolbarButtonText => _csvTable is { Rows.Count: > 0 } && _csvRecordIndex >= 0
+        ? $"CSV {_csvRecordIndex + 1}/{_csvTable.Rows.Count}"
+        : "Data...";
 
     /// <summary>Catalog field and script macro completions available to the ZPL editor.</summary>
     public IReadOnlyList<FieldSuggestionItem> GetFieldCompletions() =>
         _fieldCompletions?.Invoke() ?? [];
+
+    /// <summary>Loads a CSV file into the Viewer for live template preview without modifying
+    /// the raw ZPL text in the editor.</summary>
+    public bool LoadCsvFile(string path)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(path);
+        try
+        {
+            CsvTable table = CsvTable.LoadFile(path);
+            return ApplyLoadedCsv(table, Path.GetFileName(path));
+        }
+        catch (Exception ex)
+        {
+            StatusText = $"Could not load CSV: {ex.Message}";
+            return false;
+        }
+    }
+
+    /// <summary>Loads CSV text directly into the Viewer (also used by tests and E2E).</summary>
+    public bool LoadCsvText(string csvText, string sourceName = "data.csv")
+    {
+        ArgumentNullException.ThrowIfNull(csvText);
+        try
+        {
+            CsvTable table = CsvTable.Parse(csvText);
+            return ApplyLoadedCsv(table, sourceName);
+        }
+        catch (Exception ex)
+        {
+            StatusText = $"Could not parse CSV: {ex.Message}";
+            return false;
+        }
+    }
+
+    private bool ApplyLoadedCsv(CsvTable table, string sourceName)
+    {
+        if (table.Rows.Count == 0)
+        {
+            StatusText = "CSV contains no data rows.";
+            return false;
+        }
+
+        _csvTable = table;
+        _csvRecordIndex = 0;
+        CsvSourceName = sourceName;
+        NotifyCsvChanged();
+        ScheduleRender();
+        return true;
+    }
+
+    [RelayCommand]
+    private void PreviousCsvRecord()
+    {
+        if (!CanPreviousCsvRecord)
+        {
+            return;
+        }
+
+        _csvRecordIndex--;
+        NotifyCsvChanged();
+        ScheduleRender();
+    }
+
+    [RelayCommand]
+    private void NextCsvRecord()
+    {
+        if (!CanNextCsvRecord)
+        {
+            return;
+        }
+
+        _csvRecordIndex++;
+        NotifyCsvChanged();
+        ScheduleRender();
+    }
+
+    [RelayCommand]
+    private void ClearCsv()
+    {
+        _csvTable = null;
+        _csvRecordIndex = -1;
+        CsvSourceName = string.Empty;
+        NotifyCsvChanged();
+        ScheduleRender();
+    }
+
+    private void NotifyCsvChanged()
+    {
+        OnPropertyChanged(nameof(HasCsvLoaded));
+        OnPropertyChanged(nameof(CsvRecordLabel));
+        OnPropertyChanged(nameof(CsvToolbarButtonText));
+        OnPropertyChanged(nameof(CanPreviousCsvRecord));
+        OnPropertyChanged(nameof(CanNextCsvRecord));
+    }
+
+    /// <summary>Builds a ready-to-edit template CSV from all template markers found in the
+    /// current ZPL source.</summary>
+    public string BuildTemplateCsv(char delimiter = ';') =>
+        CsvBatchEngine.BuildTemplateCsvFromZpl(ZplText ?? string.Empty, delimiter: delimiter);
+
+    /// <summary>Saves the current ZPL editor text to <paramref name="path"/> as UTF-8 (no BOM).</summary>
+    public async Task<bool> SaveFileAsync(string path)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(path);
+        try
+        {
+            await ZplTextFile.WriteFileAsync(path, ZplText ?? string.Empty);
+            _openedFilePath = path;
+            DocumentName = Path.GetFileName(path);
+            EncodingNote = string.Empty;
+            StatusText = $"Saved {DocumentName}";
+            return true;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException
+                                       or System.Security.SecurityException or ArgumentException)
+        {
+            StatusText = $"Could not save {Path.GetFileName(path)}: {ex.Message}";
+            return false;
+        }
+    }
+
+    /// <summary>Substitutes template markers using the active CSV record when loaded, or
+    /// default preview samples otherwise.</summary>
+    public string SubstituteForPreview(string zpl)
+    {
+        IReadOnlyDictionary<string, string>? csv =
+            _csvTable is not null && _csvRecordIndex >= 0 && _csvRecordIndex < _csvTable.Rows.Count
+                ? _csvTable.Rows[_csvRecordIndex].Values
+                : null;
+
+        if (csv is null)
+        {
+            return _substitutor.Substitute(zpl);
+        }
+
+        return _substitutor.Substitute(zpl, inner =>
+        {
+            if (TemplateScanner.IsFunctionCall(inner))
+            {
+                string callKey = TemplateScanner.FunctionCallKey(inner);
+                if (csv.TryGetValue(callKey, out string? callVal))
+                {
+                    return callVal;
+                }
+
+                string shortName = TemplateScanner.FunctionCallShortName(inner);
+                if (shortName.Length > 0 && csv.TryGetValue(shortName, out string? shortVal))
+                {
+                    return shortVal;
+                }
+
+                return null;
+            }
+
+            string name = LabelForge.Core.Model.MarkerSyntax.Default.NameOf(inner);
+            return csv.TryGetValue(name, out string? val) ? val : null;
+        });
+    }
+
+    /// <summary>Renders the currently selected label block as PNG bytes for file export.</summary>
+    public Task<byte[]> RenderExportPngAsync()
+    {
+        string zpl = SubstituteForPreview(ZplText ?? string.Empty);
+        int dpmm = SelectedDensity?.Dpmm ?? 8;
+        double widthMm = (double)WidthMm;
+        double heightMm = (double)HeightMm;
+        int labelIndex = SelectedLabelIndex;
+
+        return Task.Run(() => _renderer.Render(zpl, widthMm, heightMm, dpmm, labelIndex).Png);
+    }
+
+    /// <summary>Renders the currently selected label block as an exact-physical-size PDF.</summary>
+    public async Task<byte[]> RenderExportPdfAsync()
+    {
+        byte[] png = await RenderExportPngAsync();
+        if (png.Length == 0)
+        {
+            return [];
+        }
+
+        double widthMm = (double)WidthMm;
+        double heightMm = (double)HeightMm;
+        return await Task.Run(() => LabelForge.Core.Export.PdfExporter.FromPng(png, widthMm, heightMm));
+    }
 
     /// <summary>Sends what the preview shows: the current ZPL with sample data substituted.</summary>
     [RelayCommand]
@@ -190,7 +401,7 @@ public partial class ViewerViewModel : ViewModelBase
     {
         try
         {
-            string zpl = _substitutor.Substitute(ZplText ?? string.Empty);
+            string zpl = SubstituteForPreview(ZplText ?? string.Empty);
             bool sent = await NetworkPrinter.SendAsync(zpl);
             if (sent)
             {
@@ -339,7 +550,7 @@ public partial class ViewerViewModel : ViewModelBase
             int labelIndex = SelectedLabelIndex;
 
             RenderResult result = await Task.Run(
-                () => _renderer.Render(_substitutor.Substitute(zpl), widthMm, heightMm, dpmm, labelIndex),
+                () => _renderer.Render(SubstituteForPreview(zpl), widthMm, heightMm, dpmm, labelIndex),
                 cts.Token);
 
             if (!cts.IsCancellationRequested)
