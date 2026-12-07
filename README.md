@@ -165,11 +165,12 @@ Headless checks do not establish native display scaling or physical output.
 The optional private corpus adds local cases, so CI and local totals differ.
 See [Project status](docs/STATUS.md) for the dated verification baseline.
 
-## Security, privacy and code signing
+## Security, privacy and release verification
 
 LabelForge runs offline by default with zero telemetry. See [SECURITY.md](SECURITY.md) for the
-vulnerability reporting process, privacy policy, and SignPath Foundation code signing policy, and
-[docs/CODE-SIGNING.md](docs/CODE-SIGNING.md) for release signing setup and verification commands.
+vulnerability reporting process, privacy policy, and release signing policy, and
+[docs/CODE-SIGNING.md](docs/CODE-SIGNING.md) for GitHub Build Provenance Attestation verification,
+checksums, and future Authenticode signing setup.
 
 ## License
 

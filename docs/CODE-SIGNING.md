@@ -1,22 +1,52 @@
-# Windows code signing (SignPath Foundation)
+# Windows code signing and release verification
 
-LabelForge is prepared for free open-source Authenticode signing through
-[SignPath Foundation](https://signpath.org/) and [SignPath.io](https://signpath.io/).
+## Current status
 
-## Eligibility checklist (already satisfied in repo)
+Windows release binaries (`LabelForge.App.exe`, `LabelForge.Mcp.exe`, and
+`LabelForge-win-Setup.exe`) are currently **unsigned**. Windows SmartScreen may show an
+"Unknown publisher" prompt on first run until Authenticode signing is enabled.
+
+The initial [SignPath Foundation](https://signpath.org/) open-source application was declined on
+2026-12-07 because the project is still early in public adoption (community signals such as stars,
+forks, and independent external references), with an open invitation to reapply once public
+visibility grows.
+
+## Verifying current unsigned releases
+
+Every release built by `.github/workflows/release.yml` runs on GitHub-hosted `windows-latest`
+runners and publishes two verifiable integrity artifacts:
+
+1. **GitHub Build Provenance Attestation** (`actions/attest-build-provenance@v4`): proves that the
+   exact downloaded file was produced by `.github/workflows/release.yml` in this repository. Verify
+   with the GitHub CLI (`gh`):
+
+   ```powershell
+   gh attestation verify LabelForge-win-Setup.exe --owner HenriqueRicieri
+   gh attestation verify LabelForge-win-Portable.zip --owner HenriqueRicieri
+   ```
+
+2. **SHA-256 checksums** (`SHA256SUMS.txt`): compare locally with PowerShell:
+
+   ```powershell
+   Get-FileHash LabelForge-win-Setup.exe -Algorithm SHA256
+   ```
+
+## Readiness checklist for future Authenticode signing
+
+The repository already satisfies standard open-source code signing requirements:
 
 - **OSI-approved license**: MIT License (`LICENSE`), no dual-licensing and no proprietary code.
   `SixLabors.ImageSharp` was removed in `v0.8.0` (`docs/adr/0001-renderer-independence.md`).
 - **Published security, signing, and privacy policies**: `SECURITY.md` at repository root,
   linked from `README.md`.
 - **GitHub-hosted reproducible release pipeline**: `.github/workflows/release.yml` runs on
-  `windows-latest` with `-warnaserror`, full unit tests, native QA self-check, and bundled
-  notice verification (`check-third-party-notices.ps1` and `check-velopack-notices.ps1`).
+  `windows-latest` with `-warnaserror`, full unit tests, native QA self-check, bundled notice
+  verification (`check-third-party-notices.ps1` and `check-velopack-notices.ps1`), and GitHub
+  Build Provenance Attestations.
 - **Public releases**: Automated GitHub Releases published from `v*` tags on `main`
-  (`v0.5.0`, `v0.6.0`, `v0.7.0`, `v0.8.0`, `v0.9.0`), with the SignPath Foundation notice
-  embedded in generated GitHub Release notes.
+  (`v0.5.0`, `v0.6.0`, `v0.7.0`, `v0.8.0`, `v0.9.0`).
 
-## SignPath onboarding steps
+## SignPath onboarding steps (when eligible)
 
 1. Apply for the open-source program at https://signpath.org/ using the repository URL
    `https://github.com/HenriqueRicieri/LabelForge` and referencing `SECURITY.md`.

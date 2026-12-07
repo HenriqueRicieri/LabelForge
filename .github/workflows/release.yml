@@ -12,12 +12,16 @@ on:
         type: string
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   pack-windows:
     runs-on: windows-latest
     timeout-minutes: 30
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
 
     steps:
       - name: Checkout
@@ -217,6 +221,11 @@ jobs:
           [System.IO.File]::WriteAllLines($sumsPath, $lines, [System.Text.UTF8Encoding]::new($false))
           Get-Content -LiteralPath $sumsPath
 
+      - name: Attest build provenance
+        uses: actions/attest-build-provenance@v4
+        with:
+          subject-path: 'artifacts/release-out/*'
+
       - name: Upload packaged build artifacts
         uses: actions/upload-artifact@v4
         with:
@@ -234,9 +243,9 @@ jobs:
           $tag = $env:GITHUB_REF_NAME
           $assets = Get-ChildItem -LiteralPath 'artifacts/release-out' -File | Select-Object -ExpandProperty FullName
           if ('${{ steps.signpath.outputs.enabled }}' -eq 'true') {
-            $signingNote = "## Code signing`n`nFree code signing provided by [SignPath.io](https://signpath.io/), certificate by [SignPath Foundation](https://signpath.org/). See [SECURITY.md](https://github.com/HenriqueRicieri/LabelForge/blob/main/SECURITY.md) for the signing policy and [docs/CODE-SIGNING.md](https://github.com/HenriqueRicieri/LabelForge/blob/main/docs/CODE-SIGNING.md) for verification commands."
+            $signingNote = "## Verification and code signing`n`nFree code signing provided by [SignPath.io](https://signpath.io/), certificate by [SignPath Foundation](https://signpath.org/). Release assets also include GitHub Build Provenance Attestations and ``SHA256SUMS.txt``. See [SECURITY.md](https://github.com/HenriqueRicieri/LabelForge/blob/main/SECURITY.md) for the signing policy and [docs/CODE-SIGNING.md](https://github.com/HenriqueRicieri/LabelForge/blob/main/docs/CODE-SIGNING.md) for verification commands."
           } else {
-            $signingNote = "## Code signing`n`nWindows release binaries are currently unsigned while [SignPath Foundation](https://signpath.org/) open-source code signing onboarding is in progress (free code signing will be provided by [SignPath.io](https://signpath.io/), certificate by [SignPath Foundation](https://signpath.org/)). Verify downloaded files against ``SHA256SUMS.txt`` and see [SECURITY.md](https://github.com/HenriqueRicieri/LabelForge/blob/main/SECURITY.md) and [docs/CODE-SIGNING.md](https://github.com/HenriqueRicieri/LabelForge/blob/main/docs/CODE-SIGNING.md) for details."
+            $signingNote = "## Verification and code signing`n`nWindows release binaries are currently unsigned (Windows SmartScreen may prompt on first run). Every release asset is built on GitHub-hosted runners with a GitHub Build Provenance Attestation and ``SHA256SUMS.txt``. Verify downloaded files with ``gh attestation verify <file> --owner HenriqueRicieri`` or against ``SHA256SUMS.txt``. See [SECURITY.md](https://github.com/HenriqueRicieri/LabelForge/blob/main/SECURITY.md) and [docs/CODE-SIGNING.md](https://github.com/HenriqueRicieri/LabelForge/blob/main/docs/CODE-SIGNING.md) for details."
           }
           $args = @('release', 'create', $tag, '--title', "LabelForge $tag", '--notes', $signingNote, '--generate-notes')
           if ('${{ steps.version.outputs.is_prerelease }}' -eq 'true') {

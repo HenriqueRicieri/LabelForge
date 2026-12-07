@@ -20,25 +20,34 @@ Include reproduction steps, affected version or commit hash, and any synthetic Z
 sample that demonstrates the issue. Do not attach confidential customer labels or real production
 barcodes.
 
-## Code signing policy
+## Release verification and code signing policy
 
-Free code signing is provided by [SignPath.io](https://signpath.io/), with certificates issued
-by the [SignPath Foundation](https://signpath.org/) open-source program (pending approval and
-onboarding).
+Windows release binaries (`LabelForge.App.exe`, `LabelForge.Mcp.exe`, and
+`LabelForge-win-Setup.exe`) are currently **unsigned** (Windows SmartScreen may display an
+"Unknown publisher" prompt on first run). Every release ships with `SHA256SUMS.txt` and GitHub
+Build Provenance Attestations generated on GitHub-hosted runners so downloaded artifacts can be
+verified back to the exact workflow run and source commit (`docs/CODE-SIGNING.md`).
+
+Authenticode signing hooks are prepared in `.github/workflows/release.yml` for future activation
+once the project qualifies for free open-source code signing (such as SignPath Foundation after
+broader public adoption) or adopts another trusted signing channel.
 
 ### Team roles
 
 - **Authors / Committers**: Repository maintainer (`HenriqueRicieri`) and contributors whose
   pull requests are reviewed and merged into `main`.
 - **Reviewers / Approvers**: Repository maintainer (`HenriqueRicieri`), who reviews release
-  commits, tags, and SignPath signing requests.
+  commits, tags, and release signing requests when enabled.
 
 ### Build and signing provenance
 
-- Signed Windows release binaries (`LabelForge.App.exe`, `LabelForge.Mcp.exe`, and
+- Published Windows release binaries (`LabelForge.App.exe`, `LabelForge.Mcp.exe`, and
   `LabelForge-win-Setup.exe`) are built exclusively on GitHub-hosted `windows-latest` runners
   by `.github/workflows/release.yml` from version tags (`v*`) on `main`.
-- Self-hosted runners and local developer machines are never used to produce signed releases.
+- Self-hosted runners and local developer machines are never used to produce published or signed
+  releases.
+- Every release publishes `SHA256SUMS.txt` and SLSA GitHub Build Provenance Attestations
+  (`actions/attest-build-provenance`) covering all packaged release assets.
 - Third-party dependency licenses and bundled binary manifests are verified automatically in the
   same build workflow before packaging (`scripts/check-third-party-notices.ps1` and
   `scripts/check-velopack-notices.ps1`).

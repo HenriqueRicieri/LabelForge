@@ -1,6 +1,6 @@
 # Roadmap
 
-Updated 2026-12-06 against `main` (latest published GitHub Release: `v0.9.0`).
+Updated 2026-12-07 against `main` (latest published GitHub Release: `v0.9.0`).
 
 Milestones 1 through 5 are implemented and published on GitHub Releases (`v0.5.0`, `v0.6.0`,
 `v0.7.0`, `v0.8.0` and `v0.9.0`), including automated Windows packaging via Velopack and the
@@ -54,15 +54,15 @@ Ordered chronologically as implemented and published on GitHub Releases.
 ### Milestone 5: `v0.8.0` / `v0.9.0` (Renderer independence, live AI, in-app assistant and signing prep)
 
 - **Renderer independence behind `IZplRenderer` (done):** replaced the transitive `BinaryKits.Zpl.*` / `SixLabors.ImageSharp` NuGet packages with an internal MIT-derived SkiaSharp-backed engine (`src/LabelForge.ZplEngine`), removing `SixLabors.ImageSharp` and all six NuGet audit suppressions in `Directory.Build.props` (see [ADR 0001](adr/0001-renderer-independence.md)). Follow-up engine fidelity fixes cover white `^GE`/`^FR ^GE`, 1-dot `^GD`, rectangular `^BX` with full GS1 mid-payload FNC1, `^B2 e=Y`, `^FB` line cap and justification, comment-tolerant `^XA`/`^XZ` block boundaries, and bare `~` parameter preservation.
-- **Windows code signing (`J12`, repo prepared and application submitted; awaiting SignPath Foundation onboarding):** added `SECURITY.md` (signing and privacy policies), `docs/CODE-SIGNING.md`, split `-SkipPack`/`-SkipPublish` support in `scripts/pack-windows.ps1`, and opt-in SignPath signing, Authenticode verification and release-body notice in `.github/workflows/release.yml`. Remaining step: configure the SignPath GitHub App and repository secrets once approved.
+- **Windows code signing and release verification (`J12`, pipeline prepared; Authenticode signing deferred pending public adoption):** added `SECURITY.md`, `docs/CODE-SIGNING.md`, split `-SkipPack`/`-SkipPublish` support in `scripts/pack-windows.ps1`, GitHub Build Provenance Attestations (`actions/attest-build-provenance@v4`) on all release assets, and opt-in SignPath signing + Authenticode verification hooks in `.github/workflows/release.yml`. SignPath Foundation declined the initial application on 2026-12-07 due to early-stage public visibility and invited reapplication once broader community adoption is established.
 - **Live AI bridge (done):** current-user-only named-pipe host in Designer (`Tools > Allow AI control`, clickable `AI connected` status badge, single-step undo on `apply_ops`, gesture-busy and document-epoch guards), `LabelForge.Mcp --attach` with 8 live tools alongside the 15 headless tools, and the `ai-bridge` E2E scenario in CI.
 - **Photo-to-label reconstruction (`AI30`, done):** `PhotoLabelComparison` in Core (EXIF uprighting, normalized crop, projection-variance auto-deskew, Sauvola adaptive thresholding for uneven lighting, `RenderComparison` ink-box edge diff, side-by-side + 50% blend overlay PNGs, and offline ZXing multi-barcode decoding), exposed via `compare_with_image` and the `photo-to-label` MCP prompt (with dithered `ImageElement` fallback), verified across 5 synthetic degraded-photo evals (25/25 total).
 - **Opt-in in-app assistant (`AI20`-`AI21`, done):** provider-agnostic `IAiChatClient` (Anthropic with prompt caching + OpenAI-compatible) behind an opt-in **Assistant** inspector tab, Windows DPAPI encrypted API key store, live payload disclosure with sample values redacted by default, before/after thumbnail proposals applied in 1 undo step, and offline fake-client unit + E2E (`ai-assistant`) coverage in CI.
 
 ### Toward `v1.0.0`
 
-- **Activate SignPath Foundation Windows code signing (`J12`):** connect the SignPath GitHub App and repository secrets after approval so `LabelForge.App.exe`, `LabelForge.Mcp.exe` and `LabelForge-win-Setup.exe` ship with verified Authenticode signatures.
-- **Final Windows installer verification:** clean-profile Windows installation and uninstall/reinstall smoke pass on the signed `v1.0.0` package.
+- **Windows distribution and code signing (`J12`):** publish through trusted distribution channels (such as WinGet and/or Microsoft Store MSIX, where Microsoft signs Store packages at no cost) and reapply to SignPath Foundation once LabelForge gains broader public adoption so direct GitHub Release `.exe` assets also ship with Authenticode signatures.
+- **Final Windows installer verification:** clean-profile Windows installation and uninstall/reinstall smoke pass on the `v1.0.0` release candidate.
 - **Engine and UX polish:** continue closing real-world ZPL rendering/import edge cases and desktop rough edges surfaced during day-to-day template work.
 
 ## Later, when a workflow requires it

@@ -1,6 +1,6 @@
 # Project status
 
-Updated 2026-12-06. Milestones 1 (`v0.4.0`), 2 (`v0.5.0`), 3 (`v0.6.0`), 4 (`v0.7.0`), and
+Updated 2026-12-07. Milestones 1 (`v0.4.0`), 2 (`v0.5.0`), 3 (`v0.6.0`), 4 (`v0.7.0`), and
 Milestone 5 (`v0.8.0` and `v0.9.0`) are implemented on `main`, published on GitHub Releases,
 and verified by 1,623 Release unit tests (`-warnaserror`), 25/25 deterministic evals, and
 eleven CI jobs (including `ai-bridge` and `ai-assistant`).
@@ -23,7 +23,7 @@ Velopack GitHub Releases are implemented and tested.
 | Viewer and import | Offline live preview via `LabelForge.ZplEngine`, selected-label sizing, multiple `^XA` blocks, classified diagnostics with clickable line navigation, ZPL command hover explanations, local TCP 9100 Virtual Zebra printer capture, offline two-label 3-color overlay and ZPL diff, one-click Edit in Designer, embedded graphic import and magnified recalls |
 | Output and CLI | TCP 9100 with status (`~HS`) and identity (`~HI`) readback, Windows RAW spooler, per-job `Test print` draft stamp, rotating local `File > Print Log...` with SHA-256 and Reprint, print job settings, label ZPL, exact print-job ZPL, PNG, exact-size PDF and headless CLI `print`/`export` |
 | AI and MCP | Headless offline `LabelForge.Mcp` stdio server (15 tools including `compare_with_image` photo-to-label, 3 guides, 5 prompts, `--root` confinement, zero printing), opt-in `--attach` current-user-only named-pipe live bridge (8 live tools, 1-undo apply), `Help > Connect an AI assistant...`, and opt-in in-app **Assistant** tab with Windows DPAPI key storage and before/after 1-undo proposals |
-| App and packaging | `.lfl` files and association, recent files, theme-aware crash recovery, local rotating crash logs (`Help > Copy Diagnostic Info`, `Help > Open Logs Folder`), light/dark themes, Help > About, silent daily startup update checks, SignPath Foundation signing policy/workflow hooks, automated `.github/workflows/release.yml` and self-contained win-x64 Velopack packaging |
+| App and packaging | `.lfl` files and association, recent files, theme-aware crash recovery, local rotating crash logs (`Help > Copy Diagnostic Info`, `Help > Open Logs Folder`), light/dark themes, Help > About, silent daily startup update checks, GitHub Build Provenance Attestations, opt-in Authenticode signing workflow hooks, automated `.github/workflows/release.yml` and self-contained win-x64 Velopack packaging |
 
 See the [Feature reference](FEATURES.md) for detailed behavior and [CHANGELOG.md](../CHANGELOG.md)
 for release history.
@@ -55,6 +55,6 @@ ruler guide gestures, save/reopen and exports. Full native/package evidence live
 - **No physical printer validation:** Real printer and barcode-scanner checks are outside the current plan because hardware is unavailable locally. Network sends confirm byte delivery, and offline ZXing decode confirms bitmap readability and payload structure, not thermal print contrast/ANSI grade.
 - **Renderer and font limits:** Font 0 uses a pinned preview substitute (Roboto Condensed). Bitmap fonts B/E/F/G/H use monospace approximations, and `^FC` printer-clock placeholders render literally offline because there is no printer RTC. Auto character width is an estimate; the printer chooses its default when width is omitted.
 - **Partial ZPL import:** Import covers the supported document model. Downloaded fonts, stored formats (`^DF`/`^XF`) and resources held only in printer memory cannot be recovered from a source file.
-- **Unsigned Windows binaries (pending `J12`):** Windows releases are currently unsigned while SignPath Foundation open-source code signing onboarding is pending approval; clean-profile install and uninstall/reinstall verification will run on the signed `v1.0.0` release.
+- **Unsigned Windows binaries (`J12` deferred pending public adoption):** Windows releases are currently unsigned (SmartScreen may prompt on first run), with `SHA256SUMS.txt` and GitHub Build Provenance Attestations (`gh attestation verify`) provided on every release. SignPath Foundation declined the initial open-source application on 2026-12-07 due to early-stage public visibility and invited reapplication once community adoption grows.
 
 See [Roadmap](ROADMAP.md) for upcoming work and completion criteria.
