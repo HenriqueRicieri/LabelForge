@@ -1,10 +1,13 @@
 # Changelog
 
-User-visible changes on `main` since `v0.3.0`, updated through 2026-12-07.
+User-visible changes on `main` since `v0.3.0`, updated through 2026-12-14.
 
 ## Unreleased
 
 ### Designer UI
+
+- Kept the Elements list linked to restored fields after undo and redo. Selecting
+  another field keeps its generated ZPL highlighted even when values repeat.
 
 - Aligned all creation rail tools (`Text`, `Shapes`, `Line`, `Barcode`, `QR code`, `Image`) on a
   single vertical center axis with a balanced `SplitButton` template and subtle dropdown chevrons

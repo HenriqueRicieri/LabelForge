@@ -84,6 +84,7 @@ Build the harness separately and run the relevant scenarios:
 ```powershell
 dotnet build tools/LabelForge.E2E --configuration Release
 dotnet run --project tools/LabelForge.E2E --no-build --configuration Release -- ui-layout
+dotnet run --project tools/LabelForge.E2E --no-build --configuration Release -- hybrid
 dotnet run --project tools/LabelForge.E2E --no-build --configuration Release -- recovery-ui
 dotnet run --project tools/LabelForge.E2E --no-build --configuration Release -- transform-gestures
 dotnet run --project tools/LabelForge.E2E --no-build --configuration Release -- cm-units
@@ -93,6 +94,13 @@ dotnet run --project tools/LabelForge.E2E --no-build --configuration Release -- 
 dotnet run --project tools/LabelForge.E2E --no-build --configuration Release -- designer synthetic
 dotnet run --project tools/LabelForge.E2E --no-build --configuration Release -- designer dark synthetic
 ```
+
+The experimental Designer layout uses the same document and commands. Set
+`LABELFORGE_HYBRID=1` in the app process environment to try it. Restart without
+the variable to restore the default layout. The split view puts Elements on the
+left and generated ZPL below the canvas. Use **View > Stack panels on the right**
+to move Elements back to the inspector. The harness enables the layout only for
+the `hybrid` scenario.
 
 CI runs eight UI jobs alongside build-and-test. The recovery contrast checks are
 included in ui-layout; recovery-ui runs just those six checks. The workflow runs on pushes

@@ -129,6 +129,31 @@
             <Setter Property="BorderBrush" Value="#2563EB" />
             <Setter Property="Foreground" Value="{DynamicResource ToggleButtonForeground}" />
         </Style>
+        <Style Selector="Grid.hybrid Button.tool, Grid.hybrid SplitButton.tool">
+            <Setter Property="Width" Value="64" />
+            <Setter Property="Height" Value="41" />
+        </Style>
+        <Style Selector="Grid.hybrid SplitButton.tool /template/ Button#PART_PrimaryButton">
+            <Setter Property="Padding" Value="2,0,0,0" />
+        </Style>
+        <Style Selector="Grid.hybrid ListBox#ElementsList ListBoxItem">
+            <Setter Property="Padding" Value="4,0" />
+            <Setter Property="MinHeight" Value="30" />
+        </Style>
+        <Style Selector="Grid.hybrid ListBox#ElementsList ListBoxItem:selected /template/ ContentPresenter">
+            <Setter Property="Background" Value="#302563EB" />
+        </Style>
+        <Style Selector="Grid.hybrid ListBox#ElementsList CheckBox">
+            <Setter Property="MinHeight" Value="28" />
+            <Setter Property="Padding" Value="0" />
+        </Style>
+        <Style Selector="Grid.hybrid Expander#ZplPanel">
+            <Setter Property="Padding" Value="4" />
+        </Style>
+        <Style Selector="Grid.hybrid Expander#ZplPanel /template/ ToggleButton">
+            <Setter Property="MinHeight" Value="30" />
+            <Setter Property="Padding" Value="8,2" />
+        </Style>
         <Style Selector="ListBox#ElementsList ListBoxItem">
             <Setter Property="HorizontalContentAlignment" Value="Stretch" />
         </Style>
@@ -698,6 +723,8 @@
                         <MenuItem Header="{loc:T Menu.Edit.Delete}" Command="{Binding DeleteSelectedCommand}" InputGesture="Delete" />
                     </MenuItem>
                     <MenuItem Name="ViewOptionsMenu" Header="{loc:T Menu.View}">
+                        <MenuItem Name="StackPanelsMenu" Header="{loc:T Menu.View.StackPanels}" IsVisible="False"
+                                  ToggleType="CheckBox" Click="OnStackPanels" />
                         <MenuItem Name="QuietZonesMenu" Header="{loc:T Menu.View.QuietZones}" ToggleType="CheckBox" IsChecked="{Binding CheckQuietZones, Mode=TwoWay}" />
                         <MenuItem x:Name="GridMenu" Header="{loc:T Menu.View.Grid}" />
                         <MenuItem Name="PrinterDotGridMenu" Header="{loc:T Menu.View.PrinterDotGrid}" ToggleType="CheckBox"
@@ -928,6 +955,9 @@
             <GridSplitter Name="InspectorSplitter" Grid.Column="2" Width="4" HorizontalAlignment="Stretch"
                           ResizeDirection="Columns" ResizeBehavior="PreviousAndNext"
                           Background="{DynamicResource AppSeparator}" />
+        <Border Name="OutlineDock" IsVisible="False" Margin="72,0,0,0"
+                Background="{DynamicResource AppPanelBackground}"
+                BorderBrush="{DynamicResource AppSeparator}" BorderThickness="0,0,1,0" />
         <!-- Creation tools -->
         <Border Name="CreationRail" Grid.Column="0" Background="{DynamicResource AppToolbarBackground}" Width="88" Padding="6,10">
             <ScrollViewer Name="CreationScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
@@ -1075,7 +1105,7 @@
 
         <views:DesignerInspector Name="InspectorPane" x:FieldModifier="public" Grid.Column="3" />
         </Grid>
-        <Grid Grid.Row="5" RowDefinitions="Auto,Auto">
+        <Grid Name="BottomRegion" Grid.Row="5" RowDefinitions="Auto,Auto">
         <!-- Generated ZPL -->
         <views:DesignerSource Name="SourcePane" x:FieldModifier="public" Grid.Row="0" />
 

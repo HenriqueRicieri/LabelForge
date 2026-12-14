@@ -750,6 +750,9 @@
   <data name="Inspector.Tab.Data" xml:space="preserve">
     <value>Dados</value>
   </data>
+  <data name="Menu.View.StackPanels" xml:space="preserve">
+    <value>Empilhar painéis à direita</value>
+  </data>
   <data name="Inspector.Tab.Elements" xml:space="preserve">
     <value>Elementos</value>
   </data>

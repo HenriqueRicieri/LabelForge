@@ -12,6 +12,24 @@ public partial class DesignerOutline : UserControl
 {
     public DesignerOutline() => InitializeComponent();
 
+    internal void UseSidebarLayout()
+    {
+        var grid = (Grid)Content!;
+        grid.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
+        OutlineActions.LastChildFill = false;
+        OutlineActions.Children.Remove(OutlineTitle);
+        OutlineTitle.Opacity = 1;
+        OutlineTitle.FontWeight = Avalonia.Media.FontWeight.SemiBold;
+        OutlineTitle.Margin = new Thickness(4, 6, 4, 8);
+        grid.Children.Add(OutlineTitle);
+        Grid.SetRow(OutlineActions, 4);
+
+        SearchRow.RowDefinitions = new RowDefinitions("Auto,Auto");
+        Grid.SetColumn(SearchStatus, 0);
+        Grid.SetRow(SearchStatus, 1);
+        Grid.SetColumnSpan(SearchStatus, 3);
+    }
+
     internal DesignerView Host { private get; set; } = null!;
 
     private void OnEditSelectedField(object? sender, RoutedEventArgs e) => Host.OnEditSelectedField(sender, e);

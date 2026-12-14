@@ -9,7 +9,7 @@
     x:DataType="vm:DesignerViewModel">
 
     <Grid RowDefinitions="Auto,Auto,Auto,*" Margin="8,4,8,4">
-        <DockPanel Margin="4,2,0,2">
+        <DockPanel Name="OutlineActions" Margin="4,2,0,2">
             <Button Name="EditSelectedButton" DockPanel.Dock="Right" Content="{loc:T Common.Edit}"
                     Padding="8,2" FontSize="11" IsEnabled="{Binding IsSingleSelection}"
                     Click="OnEditSelectedField" ToolTip.Tip="{loc:T Elements.Edit.Tip}" />
@@ -21,16 +21,16 @@
                     Padding="6,2" FontSize="11" Margin="0,0,4,0"
                     IsEnabled="{Binding HasQuickContent}" Click="OnPreviousQuickField"
                     ToolTip.Tip="{loc:T Elements.Prev.Tip}" />
-            <TextBlock Text="{Binding OutlineHeader}" Opacity="0.65"
+            <TextBlock Name="OutlineTitle" Text="{Binding OutlineHeader}" Opacity="0.65"
                        VerticalAlignment="Center" />
         </DockPanel>
-        <Grid Grid.Row="1" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="4" Margin="0,0,0,4">
+        <Grid Name="SearchRow" Grid.Row="1" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="4" Margin="0,0,0,4">
             <TextBox Name="OutlineFindBox" Text="{Binding OutlineFindText, Mode=TwoWay}"
                      PlaceholderText="{loc:T Elements.FindPlaceholder}" FontSize="12"
                      ToolTip.Tip="{loc:T Elements.FindTip}"
                      TextChanged="OnOutlineFindTextChanged" KeyDown="OnOutlineFindKeyDown"
                      AutomationProperties.Name="{loc:T Elements.FindA11y}" />
-            <TextBlock Grid.Column="1" Text="{Binding OutlineFindStatus}"
+            <TextBlock Name="SearchStatus" Grid.Column="1" Text="{Binding OutlineFindStatus}"
                        VerticalAlignment="Center" FontSize="11" Opacity="0.65" />
             <Button Name="OutlineFindClearButton" Grid.Column="2" Content="{loc:T Common.Clear}" Padding="5,2" FontSize="11"
                     Click="OnClearOutlineFind" />

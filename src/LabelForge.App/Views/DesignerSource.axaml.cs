@@ -1,6 +1,6 @@
+using System;
 using Avalonia.Controls;
 using LabelForge.App.ViewModels;
-using System;
 
 namespace LabelForge.App.Views;
 
@@ -67,8 +67,9 @@ public partial class DesignerSource : UserControl
 
         int start = Math.Clamp(span.StartOffset, 0, text.Length);
         int end = Math.Clamp(span.EndOffset, start, text.Length);
+        // Moving the caret after setting the range collapses a new selection.
+        ZplText.CaretIndex = start;
         ZplText.SelectionStart = start;
         ZplText.SelectionEnd = end;
-        ZplText.CaretIndex = start;
     }
 }

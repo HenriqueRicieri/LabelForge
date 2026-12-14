@@ -61,7 +61,7 @@ public partial class DesignerView
         Dispatcher.UIThread.Post(() =>
         {
             if (!ReferenceEquals(ViewModel?.SelectedElement, row.Element) ||
-                InspectorPane.InspectorTabs.SelectedIndex != 1 || !OutlinePane.QuickContentEditor.IsEffectivelyVisible)
+                !OutlinePane.QuickContentEditor.IsAttachedToVisualTree() || !OutlinePane.QuickContentEditor.IsEffectivelyVisible)
             {
                 return;
             }

@@ -277,6 +277,8 @@ public partial class DesignerViewModel
 
     partial void OnDocumentChanged(LabelDocument value)
     {
+        // Undo can restore the same IDs and names on new element instances.
+        _outlineSignature = null;
         _previewEpoch++;
         StopGesturePreview();
         _renderCts?.Cancel();
