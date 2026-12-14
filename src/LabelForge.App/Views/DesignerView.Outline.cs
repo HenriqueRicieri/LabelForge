@@ -14,6 +14,8 @@ namespace LabelForge.App.Views;
 
 public partial class DesignerView
 {
+    private DesignerOutline OutlinePane => InspectorPane.OutlinePane;
+
     private Element? _outlineSource;
     private Element? _outlineTarget;
     private LabelDocument? _outlineDocument;
@@ -26,12 +28,12 @@ public partial class DesignerView
 
     private void InitializeOutlineDrag()
     {
-        ElementsList.AddHandler(PointerPressedEvent, OnOutlinePressed, RoutingStrategies.Tunnel);
-        ElementsList.AddHandler(PointerMovedEvent, OnOutlineMoved, RoutingStrategies.Tunnel);
-        ElementsList.AddHandler(PointerReleasedEvent, OnOutlineReleased, RoutingStrategies.Tunnel);
-        ElementsList.PointerCaptureLost += (_, e) =>
+        OutlinePane.ElementsList.AddHandler(PointerPressedEvent, OnOutlinePressed, RoutingStrategies.Tunnel);
+        OutlinePane.ElementsList.AddHandler(PointerMovedEvent, OnOutlineMoved, RoutingStrategies.Tunnel);
+        OutlinePane.ElementsList.AddHandler(PointerReleasedEvent, OnOutlineReleased, RoutingStrategies.Tunnel);
+        OutlinePane.ElementsList.PointerCaptureLost += (_, e) =>
         {
-            if (ReferenceEquals(e.Source, ElementsList)) CancelOutlineDrag();
+            if (ReferenceEquals(e.Source, OutlinePane.ElementsList)) CancelOutlineDrag();
         };
         AddHandler(KeyDownEvent, (_, e) =>
         {
@@ -41,16 +43,16 @@ public partial class DesignerView
         }, RoutingStrategies.Tunnel);
         DataContextChanged += (_, _) => CancelOutlineDrag();
         DetachedFromVisualTree += (_, _) => CancelOutlineDrag();
-        InspectorTabs.SelectionChanged += (_, e) =>
+        InspectorPane.InspectorTabs.SelectionChanged += (_, e) =>
         {
-            if (ReferenceEquals(e.Source, InspectorTabs)) CancelOutlineDrag();
+            if (ReferenceEquals(e.Source, InspectorPane.InspectorTabs)) CancelOutlineDrag();
         };
     }
 
     private void OnOutlinePressed(object? sender, PointerPressedEventArgs e)
     {
         CancelOutlineDrag();
-        if (!e.GetCurrentPoint(ElementsList).Properties.IsLeftButtonPressed || ViewModel is not { } vm ||
+        if (!e.GetCurrentPoint(OutlinePane.ElementsList).Properties.IsLeftButtonPressed || ViewModel is not { } vm ||
             e.Source is not Visual visual) return;
         var ancestors = visual.GetSelfAndVisualAncestors().ToList();
         if (ancestors.OfType<CheckBox>().Any()) return;
@@ -59,25 +61,25 @@ public partial class DesignerView
         _outlineSource = item.Element;
         _outlineDocument = vm.Document;
         _outlinePointer = e.Pointer;
-        _outlinePress = e.GetPosition(ElementsList);
+        _outlinePress = e.GetPosition(OutlinePane.ElementsList);
     }
 
     private void OnOutlineMoved(object? sender, PointerEventArgs e)
     {
         if (_outlineSource is null) return;
         if (!ReferenceEquals(ViewModel?.Document, _outlineDocument) ||
-            !e.GetCurrentPoint(ElementsList).Properties.IsLeftButtonPressed)
+            !e.GetCurrentPoint(OutlinePane.ElementsList).Properties.IsLeftButtonPressed)
         {
             CancelOutlineDrag();
             return;
         }
-        _outlinePosition = e.GetPosition(ElementsList);
+        _outlinePosition = e.GetPosition(OutlinePane.ElementsList);
         if (!_outlineDragging)
         {
             double dx = _outlinePosition.X - _outlinePress.X, dy = _outlinePosition.Y - _outlinePress.Y;
             if (dx * dx + dy * dy < 16) return;
             _outlineDragging = true;
-            e.Pointer.Capture(ElementsList);
+            e.Pointer.Capture(OutlinePane.ElementsList);
             _outlineScroll = new DispatcherTimer(TimeSpan.FromMilliseconds(50),
                 DispatcherPriority.Input, (_, _) => ScrollOutline());
             _outlineScroll.Start();
@@ -88,20 +90,20 @@ public partial class DesignerView
 
     private void ScrollOutline()
     {
-        if (!_outlineDragging || !ReferenceEquals(ViewModel?.Document, _outlineDocument) || !ElementsList.IsEffectivelyVisible)
+        if (!_outlineDragging || !ReferenceEquals(ViewModel?.Document, _outlineDocument) || !OutlinePane.ElementsList.IsEffectivelyVisible)
         {
             CancelOutlineDrag();
             return;
         }
-        var viewport = new Rect(ElementsList.Bounds.Size);
+        var viewport = new Rect(OutlinePane.ElementsList.Bounds.Size);
         if (!viewport.Contains(_outlinePosition)) return;
         double delta = _outlinePosition.Y < 24 ? -16 : _outlinePosition.Y > viewport.Height - 24 ? 16 : 0;
-        var scroll = ElementsList.GetVisualDescendants().OfType<ScrollViewer>().FirstOrDefault();
+        var scroll = OutlinePane.ElementsList.GetVisualDescendants().OfType<ScrollViewer>().FirstOrDefault();
         if (delta != 0 && scroll is not null)
         {
             scroll.Offset = new Vector(scroll.Offset.X, Math.Clamp(scroll.Offset.Y + delta, 0,
                 Math.Max(0, scroll.Extent.Height - scroll.Viewport.Height)));
-            ElementsList.UpdateLayout();
+            OutlinePane.ElementsList.UpdateLayout();
         }
         UpdateOutlineTarget();
     }
@@ -109,12 +111,12 @@ public partial class DesignerView
     private void UpdateOutlineTarget()
     {
         _outlineTarget = null;
-        OutlineDropMarker.IsVisible = false;
+        OutlinePane.OutlineDropMarker.IsVisible = false;
         if (!_outlineDragging || _outlineSource is null || ViewModel is not { } vm ||
-            !new Rect(ElementsList.Bounds.Size).Contains(_outlinePosition)) return;
-        var rows = ElementsList.GetVisualDescendants().OfType<ListBoxItem>()
+            !new Rect(OutlinePane.ElementsList.Bounds.Size).Contains(_outlinePosition)) return;
+        var rows = OutlinePane.ElementsList.GetVisualDescendants().OfType<ListBoxItem>()
             .Where(r => r.IsVisible && r.DataContext is ElementOutlineViewModel)
-            .Select(r => (Row: r, At: r.TranslatePoint(default, ElementsList)))
+            .Select(r => (Row: r, At: r.TranslatePoint(default, OutlinePane.ElementsList)))
             .Where(r => r.At is not null).OrderBy(r => r.At!.Value.Y).ToList();
         if (rows.Count == 0) return;
         var hit = rows.FirstOrDefault(r => _outlinePosition.Y < r.At!.Value.Y + r.Row.Bounds.Height);
@@ -127,8 +129,8 @@ public partial class DesignerView
         double line = _outlineInFront ? groupRows.Min(r => r.At!.Value.Y)
             : groupRows.Max(r => r.At!.Value.Y + r.Row.Bounds.Height);
         _outlineTarget = target;
-        OutlineDropMarker.Margin = new Thickness(0, Math.Clamp(line - 1, 0, Math.Max(0, ElementsList.Bounds.Height - 2)), 0, 0);
-        OutlineDropMarker.IsVisible = true;
+        OutlinePane.OutlineDropMarker.Margin = new Thickness(0, Math.Clamp(line - 1, 0, Math.Max(0, OutlinePane.ElementsList.Bounds.Height - 2)), 0, 0);
+        OutlinePane.OutlineDropMarker.IsVisible = true;
     }
 
     private void OnOutlineReleased(object? sender, PointerReleasedEventArgs e)
@@ -139,7 +141,7 @@ public partial class DesignerView
             CancelOutlineDrag();
             return;
         }
-        _outlinePosition = e.GetPosition(ElementsList);
+        _outlinePosition = e.GetPosition(OutlinePane.ElementsList);
         UpdateOutlineTarget();
         var source = _outlineSource;
         var target = _outlineTarget;
@@ -160,7 +162,7 @@ public partial class DesignerView
         _outlineDragging = false;
         _outlineScroll?.Stop();
         _outlineScroll = null;
-        OutlineDropMarker.IsVisible = false;
-        if (pointer?.Captured == ElementsList) pointer.Capture(null);
+        OutlinePane.OutlineDropMarker.IsVisible = false;
+        if (pointer?.Captured == OutlinePane.ElementsList) pointer.Capture(null);
     }
 }

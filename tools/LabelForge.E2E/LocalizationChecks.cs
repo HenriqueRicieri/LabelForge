@@ -41,7 +41,7 @@ internal static class LocalizationChecks
 
         // 2. Live switching across en -> pt-BR -> es -> en without mutating CurrentCulture
         var mainTabs = window.FindControl<TabControl>("MainTabs")!;
-        var inspectorTabs = designerView.FindControl<TabControl>("InspectorTabs")!;
+        var inspectorTabs = designerView.InspectorPane.FindControl<TabControl>("InspectorTabs")!;
         var repeatCaption = designerView.FindControl<TextBlock>("RepeatToolCaption")!;
         var setupButton = designerView.FindControl<Button>("LabelSetupButton")!;
         var fileMenu = designerView.GetVisualDescendants().OfType<Menu>().First()
@@ -100,7 +100,7 @@ internal static class LocalizationChecks
                     p.X >= -1 && p.X + t.Bounds.Width <= rail.Bounds.Width + 1);
                 Check($"{lang} {size.Item1}x{size.Item2}: all rail captions fit inside CreationRail", railFits);
 
-                var inspectorPanel = designerView.FindControl<Border>("InspectorPanel")!;
+                var inspectorPanel = designerView.InspectorPane;
                 var tabItems = inspectorTabs.Items.OfType<TabItem>().ToArray();
                 double? firstTabY = tabItems[0].TranslatePoint(default, inspectorPanel)?.Y;
                 bool tabsFit = firstTabY is { } rowY && tabItems.All(ti =>

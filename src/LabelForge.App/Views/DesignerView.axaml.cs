@@ -26,20 +26,18 @@ public partial class DesignerView : UserControl
     public DesignerView()
     {
         InitializeComponent();
+        InspectorPane.Host = this;
+        OutlinePane.Host = this;
+        FooterPane.Host = this;
         InitializeWorkspace();
         InitializeOutlineDrag();
-        QuickContentEditor.AddHandler(KeyDownEvent, OnQuickContentKeyDown, RoutingStrategies.Tunnel);
-        PositionXInput.LostFocus += (_, _) => NormalizePositionInput(PositionXInput, horizontal: true);
-        PositionYInput.LostFocus += (_, _) => NormalizePositionInput(PositionYInput, horizontal: false);
+        OutlinePane.QuickContentEditor.AddHandler(KeyDownEvent, OnQuickContentKeyDown, RoutingStrategies.Tunnel);
+        InspectorPane.PositionXInput.LostFocus += (_, _) => NormalizePositionInput(InspectorPane.PositionXInput, horizontal: true);
+        InspectorPane.PositionYInput.LostFocus += (_, _) => NormalizePositionInput(InspectorPane.PositionYInput, horizontal: false);
 
         // The recent-files submenu is rebuilt in code: a handful of items, and it
         // sidesteps binding ancestor lookups inside menu popups.
-        DataContextChanged += (_, _) =>
-        {
-            WireRecentFiles();
-            WireZplSelectionSync();
-        };
-        ZplPanel.Expanded += (_, _) => SyncSelectedElementZplHighlight();
+        DataContextChanged += (_, _) => WireRecentFiles();
 
         // Same reasoning for the grid pitches: a fixed handful, and the tick beside the
         // active one has to be recomputed each time the menu opens.
@@ -96,7 +94,7 @@ public partial class DesignerView : UserControl
     {
         Dispatcher.UIThread.Post(() =>
         {
-            foreach (Visual child in InspectorTabs.GetVisualDescendants())
+            foreach (Visual child in InspectorPane.InspectorTabs.GetVisualDescendants())
             {
                 if (child is Avalonia.Layout.Layoutable layoutable)
                 {
@@ -105,8 +103,8 @@ public partial class DesignerView : UserControl
                 }
             }
 
-            InspectorTabs.InvalidateMeasure();
-            InspectorTabs.UpdateLayout();
+            InspectorPane.InspectorTabs.InvalidateMeasure();
+            InspectorPane.InspectorTabs.UpdateLayout();
         }, DispatcherPriority.Render);
     }
 
@@ -362,7 +360,7 @@ public partial class DesignerView : UserControl
 
     /// <summary>Opens the keyboard and mouse reference. Modal to the window, because it
     /// is something you consult and close rather than work beside.</summary>
-    private async void OnShowShortcuts(object? sender, RoutedEventArgs e)
+    internal async void OnShowShortcuts(object? sender, RoutedEventArgs e)
     {
         if (TopLevel.GetTopLevel(this) is not Window owner)
         {
@@ -410,13 +408,13 @@ public partial class DesignerView : UserControl
 
     private void OnZoomFit(object? sender, RoutedEventArgs e) => Canvas.ResetView();
 
-    private void OnOpenPreflight(object? sender, RoutedEventArgs e)
+    internal void OnOpenPreflight(object? sender, RoutedEventArgs e)
     {
         RevealInspector();
-        InspectorTabs.SelectedIndex = 3;
+        InspectorPane.InspectorTabs.SelectedIndex = 3;
     }
 
-    private void OnPreflightItemClick(object? sender, RoutedEventArgs e)
+    internal void OnPreflightItemClick(object? sender, RoutedEventArgs e)
     {
         if (sender is Button { Tag: PreflightItemViewModel item } && ViewModel is { } vm)
         {
@@ -427,7 +425,7 @@ public partial class DesignerView : UserControl
         }
     }
 
-    private async void OnLoadCsvClick(object? sender, RoutedEventArgs e)
+    internal async void OnLoadCsvClick(object? sender, RoutedEventArgs e)
     {
         if (ViewModel is not { } vm || TopLevel.GetTopLevel(this) is not { } topLevel)
         {
@@ -452,7 +450,7 @@ public partial class DesignerView : UserControl
         }
     }
 
-    private async void OnExportTemplateCsvClick(object? sender, RoutedEventArgs e)
+    internal async void OnExportTemplateCsvClick(object? sender, RoutedEventArgs e)
     {
         if (ViewModel is not { } vm || TopLevel.GetTopLevel(this) is not { } topLevel)
         {
@@ -501,7 +499,7 @@ public partial class DesignerView : UserControl
         }
     }
 
-    private void OnCsvIssueRowClick(object? sender, RoutedEventArgs e)
+    internal void OnCsvIssueRowClick(object? sender, RoutedEventArgs e)
     {
         if (sender is Button { Tag: CsvIssueRowViewModel row } && ViewModel is { } vm)
         {
@@ -561,114 +559,4 @@ public partial class DesignerView : UserControl
     }
 
     private DesignerViewModel? ViewModel => DataContext as DesignerViewModel;
-
-    private void OnOutlineFindTextChanged(object? sender, TextChangedEventArgs e)
-    {
-        if (sender is TextBox box && ViewModel is { } vm)
-        {
-            vm.OutlineFindText = box.Text ?? string.Empty;
-            ScrollToFoundOutline();
-        }
-    }
-
-    private void OnOutlineFindKeyDown(object? sender, KeyEventArgs e)
-    {
-        if (ViewModel is not { } vm)
-        {
-            return;
-        }
-
-        if (e.Key == Key.Enter)
-        {
-            vm.FindNextOutline();
-            ScrollToFoundOutline();
-            e.Handled = true;
-        }
-        else if (e.Key == Key.Escape)
-        {
-            vm.OutlineFindText = string.Empty;
-            e.Handled = true;
-        }
-    }
-
-    private void OnClearOutlineFind(object? sender, RoutedEventArgs e)
-    {
-        if (ViewModel is { } vm)
-        {
-            vm.OutlineFindText = string.Empty;
-            OutlineFindBox.Focus();
-        }
-    }
-
-    private void ScrollToFoundOutline()
-    {
-        Dispatcher.UIThread.Post(() =>
-        {
-            if (ElementsList.IsEffectivelyVisible &&
-                ViewModel is { SelectedOutlineRow: { } row } vm &&
-                !string.IsNullOrWhiteSpace(vm.OutlineFindText) &&
-                vm.OutlineFindStatus != Localizer.T("Outline.NoMatches"))
-            {
-                ElementsList.ScrollIntoView(row);
-            }
-        }, DispatcherPriority.Background);
-    }
-
-    private DesignerViewModel? _zplSyncVm;
-
-    private void WireZplSelectionSync()
-    {
-        if (_zplSyncVm is not null)
-        {
-            _zplSyncVm.Selection.Changed -= OnSelectionChangedForZpl;
-            _zplSyncVm.PropertyChanged -= OnDesignerPropertyChangedForZpl;
-            _zplSyncVm = null;
-        }
-
-        if (ViewModel is not { } vm)
-        {
-            return;
-        }
-
-        _zplSyncVm = vm;
-        vm.Selection.Changed += OnSelectionChangedForZpl;
-        vm.PropertyChanged += OnDesignerPropertyChangedForZpl;
-        SyncSelectedElementZplHighlight();
-    }
-
-    private void OnSelectionChangedForZpl(object? sender, EventArgs e) =>
-        SyncSelectedElementZplHighlight();
-
-    private void OnDesignerPropertyChangedForZpl(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
-    {
-        if (e.PropertyName == nameof(DesignerViewModel.GeneratedZpl))
-        {
-            SyncSelectedElementZplHighlight();
-        }
-    }
-
-    private void SyncSelectedElementZplHighlight()
-    {
-        if (!ZplPanel.IsExpanded || ViewModel?.SelectedElement is not { } selected)
-        {
-            return;
-        }
-
-        if (!ViewModel.GeneratedZplSpans.TryGetValue(selected.Id, out LabelForge.Core.Zpl.ZplLineRange span))
-        {
-            return;
-        }
-
-        string text = ZplText.Text ?? string.Empty;
-        if (text.Length == 0)
-        {
-            return;
-        }
-
-        int start = Math.Clamp(span.StartOffset, 0, text.Length);
-        int end = Math.Clamp(span.EndOffset, start, text.Length);
-        ZplText.SelectionStart = start;
-        ZplText.SelectionEnd = end;
-        ZplText.CaretIndex = start;
-    }
 }

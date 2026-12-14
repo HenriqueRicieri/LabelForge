@@ -61,7 +61,7 @@ internal static class AiBridgeChecks
 
         DesignerViewModel d = main.Designer;
         var view = window.FindControl<DesignerView>("DesignerPane")!;
-        var aiBadge = view.FindControl<Button>("AiConnectedButton")!;
+        var aiBadge = view.FooterPane.FindControl<Button>("AiConnectedButton")!;
         var allowMenu = view.FindControl<MenuItem>("AllowAiControlMenu")!;
 
         string allowedRoot = Path.Combine(scratchRoot, "ai-workspace");

@@ -126,7 +126,7 @@ internal static class AiAssistantChecks
             AiAssistantViewModel assistant = designer.Assistant;
 
             var designerView = window.GetVisualDescendants().OfType<DesignerView>().Single();
-            var inspectorTabs = designerView.FindControl<TabControl>("InspectorTabs")!;
+            var inspectorTabs = designerView.InspectorPane.FindControl<TabControl>("InspectorTabs")!;
             inspectorTabs.SelectedIndex = 4; // Assistant tab
             Pump(4);
 

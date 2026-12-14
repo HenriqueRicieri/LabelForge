@@ -18,7 +18,7 @@ internal static class MenuOptionChecks
         var canvas = view.FindControl<DesignerCanvas>("Canvas")!;
         var viewMenu = view.FindControl<MenuItem>("ViewOptionsMenu")!;
         var editMenu = view.FindControl<MenuItem>("EditOptionsMenu")!;
-        var arrange = view.FindControl<Button>("ArrangeButton")!;
+        var arrange = view.InspectorPane.FindControl<Button>("ArrangeButton")!;
         var store = new UserSettingsStore(settingsPath);
         designer.NewDocumentCommand.Execute(null);
         designer.SnapToGuides = true;
@@ -44,7 +44,7 @@ internal static class MenuOptionChecks
             check($"{option.Item1}: second activation restores snapping", option.Item2() && option.Item3() && option.Item4());
         }
         var alignEdit = view.FindControl<MenuItem>("AlignEditMenu")!;
-        var alignArrange = view.FindControl<MenuItem>("AlignArrangeMenu")!;
+        var alignArrange = view.InspectorPane.FindControl<MenuItem>("AlignArrangeMenu")!;
         Activate(alignEdit, () => editMenu.Open());
         check("Edit alignment preference writes back", designer.AlignToLabel && store.Load().AlignToLabel);
         arrange.Flyout!.ShowAt(arrange);

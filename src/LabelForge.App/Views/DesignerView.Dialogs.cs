@@ -33,11 +33,11 @@ public partial class DesignerView
     private static bool HasEditableContent(Element? element) => element is
         TextElement or BarcodeElement or QrCodeElement or DataMatrixElement or Pdf417Element;
 
-    private void OnEditSelectedField(object? sender, RoutedEventArgs e) => FocusSelectedField();
+    internal void OnEditSelectedField(object? sender, RoutedEventArgs e) => FocusSelectedField();
 
-    private void OnPreviousQuickField(object? sender, RoutedEventArgs e) => NavigateQuickField(-1);
+    internal void OnPreviousQuickField(object? sender, RoutedEventArgs e) => NavigateQuickField(-1);
 
-    private void OnNextQuickField(object? sender, RoutedEventArgs e) => NavigateQuickField(1);
+    internal void OnNextQuickField(object? sender, RoutedEventArgs e) => NavigateQuickField(1);
 
     private void OnQuickContentKeyDown(object? sender, KeyEventArgs e)
     {
@@ -61,13 +61,13 @@ public partial class DesignerView
         Dispatcher.UIThread.Post(() =>
         {
             if (!ReferenceEquals(ViewModel?.SelectedElement, row.Element) ||
-                InspectorTabs.SelectedIndex != 1 || !QuickContentEditor.IsEffectivelyVisible)
+                InspectorPane.InspectorTabs.SelectedIndex != 1 || !OutlinePane.QuickContentEditor.IsEffectivelyVisible)
             {
                 return;
             }
 
-            ElementsList.ScrollIntoView(row);
-            if (QuickContentEditor.GetVisualDescendants().OfType<AutoCompleteBox>().FirstOrDefault() is { } box)
+            OutlinePane.ElementsList.ScrollIntoView(row);
+            if (OutlinePane.QuickContentEditor.GetVisualDescendants().OfType<AutoCompleteBox>().FirstOrDefault() is { } box)
             {
                 box.Focus();
                 box.GetVisualDescendants().OfType<TextBox>().FirstOrDefault()?.SelectAll();
@@ -85,23 +85,23 @@ public partial class DesignerView
 
         bool hasContent = HasEditableContent(selected);
         RevealInspector();
-        InspectorTabs.SelectedIndex = 0;
+        InspectorPane.InspectorTabs.SelectedIndex = 0;
         if (hasContent)
         {
-            ContentSection.IsExpanded = true;
+            InspectorPane.ContentSection.IsExpanded = true;
         }
 
         Dispatcher.UIThread.Post(() =>
         {
             if (!ReferenceEquals(ViewModel?.SelectedElement, selected) ||
-                !InspectorPanel.IsEffectivelyVisible)
+                !InspectorPane.IsEffectivelyVisible)
             {
                 return;
             }
 
             if (hasContent)
             {
-                if (PropertiesContent.GetVisualDescendants().OfType<AutoCompleteBox>().FirstOrDefault() is not { } box)
+                if (InspectorPane.PropertiesContent.GetVisualDescendants().OfType<AutoCompleteBox>().FirstOrDefault() is not { } box)
                 {
                     return;
                 }
@@ -112,9 +112,9 @@ public partial class DesignerView
             }
             else
             {
-                ElementNameInput.BringIntoView();
-                ElementNameInput.Focus();
-                ElementNameInput.SelectAll();
+                InspectorPane.ElementNameInput.BringIntoView();
+                InspectorPane.ElementNameInput.Focus();
+                InspectorPane.ElementNameInput.SelectAll();
             }
         }, DispatcherPriority.Background);
     }
@@ -129,7 +129,7 @@ public partial class DesignerView
     /// caret is inside an unterminated marker, and the selector splices the chosen field
     /// into that marker and leaves everything around it alone.
     /// </summary>
-    private void OnFieldBoxAttached(object? sender, VisualTreeAttachmentEventArgs e)
+    internal void OnFieldBoxAttached(object? sender, VisualTreeAttachmentEventArgs e)
     {
         if (sender is not AutoCompleteBox box)
         {
@@ -218,7 +218,7 @@ public partial class DesignerView
         };
     }
 
-    private void OnAddCatalogFieldClick(object? sender, RoutedEventArgs e)
+    internal void OnAddCatalogFieldClick(object? sender, RoutedEventArgs e)
     {
         if (sender is Button { Tag: FieldSuggestionItem item } && ViewModel is { } vm)
         {
@@ -226,7 +226,7 @@ public partial class DesignerView
         }
     }
 
-    private void OnInsertCatalogMarkerClick(object? sender, RoutedEventArgs e)
+    internal void OnInsertCatalogMarkerClick(object? sender, RoutedEventArgs e)
     {
         if (sender is Button { Tag: FieldSuggestionItem item } && ViewModel is { } vm)
         {
@@ -461,7 +461,7 @@ public partial class DesignerView
         }
     }
 
-    private async void OnCheckForUpdates(object? sender, RoutedEventArgs e) => await CheckForUpdatesAsync();
+    internal async void OnCheckForUpdates(object? sender, RoutedEventArgs e) => await CheckForUpdatesAsync();
 
     /// <summary>
     /// Help &gt; Check for Updates. Only an installed copy can update itself, so a build

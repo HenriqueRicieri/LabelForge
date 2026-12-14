@@ -175,15 +175,15 @@ internal static class UiLayoutChecks
                         if (scene == "multiple") d.Selection.SetMany(d.Document.Elements);
                         else d.Selection.Set(d.Document.Elements[^1]);
                     }
-                    var inspectorTabs = view.FindControl<TabControl>("InspectorTabs");
+                    var inspectorTabs = view.InspectorPane.FindControl<TabControl>("InspectorTabs");
                     if (inspectorTabs is not null) inspectorTabs.SelectedIndex = scene == "data" ? 2 : 0;
-                    var zpl = view.FindControl<Expander>("ZplPanel")!;
+                    var zpl = view.SourcePane.FindControl<Expander>("ZplPanel")!;
                     zpl.IsExpanded = scene == "data";
                     Pump(400);
                     string tag = $"{theme}-{size.Item1}x{size.Item2}-{scene}";
                     var rail = view.FindControl<Border>("CreationRail")!;
                     var setup = view.FindControl<Border>("LabelSetupBar")!;
-                    var inspector = view.FindControl<Border>("InspectorPanel")!;
+                    var inspector = view.InspectorPane;
                     var region = view.FindControl<Grid>("CanvasRegion")!;
                     var tools = rail.GetVisualDescendants().OfType<Button>()
                         .Where(b => b.Classes.Contains("tool")).ToArray();
@@ -218,7 +218,7 @@ internal static class UiLayoutChecks
                         bool undo = d.CanUndo;
                         inspectorTabs!.SelectedIndex = 1;
                         Pump(100);
-                        var outline = view.FindControl<ListBox>("ElementsList")!;
+                        var outline = view.InspectorPane.OutlinePane.FindControl<ListBox>("ElementsList")!;
                         outline.SelectedIndex = 1;
                         Check($"{tag}: outline selection keeps Elements open", inspectorTabs.SelectedIndex == 1 && d.HasSelection);
                         Check($"{tag}: outline toggles fit their row",
@@ -227,7 +227,7 @@ internal static class UiLayoutChecks
                         using var outlineFrame = window.CaptureRenderedFrame();
                         outlineFrame?.Save(Path.Combine(output, $"{tag}-elements.png"), PngBitmapEncoderOptions.Default);
                         inspectorTabs.SelectedIndex = 0;
-                        view.FindControl<Button>("HideInspectorButton")!.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+                        view.InspectorPane.FindControl<Button>("HideInspectorButton")!.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
                         Pump(60);
                         Check($"{tag}: inspector hides", !inspector.IsVisible);
                         view.FindControl<Button>("ShowInspectorButton")!.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
@@ -270,7 +270,7 @@ internal static class UiLayoutChecks
                 window.Height = 480;
                 Pump(100);
                 d.NewDocumentCommand.Execute(null);
-                view.FindControl<Button>("ShortcutHelpButton")!.RaiseEvent(
+                view.InspectorPane.FindControl<Button>("ShortcutHelpButton")!.RaiseEvent(
                     new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
                 Pump(100);
                 var help = window.OwnedWindows.OfType<ShortcutsWindow>().Single();
@@ -289,11 +289,11 @@ internal static class UiLayoutChecks
             window.Height = 760;
             Pump(100);
             d.NewDocumentCommand.Execute(null);
-            var inspector = view.FindControl<Border>("InspectorPanel")!;
-            var inspectorTabs = view.FindControl<TabControl>("InspectorTabs")!;
+            var inspector = view.InspectorPane;
+            var inspectorTabs = view.InspectorPane.FindControl<TabControl>("InspectorTabs")!;
             var canvas = view.FindControl<DesignerCanvas>("Canvas")!;
             inspectorTabs.SelectedIndex = 1;
-            view.FindControl<Button>("HideInspectorButton")!.RaiseEvent(
+            view.InspectorPane.FindControl<Button>("HideInspectorButton")!.RaiseEvent(
                 new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
             d.AddTextCommand.Execute(null);
             Pump(100);
@@ -304,7 +304,7 @@ internal static class UiLayoutChecks
             Check("placing text creates a selected field",
                 d.Document.Elements.Count == 1 && d.SelectedElement is TextElement);
             Check("placing text reveals Properties", inspector.IsVisible && inspectorTabs.SelectedIndex == 0);
-            var contentBox = view.FindControl<ContentControl>("PropertiesContent")!
+            var contentBox = view.InspectorPane.FindControl<ContentControl>("PropertiesContent")!
                 .GetVisualDescendants().OfType<AutoCompleteBox>().FirstOrDefault();
             Check("placing text focuses content", contentBox?.IsKeyboardFocusWithin == true);
             var textInput = contentBox?.GetVisualDescendants().OfType<TextBox>().FirstOrDefault();
@@ -328,7 +328,7 @@ internal static class UiLayoutChecks
             Pump(400);
 
             inspectorTabs.SelectedIndex = 2;
-            view.FindControl<Button>("HideInspectorButton")!.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+            view.InspectorPane.FindControl<Button>("HideInspectorButton")!.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
             Pump(100);
             Point at = canvas.TranslatePoint(canvas.DotsToView(190, 155), window)!.Value;
             window.MouseDown(at, MouseButton.Left);
@@ -338,11 +338,11 @@ internal static class UiLayoutChecks
             Pump(300);
             Check("double-click reveals Properties", inspector.IsVisible && inspectorTabs.SelectedIndex == 0);
             Check("double-click focuses the content editor",
-                view.FindControl<ContentControl>("PropertiesContent")!.GetVisualDescendants()
+                view.InspectorPane.FindControl<ContentControl>("PropertiesContent")!.GetVisualDescendants()
                     .OfType<AutoCompleteBox>().Any(b => b.IsKeyboardFocusWithin));
             Check("position defaults to centimeters", d.SelectionProperties!.UnitSuffix == "cm");
-            var positionX = view.FindControl<NumericUpDown>("PositionXInput")!;
-            var positionY = view.FindControl<NumericUpDown>("PositionYInput")!;
+            var positionX = view.InspectorPane.FindControl<NumericUpDown>("PositionXInput")!;
+            var positionY = view.InspectorPane.FindControl<NumericUpDown>("PositionYInput")!;
             positionX.SetCurrentValue(NumericUpDown.ValueProperty, 2.5m);
             positionY.SetCurrentValue(NumericUpDown.ValueProperty, 2m);
             Pump(100);
@@ -361,10 +361,10 @@ internal static class UiLayoutChecks
             Check("Y shows the stored centimeter value after dot rounding",
                 text.Y == 160 && positionY.Value == 2m);
             Check("canvas readout uses centimeters", d.CanvasReadout.Contains("cm"));
-            var fontWidthInput = view.FindControl<ContentControl>("PropertiesContent")!
+            var fontWidthInput = view.InspectorPane.FindControl<ContentControl>("PropertiesContent")!
                 .GetVisualDescendants().OfType<NumericUpDown>()
                 .FirstOrDefault(input => input.Name == "FontWidthInput");
-            var autoWidth = view.FindControl<ContentControl>("PropertiesContent")!
+            var autoWidth = view.InspectorPane.FindControl<ContentControl>("PropertiesContent")!
                 .GetVisualDescendants().OfType<CheckBox>()
                 .FirstOrDefault(box => box.Name == "FontWidthAutoInput");
             Check("automatic text shows a preview width instead of zero",
@@ -401,7 +401,7 @@ internal static class UiLayoutChecks
             d.NotifyDocumentEdited();
             d.Selection.Set(importedTinyText);
             Pump(150);
-            var tinyMeasures = view.FindControl<ContentControl>("PropertiesContent")!
+            var tinyMeasures = view.InspectorPane.FindControl<ContentControl>("PropertiesContent")!
                 .GetVisualDescendants().OfType<NumericUpDown>()
                 .Where(input => ReferenceEquals(input.DataContext, d.SelectionProperties)).ToArray();
             Check("selecting a legacy tiny font preserves its stored dimensions",
@@ -415,7 +415,7 @@ internal static class UiLayoutChecks
             d.NotifyDocumentEdited();
             d.Selection.Set(bitmapText);
             Pump(150);
-            var bitmapControls = view.FindControl<ContentControl>("PropertiesContent")!
+            var bitmapControls = view.InspectorPane.FindControl<ContentControl>("PropertiesContent")!
                 .GetVisualDescendants().OfType<NumericUpDown>().ToArray();
             var bitmapHeight = bitmapControls.FirstOrDefault(input => input.Name == "BitmapHeightInput");
             var bitmapWidth = bitmapControls.FirstOrDefault(input => input.Name == "BitmapWidthInput");
@@ -441,7 +441,7 @@ internal static class UiLayoutChecks
                     Check("bitmap width shows the actual whole-cell multiple",
                         bitmapText.FontWidthDots == 25 && bitmapWidth.Value == 5m);
                 }
-                var bitmapAuto = view.FindControl<ContentControl>("PropertiesContent")!
+                var bitmapAuto = view.InspectorPane.FindControl<ContentControl>("PropertiesContent")!
                     .GetVisualDescendants().OfType<CheckBox>()
                     .FirstOrDefault(box => box.Name == "FontWidthAutoInput");
                 if (bitmapAuto is not null)
@@ -465,7 +465,7 @@ internal static class UiLayoutChecks
             d.Selection.Set(measuredLine);
             inspectorTabs.SelectedIndex = 0;
             Pump(200);
-            var measuredFields = view.FindControl<ContentControl>("PropertiesContent")!
+            var measuredFields = view.InspectorPane.FindControl<ContentControl>("PropertiesContent")!
                 .GetVisualDescendants().OfType<NumericUpDown>()
                 .Where(input => ReferenceEquals(input.DataContext, d.SelectionProperties)).ToArray();
             Check("line exposes length and thickness in centimeters",
@@ -507,7 +507,7 @@ internal static class UiLayoutChecks
             d.NotifyDocumentEdited();
             d.Selection.Set(measuredBox);
             Pump(200);
-            var boxMeasures = view.FindControl<ContentControl>("PropertiesContent")!
+            var boxMeasures = view.InspectorPane.FindControl<ContentControl>("PropertiesContent")!
                 .GetVisualDescendants().OfType<NumericUpDown>()
                 .Where(input => ReferenceEquals(input.DataContext, d.SelectionProperties)).ToArray();
             Check("box exposes width and height in centimeters",
@@ -551,7 +551,7 @@ internal static class UiLayoutChecks
             Check("compact inspector opens inside the window", inspector.IsVisible && Within(inspector, window));
             using var compactFrame = window.CaptureRenderedFrame();
             compactFrame?.Save(Path.Combine(output, "compact-inspector.png"), PngBitmapEncoderOptions.Default);
-            view.FindControl<Button>("HideInspectorButton")!.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+            view.InspectorPane.FindControl<Button>("HideInspectorButton")!.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
             window.Width = 1200;
             window.Height = 760;
             Pump(150);
@@ -560,7 +560,7 @@ internal static class UiLayoutChecks
 
             d.NewDocumentCommand.Execute(null);
             inspectorTabs.SelectedIndex = 1;
-            view.FindControl<Button>("HideInspectorButton")!.RaiseEvent(
+            view.InspectorPane.FindControl<Button>("HideInspectorButton")!.RaiseEvent(
                 new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
             d.AddBoxCommand.Execute(null);
             Pump(100);
@@ -580,7 +580,7 @@ internal static class UiLayoutChecks
             Pump(400);
             Check("drawing a barcode creates a selected field", d.SelectedElement is BarcodeElement);
             Check("drawing a barcode reveals Properties", inspector.IsVisible && inspectorTabs.SelectedIndex == 0);
-            var barcodeBox = view.FindControl<ContentControl>("PropertiesContent")!
+            var barcodeBox = view.InspectorPane.FindControl<ContentControl>("PropertiesContent")!
                 .GetVisualDescendants().OfType<AutoCompleteBox>().FirstOrDefault();
             Check("drawing a barcode focuses data", barcodeBox?.IsKeyboardFocusWithin == true);
             window.KeyTextInput("987");
@@ -604,7 +604,7 @@ internal static class UiLayoutChecks
             Pump(400);
             Check("compact placement opens Properties", inspector.IsVisible && inspectorTabs.SelectedIndex == 0);
             Check("compact placement focuses content",
-                view.FindControl<ContentControl>("PropertiesContent")!
+                view.InspectorPane.FindControl<ContentControl>("PropertiesContent")!
                     .GetVisualDescendants().OfType<AutoCompleteBox>()
                     .Any(box => box.IsKeyboardFocusWithin));
             using (var compactPlacementFrame = window.CaptureRenderedFrame())
@@ -718,7 +718,7 @@ internal static class UiLayoutChecks
             d.NotifyDocumentEdited();
             d.Selection.Set(picture);
             Pump(400);
-            var imagePanel = view.FindControl<ContentControl>("PropertiesContent")!;
+            var imagePanel = view.InspectorPane.FindControl<ContentControl>("PropertiesContent")!;
             var modeInput = imagePanel.GetVisualDescendants().OfType<ComboBox>().FirstOrDefault(c => c.Name == "DitherModeInput");
             var thresholdInput = imagePanel.GetVisualDescendants().OfType<Slider>().FirstOrDefault(s => s.Name == "ImageThresholdInput");
             var invertInput = imagePanel.GetVisualDescendants().OfType<CheckBox>().FirstOrDefault(c => c.Name == "ImageInvertInput");
@@ -884,7 +884,7 @@ internal static class UiLayoutChecks
                 Check("turning repeat off makes armed tool one-shot",
                     !d.RepeatInsert && !d.IsPlacing && d.Document.Elements.Count == 1);
             }
-            var findBox = view.FindControl<TextBox>("OutlineFindBox");
+            var findBox = view.InspectorPane.OutlinePane.FindControl<TextBox>("OutlineFindBox");
             Check("Elements has a field finder", findBox is not null);
             if (findBox is not null)
             {
@@ -931,7 +931,7 @@ internal static class UiLayoutChecks
                 Pump(300);
                 Check("Enter advances to the next matching field",
                     ReferenceEquals(d.SelectedElement, secondMatch) && d.OutlineFindStatus == "2/2");
-                var outline = view.FindControl<ListBox>("ElementsList")!;
+                var outline = view.InspectorPane.OutlinePane.FindControl<ListBox>("ElementsList")!;
                 Check("finder scrolls the matching row into view",
                     outline.GetVisualDescendants().OfType<ListBoxItem>().Any(item =>
                         ReferenceEquals(item.DataContext, d.SelectedOutlineRow) && Within(item, outline)));
@@ -983,7 +983,7 @@ internal static class UiLayoutChecks
                     ReferenceEquals(d.SelectedElement, secondMatch));
                 using (var findFrame = window.CaptureRenderedFrame())
                     findFrame?.Save(Path.Combine(output, "compact-elements-find.png"), PngBitmapEncoderOptions.Default);
-                view.FindControl<Button>("OutlineFindClearButton")!.RaiseEvent(
+                view.InspectorPane.OutlinePane.FindControl<Button>("OutlineFindClearButton")!.RaiseEvent(
                     new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
                 Pump(100);
                 Check("Clear button returns focus to empty search", d.OutlineFindText == string.Empty &&
@@ -994,7 +994,7 @@ internal static class UiLayoutChecks
                 Check("new label clears finder", findBox.Text == string.Empty &&
                     d.OutlineFindStatus == string.Empty);
             }
-            var editButton = view.FindControl<Button>("EditSelectedButton");
+            var editButton = view.InspectorPane.OutlinePane.FindControl<Button>("EditSelectedButton");
             Check("Elements has an Edit action", editButton is not null);
             if (editButton is not null && findBox is not null)
             {
@@ -1028,7 +1028,7 @@ internal static class UiLayoutChecks
                 bool undoBeforeEdit = d.CanUndo;
                 window.KeyPress(Key.F2, RawInputModifiers.None, PhysicalKey.F2, null);
                 Pump(400);
-                var contentEditor = view.FindControl<ContentControl>("PropertiesContent")!
+                var contentEditor = view.InspectorPane.FindControl<ContentControl>("PropertiesContent")!
                     .GetVisualDescendants().OfType<AutoCompleteBox>().FirstOrDefault();
                 var innerEditor = contentEditor?.GetVisualDescendants().OfType<TextBox>().FirstOrDefault();
                 Check("F2 opens Properties from finder and focuses content",
@@ -1052,7 +1052,7 @@ internal static class UiLayoutChecks
                 Pump(350);
                 Check("Edit menu opens the selected field's content editor",
                     inspectorTabs.SelectedIndex == 0 &&
-                    view.FindControl<ContentControl>("PropertiesContent")!
+                    view.InspectorPane.FindControl<ContentControl>("PropertiesContent")!
                         .GetVisualDescendants().OfType<AutoCompleteBox>()
                         .Any(box => box.IsKeyboardFocusWithin));
                 view.FindControl<MenuItem>("EditOptionsMenu")!.Close();
@@ -1067,7 +1067,7 @@ internal static class UiLayoutChecks
                 string shapeZpl = d.GeneratedZpl;
                 editButton.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
                 Pump(350);
-                var nameEditor = view.FindControl<TextBox>("ElementNameInput")!;
+                var nameEditor = view.InspectorPane.FindControl<TextBox>("ElementNameInput")!;
                 Check("Edit button focuses shape name",
                     inspectorTabs.SelectedIndex == 0 && nameEditor.IsKeyboardFocusWithin &&
                     nameEditor.SelectionStart == 0 && nameEditor.SelectionEnd == nameEditor.Text?.Length);
@@ -1087,7 +1087,7 @@ internal static class UiLayoutChecks
                 Pump(150);
                 if (inspector.IsVisible)
                 {
-                    view.FindControl<Button>("HideInspectorButton")!.RaiseEvent(
+                    view.InspectorPane.FindControl<Button>("HideInspectorButton")!.RaiseEvent(
                         new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
                 }
                 canvas.Focus();
@@ -1095,7 +1095,7 @@ internal static class UiLayoutChecks
                 Pump(400);
                 Check("F2 reveals compact inspector and content editor",
                     inspector.IsVisible && Within(inspector, window) && inspectorTabs.SelectedIndex == 0 &&
-                    view.FindControl<ContentControl>("PropertiesContent")!
+                    view.InspectorPane.FindControl<ContentControl>("PropertiesContent")!
                         .GetVisualDescendants().OfType<AutoCompleteBox>()
                         .Any(box => box.IsKeyboardFocusWithin));
                 using (var editFrame = window.CaptureRenderedFrame())
@@ -1104,7 +1104,7 @@ internal static class UiLayoutChecks
                     new ShortcutsViewModel().Groups.SelectMany(g => g.Entries)
                         .Any(entry => entry.Keys == "F2"));
             }
-            var quickEditor = view.FindControl<ContentControl>("QuickContentEditor");
+            var quickEditor = view.InspectorPane.OutlinePane.FindControl<ContentControl>("QuickContentEditor");
             Check("Elements has a quick content editor", quickEditor is not null);
             if (quickEditor is not null && findBox is not null)
             {
@@ -1231,8 +1231,8 @@ internal static class UiLayoutChecks
                 using (var quickFrame = window.CaptureRenderedFrame())
                     quickFrame?.Save(Path.Combine(output, "compact-quick-content.png"), PngBitmapEncoderOptions.Default);
             }
-            var nextQuick = view.FindControl<Button>("NextQuickFieldButton");
-            var previousQuick = view.FindControl<Button>("PreviousQuickFieldButton");
+            var nextQuick = view.InspectorPane.OutlinePane.FindControl<Button>("NextQuickFieldButton");
+            var previousQuick = view.InspectorPane.OutlinePane.FindControl<Button>("PreviousQuickFieldButton");
             Check("Elements offers Previous and Next fields",
                 nextQuick is not null && previousQuick is not null);
             if (nextQuick is not null && previousQuick is not null && findBox is not null)
@@ -1266,7 +1266,7 @@ internal static class UiLayoutChecks
                 bool undoBeforeQuickStep = d.CanUndo;
                 nextQuick.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
                 Pump(350);
-                var quickValue = view.FindControl<ContentControl>("QuickContentEditor")!;
+                var quickValue = view.InspectorPane.OutlinePane.FindControl<ContentControl>("QuickContentEditor")!;
                 var stepBox = quickValue.GetVisualDescendants().OfType<AutoCompleteBox>().FirstOrDefault();
                 var stepInner = stepBox?.GetVisualDescendants().OfType<TextBox>().FirstOrDefault();
                 Check("Next skips shapes and grouped fields, then selects the value",
@@ -1314,7 +1314,7 @@ internal static class UiLayoutChecks
                 Pump(200);
                 previousQuick.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
                 Pump(350);
-                var outlineList = view.FindControl<ListBox>("ElementsList")!;
+                var outlineList = view.InspectorPane.OutlinePane.FindControl<ListBox>("ElementsList")!;
                 Check("compact navigation keeps the selected row visible",
                     inspector.IsEffectivelyVisible && Within(previousQuick, inspector) &&
                     Within(nextQuick, inspector) && ReferenceEquals(d.SelectedElement, thirdQuick) &&
@@ -1356,8 +1356,8 @@ internal static class UiLayoutChecks
                 d.Document.Elements.Add(finePrint);
                 d.NotifyDocumentEdited();
                 Pump(400);
-                var preflightBtn = view.FindControl<Button>("PreflightStatusButton")!;
-                view.FindControl<Button>("HideInspectorButton")!.RaiseEvent(
+                var preflightBtn = view.FooterPane.FindControl<Button>("PreflightStatusButton")!;
+                view.InspectorPane.FindControl<Button>("HideInspectorButton")!.RaiseEvent(
                     new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
                 Pump(100);
                 preflightBtn.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
@@ -1366,7 +1366,7 @@ internal static class UiLayoutChecks
                     inspector.IsVisible && inspectorTabs.SelectedIndex == 3);
                 Check("Preflight counts barcode error and small-text info",
                     d.ErrorFindingCount >= 1 && d.InfoFindingCount >= 1 && d.PreflightSummary.Contains("error"));
-                var barcodeRow = view.FindControl<ItemsControl>("PreflightList")!
+                var barcodeRow = view.InspectorPane.FindControl<ItemsControl>("PreflightList")!
                     .GetVisualDescendants().OfType<Button>()
                     .FirstOrDefault(b => b.Tag is PreflightItemViewModel item && item.Code == LabelForge.Core.Checks.FindingCodes.BarcodeData);
                 Check("Preflight lists the barcode.data finding", barcodeRow is not null);

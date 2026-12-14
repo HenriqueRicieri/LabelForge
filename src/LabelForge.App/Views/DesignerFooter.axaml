@@ -1,0 +1,41 @@
+﻿<UserControl xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:LabelForge.App.ViewModels"
+        xmlns:loc="using:LabelForge.App.Localization"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        mc:Ignorable="d" d:DesignWidth="1150" d:DesignHeight="720"
+        x:Class="LabelForge.App.Views.DesignerFooter"
+        x:DataType="vm:DesignerViewModel">
+
+    <Border Background="{DynamicResource AppPanelBackground}" Padding="12,4">
+        <Grid ColumnDefinitions="*,Auto,Auto,Auto,Auto" ColumnSpacing="6">
+            <TextBlock Text="{Binding WorkspaceStatus}" TextTrimming="CharacterEllipsis"
+                       VerticalAlignment="Center" FontSize="12" ToolTip.Tip="{Binding WorkspaceStatus}" />
+            <Button Name="AiConnectedButton" Grid.Column="1" Content="{loc:T Ai.Connected}"
+                    IsVisible="{Binding IsAiConnected}"
+                    Command="{Binding DisconnectAiCommand}" Padding="8,2" FontSize="12"
+                    ToolTip.Tip="{loc:T Ai.Connected.Tip}" />
+            <Button Name="UpdateAvailableButton" Grid.Column="2" Content="{Binding UpdateAvailableMessage}"
+                    IsVisible="{Binding HasUpdateAvailable}"
+                    Click="OnCheckForUpdates" Padding="8,2" FontSize="12"
+                    ToolTip.Tip="{loc:T Ai.UpdateAvailable.Tip}" />
+            <Button Name="PreflightStatusButton" Grid.Column="3" Content="{Binding PreflightSummary}"
+                    Click="OnOpenPreflight" Padding="8,2" FontSize="12"
+                    ToolTip.Tip="{loc:T Preflight.Status.Tip}" />
+            <Button Grid.Column="4" Content="{loc:T Common.Details}" IsVisible="{Binding HasWorkspaceMessages}" Padding="8,2">
+                <Button.Flyout>
+                    <Flyout Placement="Top">
+                        <ScrollViewer MaxHeight="220" Width="360" HorizontalScrollBarVisibility="Disabled">
+                            <ItemsControl ItemsSource="{Binding WorkspaceMessages}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate x:DataType="x:String"><TextBlock Text="{Binding}" TextWrapping="Wrap" Margin="0,4" /></DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </ScrollViewer>
+                    </Flyout>
+                </Button.Flyout>
+            </Button>
+        </Grid>
+    </Border>
+</UserControl>

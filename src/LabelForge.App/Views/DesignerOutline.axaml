@@ -1,0 +1,108 @@
+﻿<UserControl xmlns="https://github.com/avaloniaui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:vm="using:LabelForge.App.ViewModels"
+    xmlns:loc="using:LabelForge.App.Localization"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    mc:Ignorable="d" d:DesignWidth="1150" d:DesignHeight="720"
+    x:Class="LabelForge.App.Views.DesignerOutline"
+    x:DataType="vm:DesignerViewModel">
+
+    <Grid RowDefinitions="Auto,Auto,Auto,*" Margin="8,4,8,4">
+        <DockPanel Margin="4,2,0,2">
+            <Button Name="EditSelectedButton" DockPanel.Dock="Right" Content="{loc:T Common.Edit}"
+                    Padding="8,2" FontSize="11" IsEnabled="{Binding IsSingleSelection}"
+                    Click="OnEditSelectedField" ToolTip.Tip="{loc:T Elements.Edit.Tip}" />
+            <Button Name="NextQuickFieldButton" DockPanel.Dock="Right" Content="{loc:T Common.Next}"
+                    Padding="6,2" FontSize="11" Margin="0,0,4,0"
+                    IsEnabled="{Binding HasQuickContent}" Click="OnNextQuickField"
+                    ToolTip.Tip="{loc:T Elements.Next.Tip}" />
+            <Button Name="PreviousQuickFieldButton" DockPanel.Dock="Right" Content="{loc:T Common.Prev}"
+                    Padding="6,2" FontSize="11" Margin="0,0,4,0"
+                    IsEnabled="{Binding HasQuickContent}" Click="OnPreviousQuickField"
+                    ToolTip.Tip="{loc:T Elements.Prev.Tip}" />
+            <TextBlock Text="{Binding OutlineHeader}" Opacity="0.65"
+                       VerticalAlignment="Center" />
+        </DockPanel>
+        <Grid Grid.Row="1" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="4" Margin="0,0,0,4">
+            <TextBox Name="OutlineFindBox" Text="{Binding OutlineFindText, Mode=TwoWay}"
+                     PlaceholderText="{loc:T Elements.FindPlaceholder}" FontSize="12"
+                     ToolTip.Tip="{loc:T Elements.FindTip}"
+                     TextChanged="OnOutlineFindTextChanged" KeyDown="OnOutlineFindKeyDown"
+                     AutomationProperties.Name="{loc:T Elements.FindA11y}" />
+            <TextBlock Grid.Column="1" Text="{Binding OutlineFindStatus}"
+                       VerticalAlignment="Center" FontSize="11" Opacity="0.65" />
+            <Button Name="OutlineFindClearButton" Grid.Column="2" Content="{loc:T Common.Clear}" Padding="5,2" FontSize="11"
+                    Click="OnClearOutlineFind" />
+        </Grid>
+        <Grid Grid.Row="2" ColumnDefinitions="Auto,*" ColumnSpacing="8"
+              Margin="4,0,4,4" IsVisible="{Binding HasQuickContent}">
+            <TextBlock Text="{loc:T Elements.Content}" FontSize="11" Opacity="0.65"
+                       VerticalAlignment="Center" />
+            <ContentControl Name="QuickContentEditor" Grid.Column="1"
+                            Content="{Binding SelectionProperties}"
+                            ToolTip.Tip="{loc:T Elements.QuickContent.Tip}">
+                <ContentControl.DataTemplates>
+                    <DataTemplate DataType="vm:TextPropertiesViewModel">
+                        <AutoCompleteBox Text="{Binding Text}" ItemsSource="{Binding FieldSuggestions}"
+                                         FilterMode="None" MinimumPrefixLength="0"
+                                         AttachedToVisualTree="OnFieldBoxAttached" />
+                    </DataTemplate>
+                    <DataTemplate DataType="vm:BarcodePropertiesViewModel">
+                        <StackPanel Spacing="3">
+                            <AutoCompleteBox Text="{Binding Data}" ItemsSource="{Binding FieldSuggestions}"
+                                             FilterMode="None" MinimumPrefixLength="0"
+                                             AttachedToVisualTree="OnFieldBoxAttached" />
+                            <TextBlock Text="{Binding Warning}" IsVisible="{Binding HasWarning}"
+                                       Foreground="#D97706" TextWrapping="Wrap" FontSize="11" />
+                        </StackPanel>
+                    </DataTemplate>
+                    <DataTemplate DataType="vm:QrPropertiesViewModel">
+                        <AutoCompleteBox Text="{Binding Data}" ItemsSource="{Binding FieldSuggestions}"
+                                         FilterMode="None" MinimumPrefixLength="0"
+                                         AttachedToVisualTree="OnFieldBoxAttached" />
+                    </DataTemplate>
+                    <DataTemplate DataType="vm:DataMatrixPropertiesViewModel">
+                        <AutoCompleteBox Text="{Binding Data}" ItemsSource="{Binding FieldSuggestions}"
+                                         FilterMode="None" MinimumPrefixLength="0"
+                                         AttachedToVisualTree="OnFieldBoxAttached" />
+                    </DataTemplate>
+                    <DataTemplate DataType="vm:Pdf417PropertiesViewModel">
+                        <StackPanel Spacing="3">
+                            <AutoCompleteBox Text="{Binding Data}" ItemsSource="{Binding FieldSuggestions}"
+                                             FilterMode="None" MinimumPrefixLength="0"
+                                             AttachedToVisualTree="OnFieldBoxAttached" />
+                            <TextBlock Text="{Binding Warning}" IsVisible="{Binding HasWarning}"
+                                       Foreground="#D97706" TextWrapping="Wrap" FontSize="11" />
+                        </StackPanel>
+                    </DataTemplate>
+                </ContentControl.DataTemplates>
+            </ContentControl>
+        </Grid>
+        <Grid Grid.Row="3" ClipToBounds="True">
+        <ListBox Name="ElementsList" ItemsSource="{Binding Outline}"
+                 SelectedItem="{Binding SelectedOutlineRow}"
+                 ToolTip.Tip="{loc:T Elements.List.Tip}"
+                 Background="Transparent"
+                 BorderThickness="0" Padding="0">
+            <ListBox.ItemTemplate>
+                <DataTemplate DataType="vm:ElementOutlineViewModel">
+                    <Grid ColumnDefinitions="*,28,28">
+                        <TextBlock Text="{Binding Display}" Margin="{Binding Indent}" FontSize="12"
+                                   VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
+                                   ToolTip.Tip="{Binding Display}" />
+                        <CheckBox Grid.Column="1" IsChecked="{Binding IsVisible}"
+                                  IsVisible="{Binding !IsGroupHeader}" MinWidth="0"
+                                  ToolTip.Tip="{loc:T Elements.Visible.Tip}" AutomationProperties.Name="{loc:T Elements.Visible.A11y}" />
+                        <CheckBox Grid.Column="2" IsChecked="{Binding IsLocked}"
+                                  IsVisible="{Binding !IsGroupHeader}" MinWidth="0"
+                                  ToolTip.Tip="{loc:T Prop.LockPosition}" AutomationProperties.Name="{loc:T Elements.Locked.A11y}" />
+                    </Grid>
+                </DataTemplate>
+            </ListBox.ItemTemplate>
+        </ListBox>
+        <Border Name="OutlineDropMarker" Height="2" VerticalAlignment="Top"
+                Background="#4080FF" IsVisible="False" IsHitTestVisible="False" />
+        </Grid>
+    </Grid>
+</UserControl>

@@ -19,9 +19,9 @@ public partial class DesignerView
         SizeChanged += (_, _) =>
         {
             bool shortWorkspace = Bounds.Height < 520;
-            if (shortWorkspace && !_shortWorkspace) ZplPanel.IsExpanded = false;
+            if (shortWorkspace && !_shortWorkspace) SourcePane.ZplPanel.IsExpanded = false;
             _shortWorkspace = shortWorkspace;
-            ZplText.Height = Math.Clamp(Bounds.Height * 0.22, 50, 140);
+            SourcePane.ZplText.Height = Math.Clamp(Bounds.Height * 0.22, 50, 140);
             UpdateWorkspaceLayout();
         };
         WorkspaceGrid.SizeChanged += (_, _) => UpdateWorkspaceLayout();
@@ -33,7 +33,7 @@ public partial class DesignerView
         };
     }
 
-    private void OnHideInspector(object? sender, RoutedEventArgs e)
+    internal void OnHideInspector(object? sender, RoutedEventArgs e)
     {
         if (_compactInspector) _compactInspectorOpen = false;
         else _inspectorCollapsed = true;
@@ -82,12 +82,12 @@ public partial class DesignerView
         }
         InspectorSplitter.IsVisible = docked;
 
-        Grid.SetColumn(InspectorPanel, compact ? 0 : 3);
-        Grid.SetColumnSpan(InspectorPanel, compact ? 4 : 1);
-        InspectorPanel.ZIndex = compact ? 10 : 0;
-        InspectorPanel.Width = compact ? Math.Max(0, Math.Min(_inspectorWidth, available - 16)) : double.NaN;
-        InspectorPanel.HorizontalAlignment = compact ? HorizontalAlignment.Right : HorizontalAlignment.Stretch;
-        InspectorPanel.IsVisible = compact ? _compactInspectorOpen : !_inspectorCollapsed;
-        ShowInspectorButton.IsVisible = !InspectorPanel.IsVisible;
+        Grid.SetColumn(InspectorPane, compact ? 0 : 3);
+        Grid.SetColumnSpan(InspectorPane, compact ? 4 : 1);
+        InspectorPane.ZIndex = compact ? 10 : 0;
+        InspectorPane.Width = compact ? Math.Max(0, Math.Min(_inspectorWidth, available - 16)) : double.NaN;
+        InspectorPane.HorizontalAlignment = compact ? HorizontalAlignment.Right : HorizontalAlignment.Stretch;
+        InspectorPane.IsVisible = compact ? _compactInspectorOpen : !_inspectorCollapsed;
+        ShowInspectorButton.IsVisible = !InspectorPane.IsVisible;
     }
 }

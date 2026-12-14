@@ -195,7 +195,7 @@ if (args.FirstOrDefault() == "cm-units")
         window.MouseDown(placement, Avalonia.Input.MouseButton.Left);
         window.MouseUp(placement, Avalonia.Input.MouseButton.Left);
         Pump(200);
-        var posX = designerView.FindControl<NumericUpDown>("PositionXInput")!;
+        var posX = designerView.InspectorPane.FindControl<NumericUpDown>("PositionXInput")!;
         posX.SetCurrentValue(NumericUpDown.ValueProperty, 1.5m);
         Pump(100);
         string displayedX = posX.GetVisualDescendants().OfType<TextBox>().First().Text ?? string.Empty;
@@ -447,8 +447,8 @@ if (args.FirstOrDefault() == "viewer-size")
     vm.Designer.NotifyDocumentEdited();
     Pump(400);
     var designerView = window.GetVisualDescendants().OfType<LabelForge.App.Views.DesignerView>().First();
-    var zplPanel = designerView.FindControl<Expander>("ZplPanel")!;
-    var zplTextBox = designerView.FindControl<TextBox>("ZplText")!;
+    var zplPanel = designerView.SourcePane.FindControl<Expander>("ZplPanel")!;
+    var zplTextBox = designerView.SourcePane.FindControl<TextBox>("ZplText")!;
     zplPanel.IsExpanded = true;
     vm.Designer.Selection.Set(bridgeText);
     Pump(150);
@@ -650,7 +650,7 @@ if (args.FirstOrDefault() == "snapshot" && args.Length >= 3)
     Pump(300);
     var designerView = window.FindControl<DesignerView>("DesignerPane");
     var tabArg = options.FirstOrDefault(a => a.StartsWith("tab=", StringComparison.OrdinalIgnoreCase));
-    if (tabArg is not null && designerView?.FindControl<TabControl>("InspectorTabs") is { } inspectorTabs)
+    if (tabArg is not null && designerView?.InspectorPane.FindControl<TabControl>("InspectorTabs") is { } inspectorTabs)
     {
         int tabIndex = tabArg["tab=".Length..].ToLowerInvariant() switch
         {
@@ -667,7 +667,7 @@ if (args.FirstOrDefault() == "snapshot" && args.Length >= 3)
         }
     }
     if (options.Any(a => a.Equals("expand-zpl", StringComparison.OrdinalIgnoreCase))
-        && designerView?.FindControl<Expander>("ZplPanel") is { } zplPanel)
+        && designerView?.SourcePane.FindControl<Expander>("ZplPanel") is { } zplPanel)
     {
         zplPanel.IsExpanded = true;
     }

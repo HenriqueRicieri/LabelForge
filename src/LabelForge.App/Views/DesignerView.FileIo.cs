@@ -221,7 +221,7 @@ public partial class DesignerView
     /// rather than asked. Deliberately not restricted by extension either: the sample
     /// exports were tab separated despite being named .csv, and the reader does not
     /// care.</summary>
-    private async void OnImportFieldCatalog(object? sender, RoutedEventArgs e)
+    internal async void OnImportFieldCatalog(object? sender, RoutedEventArgs e)
     {
         if (TopLevel.GetTopLevel(this) is not { } top || ViewModel is not { } vm)
         {

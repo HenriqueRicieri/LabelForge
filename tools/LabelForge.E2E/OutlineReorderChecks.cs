@@ -17,10 +17,10 @@ internal static class OutlineReorderChecks
     public static void Run(MainWindow window, DesignerViewModel designer, Action<string, bool> check)
     {
         var view = window.GetVisualDescendants().OfType<DesignerView>().Single();
-        var tabs = view.FindControl<TabControl>("InspectorTabs")!;
+        var tabs = view.InspectorPane.FindControl<TabControl>("InspectorTabs")!;
         int oldTab = tabs.SelectedIndex;
         tabs.SelectedIndex = 1;
-        var list = view.FindControl<ListBox>("ElementsList")!;
+        var list = view.InspectorPane.OutlinePane.FindControl<ListBox>("ElementsList")!;
         var canvas = view.FindControl<DesignerCanvas>("Canvas")!;
         Load();
         check("Outline starts with the front element", Names() == "White,Black,Back");
@@ -50,14 +50,14 @@ internal static class OutlineReorderChecks
         window.MouseDown(start, MouseButton.Left);
         window.MouseMove(target, RawInputModifiers.LeftMouseButton);
         Pump(100);
-        check("Dragging shows an insertion marker", view.FindControl<Border>("OutlineDropMarker")?.IsVisible == true);
+        check("Dragging shows an insertion marker", view.InspectorPane.OutlinePane.FindControl<Border>("OutlineDropMarker")?.IsVisible == true);
         using (var frame = window.CaptureRenderedFrame())
             frame!.Save(Path.Combine(AppContext.BaseDirectory, "designer-outline-drag.png"), PngBitmapEncoderOptions.Default);
         window.KeyPress(Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, null);
         window.MouseUp(target, MouseButton.Left);
         Pump(150);
         check("Escape cancels a row drag without undo", Names() == "White,Black,Back" && !designer.CanUndo);
-        check("Cancellation clears the insertion marker", view.FindControl<Border>("OutlineDropMarker")?.IsVisible != true);
+        check("Cancellation clears the insertion marker", view.InspectorPane.OutlinePane.FindControl<Border>("OutlineDropMarker")?.IsVisible != true);
         start = RowPoint("Black", 0.5);
         window.MouseDown(start, MouseButton.Left);
         window.MouseMove(new Point(200, 200), RawInputModifiers.LeftMouseButton);
@@ -124,7 +124,7 @@ internal static class OutlineReorderChecks
         tabs.SelectedIndex = 0;
         window.MouseUp(start, MouseButton.Left);
         Pump(100);
-        check("Changing inspector tabs cancels an active drag", !designer.CanUndo && view.FindControl<Border>("OutlineDropMarker")?.IsVisible != true);
+        check("Changing inspector tabs cancels an active drag", !designer.CanUndo && view.InspectorPane.OutlinePane.FindControl<Border>("OutlineDropMarker")?.IsVisible != true);
         designer.NewDocumentCommand.Execute(null);
         tabs.SelectedIndex = oldTab;
         canvas.ResetView();

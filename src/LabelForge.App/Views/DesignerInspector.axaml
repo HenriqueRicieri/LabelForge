@@ -1,0 +1,662 @@
+﻿<UserControl xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:views="using:LabelForge.App.Views"
+        xmlns:vm="using:LabelForge.App.ViewModels"
+        xmlns:ai="using:LabelForge.Ai.Assistant"
+        xmlns:checks="using:LabelForge.Core.Checks"
+        xmlns:loc="using:LabelForge.App.Localization"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        mc:Ignorable="d" d:DesignWidth="1150" d:DesignHeight="720"
+        x:Class="LabelForge.App.Views.DesignerInspector"
+        x:DataType="vm:DesignerViewModel">
+
+    <Border Name="InspectorPanel" Background="{DynamicResource AppPanelBackground}"
+            BorderBrush="{DynamicResource AppSeparator}" BorderThickness="1,0,0,0">
+        <Grid RowDefinitions="Auto,*">
+            <Grid ColumnDefinitions="*,Auto" Margin="12,8">
+                <TextBlock Text="{loc:T Inspector.Title}" FontWeight="SemiBold" VerticalAlignment="Center" />
+                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6">
+                    <Button Name="ArrangeButton" Content="{loc:T Inspector.Arrange}" Padding="10,4">
+                        <ToolTip.Tip>
+                            <MultiBinding Converter="{x:Static loc:LocFormatConverter.Instance}">
+                                <loc:T Key="Inspector.Arrange.Tip" />
+                                <Binding Path="AlignTargetName" />
+                            </MultiBinding>
+                        </ToolTip.Tip>
+                        <Button.Flyout><MenuFlyout Placement="Bottom">
+                            <MenuItem Name="AlignArrangeMenu" Header="{loc:T Arrange.AlignToLabel}" ToggleType="CheckBox" IsChecked="{Binding AlignToLabel, Mode=TwoWay}" />
+                            <Separator />
+                            <MenuItem Header="{loc:T Arrange.AlignLeft}" Command="{Binding AlignLeftCommand}" />
+                            <MenuItem Header="{loc:T Arrange.AlignCenterH}" Command="{Binding AlignCenterHorizontalCommand}" />
+                            <MenuItem Header="{loc:T Arrange.AlignRight}" Command="{Binding AlignRightCommand}" />
+                            <MenuItem Header="{loc:T Arrange.AlignTop}" Command="{Binding AlignTopCommand}" />
+                            <MenuItem Header="{loc:T Arrange.AlignCenterV}" Command="{Binding AlignMiddleCommand}" />
+                            <MenuItem Header="{loc:T Arrange.AlignBottom}" Command="{Binding AlignBottomCommand}" />
+                            <MenuItem Header="{loc:T Arrange.CenterOnLabel}" Command="{Binding CenterOnLabelCommand}" />
+                            <Separator />
+                            <MenuItem Header="{loc:T Arrange.DistributeH}" Command="{Binding DistributeHorizontalCommand}" />
+                            <MenuItem Header="{loc:T Arrange.DistributeV}" Command="{Binding DistributeVerticalCommand}" />
+                            <MenuItem Header="{loc:T Arrange.SameWidth}" Command="{Binding MatchWidthCommand}" />
+                            <MenuItem Header="{loc:T Arrange.SameHeight}" Command="{Binding MatchHeightCommand}" />
+                            <MenuItem Header="{loc:T Arrange.SameSize}" Command="{Binding MatchSizeCommand}" />
+                            <Separator />
+                            <MenuItem Header="{loc:T Arrange.Group}" Command="{Binding GroupSelectionCommand}" />
+                            <MenuItem Header="{loc:T Arrange.Ungroup}" Command="{Binding UngroupSelectionCommand}" />
+                            <Separator />
+                            <MenuItem Header="{loc:T Arrange.BringToFront}" Command="{Binding BringToFrontCommand}" />
+                            <MenuItem Header="{loc:T Arrange.BringForward}" Command="{Binding BringForwardCommand}" />
+                            <MenuItem Header="{loc:T Arrange.SendBackward}" Command="{Binding SendBackwardCommand}" />
+                            <MenuItem Header="{loc:T Arrange.SendToBack}" Command="{Binding SendToBackCommand}" />
+                        </MenuFlyout></Button.Flyout>
+                    </Button>
+                    <Button Name="HideInspectorButton" Content="{loc:T Inspector.Hide}" Padding="8,4" Click="OnHideInspector" ToolTip.Tip="{loc:T Inspector.Hide.Tip}" />
+                </StackPanel>
+            </Grid>
+            <TabControl Name="InspectorTabs" Grid.Row="1" Padding="0">
+                <TabControl.Styles>
+                    <Style Selector="TabItem"><Setter Property="FontSize" Value="11.5" /><Setter Property="Padding" Value="6,7" /></Style>
+                </TabControl.Styles>
+                <TabItem Header="{loc:T Inspector.Tab.Properties}">
+                    <ScrollViewer Name="PropertiesScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                        <StackPanel Spacing="12" Margin="12">
+                            <TextBlock Text="{loc:T Prop.EmptyHint}" IsVisible="{Binding !HasSelection}"
+                                       TextWrapping="Wrap" Opacity="0.65" />
+                            <TextBlock IsVisible="{Binding HasMultiSelection}" TextWrapping="Wrap">
+                                <TextBlock.Text>
+                                    <MultiBinding Converter="{x:Static loc:LocFormatConverter.Instance}">
+                                        <loc:T Key="Prop.MultiSelection" />
+                                        <Binding Path="SelectionCount" />
+                                    </MultiBinding>
+                                </TextBlock.Text>
+                            </TextBlock>
+                            <StackPanel IsVisible="{Binding IsSingleSelection}" Spacing="8">
+                    <TextBlock Text="{Binding SelectionProperties.TypeName, FallbackValue=''}"
+                               FontWeight="SemiBold" Opacity="0.8" />
+                    <TextBlock Classes="propLabel" Text="{loc:T Prop.Name}" />
+                    <TextBox Name="ElementNameInput" Text="{Binding SelectionProperties.Name, FallbackValue=''}"
+                             PlaceholderText="{Binding SelectionProperties.TypeName, FallbackValue=''}" />
+                                <Expander Name="ContentSection" Header="{loc:T Prop.Section.Content}" IsExpanded="True" HorizontalAlignment="Stretch">
+                                    <ContentControl Name="PropertiesContent" Content="{Binding SelectionProperties}" />
+                                </Expander>
+                                <Expander Header="{loc:T Prop.Section.Position}" IsExpanded="True" HorizontalAlignment="Stretch">
+                                    <StackPanel Spacing="6">
+                    <CheckBox Content="{loc:T Prop.UseDots}" FontSize="12" Margin="0,2,0,0"
+                              IsChecked="{Binding SelectionProperties.UseDots, FallbackValue=false}"
+                              ToolTip.Tip="{loc:T Prop.UseDots.Tip}" />
+                    <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+                        <StackPanel>
+                            <TextBlock Classes="propLabel">
+                                <TextBlock.Text>
+                                    <MultiBinding Converter="{x:Static loc:LocFormatConverter.Instance}">
+                                        <loc:T Key="Prop.X" />
+                                        <Binding Path="SelectionProperties.UnitSuffix" FallbackValue="cm" />
+                                    </MultiBinding>
+                                </TextBlock.Text>
+                            </TextBlock>
+                    <NumericUpDown Name="PositionXInput" Value="{Binding SelectionProperties.X, FallbackValue=0}"
+                                   Increment="{Binding SelectionProperties.PositionIncrement, FallbackValue=0.1}"
+                                   FormatString="{Binding SelectionProperties.PositionFormat, FallbackValue=0.###}"
+                                   Minimum="-9999" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="1">
+                            <TextBlock Classes="propLabel">
+                                <TextBlock.Text>
+                                    <MultiBinding Converter="{x:Static loc:LocFormatConverter.Instance}">
+                                        <loc:T Key="Prop.Y" />
+                                        <Binding Path="SelectionProperties.UnitSuffix" FallbackValue="cm" />
+                                    </MultiBinding>
+                                </TextBlock.Text>
+                            </TextBlock>
+                    <NumericUpDown Name="PositionYInput" Value="{Binding SelectionProperties.Y, FallbackValue=0}"
+                                   Increment="{Binding SelectionProperties.PositionIncrement, FallbackValue=0.1}"
+                                   FormatString="{Binding SelectionProperties.PositionFormat, FallbackValue=0.###}"
+                                   Minimum="-9999" />
+                        </StackPanel>
+                    </Grid>
+                    <TextBlock Classes="propLabel" Text="{loc:T Prop.Rotation}"
+                               IsVisible="{Binding SelectionProperties.CanRotate, FallbackValue=False}" />
+                    <ComboBox ItemsSource="{Binding SelectionProperties.Orientations, FallbackValue={x:Null}}"
+                              SelectedItem="{Binding SelectionProperties.SelectedOrientation, FallbackValue={x:Null}}"
+                              IsVisible="{Binding SelectionProperties.CanRotate, FallbackValue=False}"
+                              HorizontalAlignment="Stretch" />
+                    <TextBlock Classes="propLabel" Text="{loc:T Prop.Anchor}" />
+                    <ComboBox ItemsSource="{Binding SelectionProperties.Anchors, FallbackValue={x:Null}}"
+                              SelectedItem="{Binding SelectionProperties.SelectedAnchor, FallbackValue={x:Null}}"
+                              HorizontalAlignment="Stretch"
+                              ToolTip.Tip="{loc:T Prop.Anchor.Tip}" />
+                    <TextBlock Text="{Binding SelectionProperties.AnchorHint, FallbackValue=''}"
+                               FontSize="11" Opacity="0.7" TextWrapping="Wrap" />
+                                    </StackPanel>
+                                </Expander>
+                                <Expander Header="{loc:T Prop.Section.Appearance}" HorizontalAlignment="Stretch">
+                                    <StackPanel Spacing="4">
+                    <CheckBox Content="{loc:T Prop.ReversePrint}" FontSize="12" Margin="0,4,0,0"
+                              IsChecked="{Binding SelectionProperties.IsReversed, FallbackValue=false}"
+                              ToolTip.Tip="{loc:T Prop.ReversePrint.Tip}" />
+                    <CheckBox Content="{loc:T Prop.LockPosition}" FontSize="12"
+                              IsChecked="{Binding SelectionProperties.IsLocked, FallbackValue=false}"
+                              ToolTip.Tip="{loc:T Prop.LockPosition.Tip}" />
+                    <CheckBox Content="{loc:T Prop.DoNotPrint}" FontSize="12"
+                              IsChecked="{Binding SelectionProperties.DoNotPrint, FallbackValue=false}"
+                              ToolTip.Tip="{loc:T Prop.DoNotPrint.Tip}" />
+
+                                    </StackPanel>
+                                </Expander>
+                            </StackPanel>
+                            <Button Name="ShortcutHelpButton" Content="{loc:T Prop.ShortcutHelp}" Click="OnShowShortcuts" HorizontalAlignment="Left" FontSize="12" />
+                        </StackPanel>
+                    </ScrollViewer>
+                </TabItem>
+                <TabItem Name="ElementsTab" Header="{loc:T Inspector.Tab.Elements}">
+                    <views:DesignerOutline Name="OutlinePane" x:FieldModifier="public" />
+                </TabItem>
+                <TabItem Header="{loc:T Inspector.Tab.Data}">
+                    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                        <StackPanel Spacing="12" Margin="12">
+                <StackPanel Spacing="4">
+                    <DockPanel>
+                        <TextBlock Text="{loc:T Data.Fields}" FontWeight="SemiBold" VerticalAlignment="Center" />
+                        <Button DockPanel.Dock="Right" Content="{loc:T Data.Manage}" Padding="8,2" FontSize="11"
+                                HorizontalAlignment="Right"
+                                ToolTip.Tip="{loc:T Data.Manage.Tip}">
+                            <Button.Flyout>
+                                <Flyout Placement="Left">
+                                    <StackPanel Spacing="6" Width="300">
+                                        <TextBlock Text="{loc:T Data.FieldCatalogs}" FontWeight="SemiBold" FontSize="12" />
+                                        <TextBlock TextWrapping="Wrap" FontSize="11" Opacity="0.7"
+                                                   Text="{loc:T Data.FieldCatalogs.Desc}" />
+                                        <TextBlock Text="{loc:T Data.CatalogNameLabel}"
+                                                   FontSize="11" Opacity="0.8" TextWrapping="Wrap" />
+                                        <TextBox Text="{Binding NewCatalogName}"
+                                                 PlaceholderText="Etiqueta externa (caixaria)" />
+                                        <Button Content="{loc:T Data.ImportCatalog}"
+                                                Click="OnImportFieldCatalog"
+                                                HorizontalAlignment="Stretch" />
+                                        <Rectangle Height="1" Fill="{DynamicResource AppSeparator}"
+                                                   IsVisible="{Binding HasFieldCatalogs}" />
+                                        <ItemsControl ItemsSource="{Binding FieldCatalogs}"
+                                                      IsVisible="{Binding HasFieldCatalogs}">
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate DataType="vm:FieldCatalogEntryViewModel">
+                                                    <DockPanel Margin="0,2">
+                                                        <Button DockPanel.Dock="Right" Content="{loc:T Common.Remove}"
+                                                                FontSize="11" Padding="6,2"
+                                                                Command="{Binding RemoveCommand}" />
+                                                        <TextBlock Text="{Binding Display}" FontSize="12"
+                                                                   VerticalAlignment="Center"
+                                                                   TextTrimming="CharacterEllipsis" />
+                                                    </DockPanel>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                    </StackPanel>
+                                </Flyout>
+                            </Button.Flyout>
+                        </Button>
+                    </DockPanel>
+                    <ComboBox ItemsSource="{Binding CatalogChoices}"
+                              SelectedItem="{Binding SelectedFieldCatalog}"
+                              HorizontalAlignment="Stretch"
+                              PlaceholderText="{loc:T Data.NoCatalog}"
+                              ToolTip.Tip="{loc:T Data.CatalogPicker.Tip}" />
+                    <TextBlock Text="{Binding UnknownFieldWarning}"
+                               IsVisible="{Binding UnknownFieldWarning, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                               Foreground="#D97706" FontSize="11" FontWeight="SemiBold"
+                               TextWrapping="Wrap" />
+                    <StackPanel IsVisible="{Binding HasSelectedFieldCatalog}" Spacing="4" Margin="0,4,0,0">
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+                            <TextBox Name="CatalogFilterInput" Grid.Column="0"
+                                     Text="{Binding CatalogFilterText}"
+                                     PlaceholderText="{loc:T Data.FilterPlaceholder}"
+                                     FontSize="12" />
+                            <TextBlock Grid.Column="1" Text="{Binding CatalogItemsSummary}"
+                                       VerticalAlignment="Center" FontSize="11" Opacity="0.65" />
+                        </Grid>
+                        <Border BorderBrush="{DynamicResource AppSeparator}" BorderThickness="1"
+                                CornerRadius="4" Padding="2">
+                            <ScrollViewer MaxHeight="185" VerticalScrollBarVisibility="Auto">
+                                <ItemsControl ItemsSource="{Binding FilteredCatalogItems}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate DataType="vm:FieldSuggestionItem">
+                                            <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="4" Margin="2,2">
+                                                <Border Grid.Column="0" Background="{Binding BadgeBackground}"
+                                                        CornerRadius="3" Padding="4,1" VerticalAlignment="Center">
+                                                    <TextBlock Text="{Binding KindBadge}" Foreground="White"
+                                                               FontSize="9" FontWeight="SemiBold" />
+                                                </Border>
+                                                <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="0">
+                                                    <TextBlock Text="{Binding DisplayName}" FontSize="11"
+                                                               FontWeight="SemiBold" TextTrimming="CharacterEllipsis"
+                                                               ToolTip.Tip="{Binding InsertText}" />
+                                                    <TextBlock Text="{Binding Detail}" IsVisible="{Binding HasDetail}"
+                                                               FontSize="10" Opacity="0.65" TextTrimming="CharacterEllipsis" />
+                                                </StackPanel>
+                                                <Button Grid.Column="2" Content="{loc:T Data.AddTextBtn}" Padding="5,2" FontSize="10"
+                                                        Tag="{Binding}" Click="OnAddCatalogFieldClick"
+                                                        ToolTip.Tip="{loc:T Data.AddTextBtn.Tip}" />
+                                                <Button Grid.Column="3" Content="{loc:T Common.Insert}" Padding="5,2" FontSize="10"
+                                                        Tag="{Binding}" Click="OnInsertCatalogMarkerClick"
+                                                        ToolTip.Tip="{loc:T Data.InsertMarkerBtn.Tip}" />
+                                            </Grid>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </ScrollViewer>
+                        </Border>
+                    </StackPanel>
+                    <Rectangle Height="1" Fill="{DynamicResource AppSeparator}" Margin="0,6,0,0" />
+                </StackPanel>
+
+                <StackPanel IsVisible="{Binding HasVariables}" Spacing="4" Margin="0,10,0,0">
+                    <Rectangle Height="1" Fill="{DynamicResource AppSeparator}" />
+                    <TextBlock Text="{loc:T Data.Variables}" FontWeight="SemiBold" />
+                    <TextBlock Text="{loc:T Data.Variables.Desc}"
+                               TextWrapping="Wrap" Opacity="0.6" FontSize="11" />
+                    <TextBlock Text="{Binding VariableWarning}"
+                               IsVisible="{Binding VariableWarning, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                               Foreground="#D97706" FontSize="11" FontWeight="SemiBold"
+                               TextWrapping="Wrap" />
+                    <ItemsControl ItemsSource="{Binding Variables}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate DataType="vm:VariableSampleViewModel">
+                                <Expander HorizontalAlignment="Stretch" Margin="0,4" IsExpanded="False">
+                                    <Expander.Header>
+                                        <StackPanel>
+                                            <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                                            <TextBlock Text="{Binding PreviewValue}" FontSize="11" Opacity="0.65" TextTrimming="CharacterEllipsis" />
+                                        </StackPanel>
+                                    </Expander.Header>
+                                    <StackPanel Spacing="6">
+                                    <ComboBox ItemsSource="{Binding Kinds}"
+                                              SelectedItem="{Binding SelectedKind}"
+                                              HorizontalAlignment="Stretch" />
+
+                                    <TextBox IsVisible="{Binding IsExternal}"
+                                             Text="{Binding Sample}"
+                                             PlaceholderText="{Binding DefaultHint}"
+                                             ToolTip.Tip="{loc:T Data.Sample.Tip}" />
+
+                                    <StackPanel IsVisible="{Binding IsCounter}" Spacing="2">
+                                        <TextBlock Classes="propLabel" Text="{loc:T Data.CounterStart}" />
+                                        <NumericUpDown Name="CounterStartInput" Value="{Binding CounterStart}"
+                                                       Minimum="0" Maximum="999999999999"
+                                                       Increment="1" FormatString="0" />
+                                        <TextBlock Classes="propLabel" Text="{loc:T Data.CounterStep}" />
+                                        <NumericUpDown Value="{Binding CounterStep}"
+                                                       Minimum="-999999" Maximum="999999"
+                                                       Increment="1" FormatString="0" />
+                                        <TextBlock Classes="propLabel" Text="{loc:T Data.CounterDigits}" />
+                                        <NumericUpDown Value="{Binding CounterPadding}"
+                                                       Minimum="0" Maximum="12"
+                                                       Increment="1" FormatString="0" />
+                                        <CheckBox Content="{loc:T Data.PrinterCounter}" FontSize="12"
+                                                  IsChecked="{Binding UsePrinterCounter}"
+                                                  ToolTip.Tip="{loc:T Data.PrinterCounter.Tip}" />
+                                    </StackPanel>
+
+                                    <StackPanel IsVisible="{Binding IsClock}" Spacing="2">
+                                        <TextBlock Classes="propLabel" Text="{loc:T Data.ClockFormat}" />
+                                        <ComboBox ItemsSource="{Binding ClockFormats}"
+                                                  SelectedItem="{Binding SelectedClockPreset}"
+                                                  PlaceholderText="{loc:T Data.ClockFormatPlaceholder}"
+                                                  HorizontalAlignment="Stretch" />
+                                        <TextBox Name="ClockFormatInput" Text="{Binding ClockFormat}"
+                                                 PlaceholderText="dd/MM/yyyy"
+                                                 ToolTip.Tip="{loc:T Data.ClockFormat.Tip}" />
+                                        <CheckBox Content="{loc:T Data.PrinterClock}" FontSize="12"
+                                                  IsChecked="{Binding UsePrinterClock}"
+                                                  ToolTip.Tip="{loc:T Data.PrinterClock.Tip}" />
+                                    </StackPanel>
+
+                                    <TextBlock Text="{Binding PreviewValue}"
+                                               IsVisible="{Binding PreviewValue, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                                               FontFamily="Consolas,Menlo,Monospace" FontSize="11"
+                                               Opacity="0.75" TextWrapping="Wrap" />
+                                    <TextBlock Text="{Binding KindHint}"
+                                               IsVisible="{Binding KindHint, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                                               FontSize="10" Opacity="0.55" TextWrapping="Wrap" />
+                                    </StackPanel>
+                                </Expander>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+
+                            <TextBlock Text="{loc:T Data.NoVariables}" IsVisible="{Binding !HasVariables}" TextWrapping="Wrap" Opacity="0.65" />
+
+                            <Expander Header="{loc:T Data.Scenarios}" IsExpanded="False" Margin="0,6,0,0" Padding="6" HorizontalAlignment="Stretch">
+                                <StackPanel Spacing="6">
+                                    <TextBlock Text="{loc:T Data.Scenarios.Desc}"
+                                               TextWrapping="Wrap" FontSize="11" Opacity="0.65" />
+                                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="4">
+                                        <TextBox Grid.Column="0" Text="{Binding NewScenarioName}" PlaceholderText="{loc:T Data.ScenarioPlaceholder}" />
+                                        <Button Grid.Column="1" Content="{loc:T Common.Save}" Command="{Binding SaveSampleScenarioCommand}" Padding="8,4" FontSize="12" />
+                                    </Grid>
+                                    <StackPanel IsVisible="{Binding HasSampleScenarios}" Spacing="4">
+                                        <ComboBox ItemsSource="{Binding SampleScenarioNames}"
+                                                  SelectedItem="{Binding SelectedSampleScenarioName}"
+                                                  HorizontalAlignment="Stretch" />
+                                        <StackPanel Orientation="Horizontal" Spacing="6">
+                                            <Button Content="{loc:T Common.Apply}" Command="{Binding ApplySampleScenarioCommand}" Padding="10,4" FontSize="12" />
+                                            <Button Content="{loc:T Common.Delete}" Command="{Binding DeleteSampleScenarioCommand}" Padding="8,4" FontSize="12" />
+                                        </StackPanel>
+                                    </StackPanel>
+                                </StackPanel>
+                            </Expander>
+
+                            <Expander Header="{loc:T Data.CsvPreview}" IsExpanded="False" Margin="0,4,0,0" Padding="6" HorizontalAlignment="Stretch">
+                                <StackPanel Spacing="6">
+                                    <TextBlock Text="{loc:T Data.CsvPreview.Desc}"
+                                               TextWrapping="Wrap" FontSize="11" Opacity="0.65" />
+                                    <WrapPanel Orientation="Horizontal">
+                                        <Button Content="{loc:T Data.LoadCsv}" Click="OnLoadCsvClick" Padding="10,4" FontSize="12" Margin="0,0,6,4" />
+                                        <Button Content="{loc:T Data.ExportTemplate}" Click="OnExportTemplateCsvClick" Padding="10,4" FontSize="12" Margin="0,0,6,4"
+                                                ToolTip.Tip="{loc:T Data.ExportTemplate.Tip}" />
+                                        <Button Content="{loc:T Common.Clear}" Command="{Binding ClearCsvCommand}" IsVisible="{Binding HasCsvLoaded}" Padding="8,4" FontSize="12" Margin="0,0,0,4" />
+                                    </WrapPanel>
+                                    <StackPanel IsVisible="{Binding HasCsvLoaded}" Spacing="6">
+                                        <TextBlock Text="{Binding CsvSourceName}" FontSize="11" Opacity="0.7" TextTrimming="CharacterEllipsis" />
+                                        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="6">
+                                            <Button Grid.Column="0" Content="{loc:T Common.Prev}" Command="{Binding PreviousCsvRecordCommand}"
+                                                    IsEnabled="{Binding CanPreviousCsvRecord}" Padding="8,3" FontSize="12" />
+                                            <TextBlock Grid.Column="1" Text="{Binding CsvRecordLabel}"
+                                                       HorizontalAlignment="Center" VerticalAlignment="Center" FontSize="12" FontWeight="SemiBold" />
+                                            <Button Grid.Column="2" Content="{loc:T Common.Next}" Command="{Binding NextCsvRecordCommand}"
+                                                    IsEnabled="{Binding CanNextCsvRecord}" Padding="8,3" FontSize="12" />
+                                        </Grid>
+                                        <Button Content="{loc:T Data.CheckAllRows}" Command="{Binding CheckAllCsvRowsCommand}"
+                                                HorizontalAlignment="Left" Padding="10,4" FontSize="12" />
+                                        <TextBlock Text="{Binding CsvCheckSummary}" IsVisible="{Binding HasCsvCheckSummary}"
+                                                   TextWrapping="Wrap" FontSize="11" FontWeight="SemiBold" />
+                                        <ItemsControl ItemsSource="{Binding CsvIssueRows}">
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate x:DataType="vm:CsvIssueRowViewModel">
+                                                    <Button Click="OnCsvIssueRowClick" Tag="{Binding}"
+                                                            HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
+                                                            Padding="6,4" Margin="0,0,0,4">
+                                                        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="6">
+                                                            <Border Grid.Column="0" Background="{Binding BadgeBackground}"
+                                                                    CornerRadius="3" Padding="4,1" VerticalAlignment="Top">
+                                                                <TextBlock Text="{Binding SeverityBadge}" Foreground="White" FontSize="10" FontWeight="SemiBold" />
+                                                            </Border>
+                                                            <StackPanel Grid.Column="1" Spacing="1">
+                                                                <TextBlock Text="{Binding Header}" FontWeight="SemiBold" FontSize="11" />
+                                                                <TextBlock Text="{Binding Summary}" TextWrapping="Wrap" FontSize="11" Opacity="0.8" />
+                                                            </StackPanel>
+                                                        </Grid>
+                                                    </Button>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                    </StackPanel>
+                                </StackPanel>
+                            </Expander>
+                        </StackPanel>
+                    </ScrollViewer>
+                </TabItem>
+                <TabItem Name="PreflightTab" Header="{loc:T Inspector.Tab.Preflight}">
+                    <ScrollViewer Name="PreflightScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                        <StackPanel Spacing="8" Margin="12">
+                            <TextBlock Text="{Binding PreflightSummary}" FontWeight="SemiBold" FontSize="12" />
+                            <StackPanel Spacing="4">
+                                <Button Name="VerifyBarcodesButton"
+                                        Content="{loc:T Preflight.VerifyBarcodes}"
+                                        Command="{Binding VerifyBarcodesCommand}"
+                                        HorizontalAlignment="Left"
+                                        Padding="10,4"
+                                        FontSize="12" />
+                                <TextBlock Text="{Binding BarcodeDecodeScopeNote}"
+                                           TextWrapping="Wrap"
+                                           FontSize="11"
+                                           Opacity="0.6" />
+                                <TextBlock Text="{Binding BarcodeDecodeSummary}"
+                                           IsVisible="{Binding HasBarcodeDecodeResults}"
+                                           FontWeight="SemiBold"
+                                           FontSize="12"
+                                           Margin="0,2,0,0" />
+                                <ItemsControl ItemsSource="{Binding BarcodeDecodeItems}"
+                                              IsVisible="{Binding HasBarcodeDecodeResults}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate x:DataType="checks:BarcodeDecodeItem">
+                                            <Border Padding="6,4" Margin="0,0,0,4" CornerRadius="3"
+                                                    BorderThickness="1" BorderBrush="{DynamicResource SystemControlForegroundBaseLowBrush}">
+                                                <StackPanel Spacing="1">
+                                                    <TextBlock Text="{Binding Message}" TextWrapping="Wrap" FontSize="11" />
+                                                </StackPanel>
+                                            </Border>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </StackPanel>
+                            <TextBlock Text="{loc:T Preflight.NoIssues}"
+                                       IsVisible="{Binding !HasFindings}" TextWrapping="Wrap" Opacity="0.65" />
+                            <ItemsControl Name="PreflightList" ItemsSource="{Binding PreflightItems}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate x:DataType="vm:PreflightItemViewModel">
+                                        <Button Click="OnPreflightItemClick"
+                                                Tag="{Binding}"
+                                                HorizontalAlignment="Stretch"
+                                                HorizontalContentAlignment="Stretch"
+                                                Padding="8,6"
+                                                Margin="0,0,0,6"
+                                                ToolTip.Tip="{loc:T Preflight.Item.Tip}">
+                                            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
+                                                <Border Grid.Column="0"
+                                                        Background="{Binding BadgeBackground}"
+                                                        CornerRadius="3"
+                                                        Padding="5,2"
+                                                        VerticalAlignment="Top">
+                                                    <TextBlock Text="{Binding SeverityBadge}"
+                                                               Foreground="White"
+                                                               FontSize="10"
+                                                               FontWeight="SemiBold" />
+                                                </Border>
+                                                <StackPanel Grid.Column="1" Spacing="2">
+                                                    <TextBlock Text="{Binding Message}"
+                                                               TextWrapping="Wrap"
+                                                               FontSize="12" />
+                                                    <TextBlock Text="{Binding Code}"
+                                                               FontFamily="Consolas,Menlo,Monospace"
+                                                               FontSize="10"
+                                                               Opacity="0.6" />
+                                                </StackPanel>
+                                            </Grid>
+                                        </Button>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </StackPanel>
+                    </ScrollViewer>
+                </TabItem>
+                <TabItem Name="AssistantTab" Header="{loc:T Inspector.Tab.Assistant}">
+                    <ScrollViewer Name="AssistantScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                        <StackPanel Spacing="8" Margin="12">
+                            <Border IsVisible="{Binding Assistant.ShowEmptyState}"
+                                    Padding="8" CornerRadius="4" BorderThickness="1"
+                                    BorderBrush="{DynamicResource SystemControlForegroundBaseLowBrush}">
+                                <StackPanel Spacing="4">
+                                    <TextBlock Text="{loc:T Ai.EmptyHeading}"
+                                               FontWeight="SemiBold" FontSize="12" TextWrapping="Wrap" />
+                                    <TextBlock Text="{loc:T Ai.EmptyBody}"
+                                               FontSize="11" Opacity="0.75" TextWrapping="Wrap" />
+                                </StackPanel>
+                            </Border>
+
+                            <Expander Name="AssistantSettingsExpander"
+                                      Header="{loc:T Ai.Settings}"
+                                      HorizontalAlignment="Stretch"
+                                      IsExpanded="{Binding Assistant.IsSettingsExpanded, Mode=TwoWay}">
+                                <StackPanel Spacing="6" Margin="0,4,0,0">
+                                    <TextBlock Text="{loc:T Ai.Provider}" Classes="propLabel" />
+                                    <ComboBox Name="AssistantProviderBox"
+                                              ItemsSource="{Binding Assistant.Providers}"
+                                              SelectedItem="{Binding Assistant.SelectedProvider, Mode=TwoWay}"
+                                              HorizontalAlignment="Stretch" />
+
+                                    <TextBlock Text="{loc:T Ai.Model}" Classes="propLabel" />
+                                    <ComboBox Name="AssistantModelBox"
+                                              ItemsSource="{Binding Assistant.AvailableModels}"
+                                              SelectedItem="{Binding Assistant.SelectedModel, Mode=TwoWay}"
+                                              HorizontalAlignment="Stretch">
+                                        <ComboBox.ItemTemplate>
+                                            <DataTemplate x:DataType="ai:AiModelOption">
+                                                <TextBlock Text="{Binding DisplayName}" />
+                                            </DataTemplate>
+                                        </ComboBox.ItemTemplate>
+                                    </ComboBox>
+
+                                    <StackPanel Spacing="3" IsVisible="{Binding Assistant.ShowCustomEndpoint}">
+                                        <TextBlock Text="{loc:T Ai.Endpoint}" Classes="propLabel" />
+                                        <TextBox Name="AssistantEndpointBox"
+                                                 Text="{Binding Assistant.CustomEndpoint, Mode=TwoWay}"
+                                                 PlaceholderText="https://api.openai.com/v1/chat/completions"
+                                                 FontSize="11" />
+                                    </StackPanel>
+
+                                    <TextBlock Text="{loc:T Ai.ApiKey}" Classes="propLabel" />
+                                    <TextBox Name="AssistantApiKeyBox"
+                                             Text="{Binding Assistant.ApiKeyInput, Mode=TwoWay}"
+                                             PasswordChar="*"
+                                             PlaceholderText="{loc:T Ai.ApiKeyPlaceholder}"
+                                             FontSize="11" />
+                                    <StackPanel Orientation="Horizontal" Spacing="6">
+                                        <Button Name="AssistantSaveKeyButton"
+                                                Content="{loc:T Ai.SaveKey}"
+                                                Command="{Binding Assistant.SaveApiKeyCommand}"
+                                                Padding="8,4" FontSize="11" />
+                                        <Button Name="AssistantClearKeyButton"
+                                                Content="{loc:T Ai.ClearKey}"
+                                                Command="{Binding Assistant.ClearApiKeyCommand}"
+                                                Padding="8,4" FontSize="11" />
+                                    </StackPanel>
+                                    <TextBlock Name="AssistantApiKeyStatus"
+                                               Text="{Binding Assistant.ApiKeyStatusText}"
+                                               FontSize="11" Opacity="0.7" TextWrapping="Wrap" />
+
+                                    <CheckBox Name="AssistantIncludeSamplesCheck"
+                                              IsChecked="{Binding Assistant.IncludeSampleValues, Mode=TwoWay}"
+                                              FontSize="11">
+                                        <TextBlock Text="{loc:T Ai.IncludeSamples}"
+                                                   TextWrapping="Wrap" FontSize="11" />
+                                    </CheckBox>
+                                    <CheckBox Name="AssistantIncludeImageCheck"
+                                              IsChecked="{Binding Assistant.IncludeLabelImage, Mode=TwoWay}"
+                                              FontSize="11">
+                                        <TextBlock Text="{loc:T Ai.IncludeImage}"
+                                                   TextWrapping="Wrap" FontSize="11" />
+                                    </CheckBox>
+                                </StackPanel>
+                            </Expander>
+
+                            <Border Name="AssistantProposalCard"
+                                    IsVisible="{Binding Assistant.HasPendingProposal}"
+                                    Padding="8" CornerRadius="4" BorderThickness="1"
+                                    BorderBrush="{DynamicResource SystemAccentColor}">
+                                <StackPanel Spacing="6">
+                                    <TextBlock Text="{loc:T Ai.ProposedChanges}" FontWeight="SemiBold" FontSize="12" />
+                                    <TextBlock Text="{Binding Assistant.ProposalSummary}" FontSize="11" />
+                                    <TextBlock Text="{Binding Assistant.ProposalFindingsSummary}" FontSize="11" Opacity="0.75" />
+
+                                    <Grid ColumnDefinitions="*,*" ColumnSpacing="6">
+                                        <StackPanel Grid.Column="0" Spacing="2">
+                                            <TextBlock Text="{loc:T Ai.Before}" FontSize="10" Opacity="0.7" />
+                                            <Border Background="White" BorderBrush="{DynamicResource AppSeparator}" BorderThickness="1" Padding="2" Height="96">
+                                                <Image Source="{Binding Assistant.BeforePreview}" Stretch="Uniform" />
+                                            </Border>
+                                        </StackPanel>
+                                        <StackPanel Grid.Column="1" Spacing="2">
+                                            <TextBlock Text="{loc:T Ai.After}" FontSize="10" Opacity="0.7" />
+                                            <Border Background="White" BorderBrush="{DynamicResource AppSeparator}" BorderThickness="1" Padding="2" Height="96">
+                                                <Image Source="{Binding Assistant.AfterPreview}" Stretch="Uniform" />
+                                            </Border>
+                                        </StackPanel>
+                                    </Grid>
+
+                                    <ItemsControl ItemsSource="{Binding Assistant.ProposalOps}">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate x:DataType="x:String">
+                                                <TextBlock Text="{Binding StringFormat='- {0}'}"
+                                                           FontFamily="Consolas,Menlo,Monospace"
+                                                           FontSize="10.5"
+                                                           TextWrapping="Wrap" />
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+
+                                    <StackPanel Orientation="Horizontal" Spacing="6">
+                                        <Button Name="AssistantApplyButton"
+                                                Content="{loc:T Ai.ApplyOneUndo}"
+                                                Command="{Binding Assistant.ApplyProposalCommand}"
+                                                Padding="10,4" FontSize="12" />
+                                        <Button Name="AssistantDiscardButton"
+                                                Content="{loc:T Common.Discard}"
+                                                Command="{Binding Assistant.DiscardProposalCommand}"
+                                                Padding="10,4" FontSize="12" />
+                                    </StackPanel>
+                                </StackPanel>
+                            </Border>
+
+                            <StackPanel Spacing="4">
+                                <TextBox Name="AssistantPromptBox"
+                                         Text="{Binding Assistant.PromptText, Mode=TwoWay}"
+                                         PlaceholderText="{loc:T Ai.PromptPlaceholder}"
+                                         AcceptsReturn="True"
+                                         TextWrapping="Wrap"
+                                         MinHeight="56"
+                                         MaxHeight="110"
+                                         FontSize="12" />
+                                <StackPanel Orientation="Horizontal" Spacing="6">
+                                    <Button Name="AssistantSendButton"
+                                            Content="{loc:T Ai.Send}"
+                                            Command="{Binding Assistant.SendPromptCommand}"
+                                            Padding="10,4" FontSize="12" />
+                                    <Button Name="AssistantCancelButton"
+                                            Content="{loc:T Common.Cancel}"
+                                            Command="{Binding Assistant.CancelTurnCommand}"
+                                            IsVisible="{Binding Assistant.IsBusy}"
+                                            Padding="10,4" FontSize="12" />
+                                    <Button Name="AssistantClearChatButton"
+                                            Content="{loc:T Common.Clear}"
+                                            Command="{Binding Assistant.ClearChatCommand}"
+                                            Padding="8,4" FontSize="11" />
+                                </StackPanel>
+                                <TextBlock Name="AssistantDisclosureText"
+                                           Text="{Binding Assistant.DisclosureText}"
+                                           FontSize="10.5"
+                                           Opacity="0.65"
+                                           TextWrapping="Wrap" />
+                                <TextBlock Name="AssistantStatusNote"
+                                           Text="{Binding Assistant.StatusNote}"
+                                           IsVisible="{Binding Assistant.StatusNote, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                                           FontSize="11"
+                                           Opacity="0.8"
+                                           TextWrapping="Wrap" />
+                            </StackPanel>
+
+                            <ItemsControl Name="AssistantMessagesList" ItemsSource="{Binding Assistant.Messages}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate x:DataType="vm:AssistantChatEntry">
+                                        <Border Padding="6,5" Margin="0,0,0,6" CornerRadius="3"
+                                                BorderThickness="1"
+                                                BorderBrush="{DynamicResource SystemControlForegroundBaseLowBrush}">
+                                            <StackPanel Spacing="2">
+                                                <StackPanel Orientation="Horizontal" Spacing="6">
+                                                    <TextBlock Text="{Binding RoleLabel}" FontWeight="SemiBold" FontSize="11" />
+                                                    <TextBlock Text="{Binding Meta}"
+                                                               IsVisible="{Binding Meta, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                                                               FontSize="10" Opacity="0.6" VerticalAlignment="Center" />
+                                                </StackPanel>
+                                                <TextBlock Text="{Binding Text}" FontSize="11.5" TextWrapping="Wrap" />
+                                            </StackPanel>
+                                        </Border>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </StackPanel>
+                    </ScrollViewer>
+                </TabItem>
+            </TabControl>
+        </Grid>
+    </Border>
+</UserControl>
