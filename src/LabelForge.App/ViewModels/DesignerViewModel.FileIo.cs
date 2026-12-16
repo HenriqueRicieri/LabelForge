@@ -257,19 +257,20 @@ public partial class DesignerViewModel
 
     public Task<byte[]> RenderPngAsync()
     {
-        LabelDocument document = Document;
-        DateTime now = DateTime.Now;
-        return Task.Run(() => Core.Export.LabelImage.Png(_renderer, document, now));
+        RenderRequest request = CaptureRenderRequest();
+        return Task.Run(() => RenderPng(request));
     }
+
+    private byte[] RenderPng(RenderRequest request) =>
+        Core.Export.LabelImage.Png(_renderer, request.Document, request.Now, request.CsvPreviewValues);
 
     /// <summary>Renders the current document to a PDF page at its physical size.</summary>
     public Task<byte[]> RenderPdfAsync()
     {
-        LabelDocument document = Document;
-        DateTime now = DateTime.Now;
+        RenderRequest request = CaptureRenderRequest();
+        LabelDocument document = request.Document;
         return Task.Run(() => Core.Export.PdfExporter.FromPng(
-            Core.Export.LabelImage.Png(_renderer, document, now),
-            document.WidthMm, document.HeightMm, document.EffectiveCornerRadiusMm));
+            RenderPng(request), document.WidthMm, document.HeightMm, document.EffectiveCornerRadiusMm));
     }
 
     /// <summary>Replaces the document (new file or opened .lfl) and resets history.</summary>

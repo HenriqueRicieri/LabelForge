@@ -6,6 +6,10 @@ User-visible changes on `main` since `v0.3.0`, updated through 2026-12-16.
 
 ### Designer UI
 
+- Designer ignores late preview images and errors after a newer edit.
+  PNG and PDF exports keep the selected CSV row, label size and density
+  even if you change them while the export runs.
+
 - Clicking a Preflight issue linked to a field opens its properties and zooms
   to the selection. Preflight now distinguishes empty, pending and failed
   previews from a successful check.

@@ -17,8 +17,9 @@ multi-selection across Elements, Properties and generated ZPL. Both use the same
 property editors for all ten element types. Guide snapping and distribution
 have been verified with rotated text and mixed ZPL anchors. Data now identifies
 the active preview file and record. Preflight opens the affected properties
-and keeps the selection and zoom after a repair. Next, keep previews and
-exports consistent during rapid edits.
+and keeps the selection and zoom after a repair. Rapid edits invalidate older preview
+results. PNG and PDF exports retain their original data and dimensions.
+Next, protect unsaved work when closing or replacing a session.
 Native mixed-DPI testing remains open before wider rollout.
 
 ## Completed release-prep milestones

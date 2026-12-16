@@ -126,7 +126,8 @@ public sealed class LabelDocument
 
     /// <summary>Job-level print settings emitted with the label (quantity, darkness,
     /// speed). Part of the document so a label prints the same from any machine.</summary>
-    public PrintSettings Print { get; init; } = new();
+    public PrintSettings Print { get => _print; init => _print = value; }
+    private PrintSettings _print = new();
 
     /// <summary>
     /// How this label's template markers are written. Defaults to `##NAME##`, which is
@@ -197,13 +198,19 @@ public sealed class LabelDocument
     /// <summary>Horizontal alignment guides: Y positions in dots.</summary>
     public IList<int> HorizontalGuides { get => _horizontalGuides; init => _horizontalGuides = value; }
 
-    /// <summary>
-    /// A copy for reading on another thread: every setting as it stands, and the same
-    /// element objects in collections of its own. The preview renders on a pool thread
-    /// while the editor adds, deletes and reorders elements, and a shared list made
-    /// that enumeration throw "Collection was modified". The elements themselves are
-    /// shared; a torn read of one during a drag costs a frame the next render replaces.
-    /// </summary>
+    /// <summary>Isolate all mutable render inputs before dispatching background work.</summary>
+    public LabelDocument CopyForRender()
+    {
+        var copy = ShallowCopy();
+        copy._print = Print.Copy();
+        for (int i = 0; i < copy.Elements.Count; i++)
+            copy.Elements[i] = copy.Elements[i].CopyForRender();
+        foreach (var (name, definition) in Variables)
+            copy.Variables[name] = definition.Clone();
+        return copy;
+    }
+
+    /// <summary>Owns its collections but shares elements, variable definitions and print settings.</summary>
     public LabelDocument ShallowCopy()
     {
         var copy = (LabelDocument)MemberwiseClone();

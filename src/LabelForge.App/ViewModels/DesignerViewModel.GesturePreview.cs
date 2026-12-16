@@ -33,17 +33,16 @@ public partial class DesignerViewModel
     public partial Vector GestureOffset { get; set; }
 
     private sealed class GestureSession(
-        LabelDocument document, LabelDocument frozen, GestureKind kind,
+        LabelDocument document, RenderRequest input, GestureKind kind,
         IReadOnlyList<Element> live, GestureLayerPlan plan, DotRect viewport,
-        string snapshot, DateTime now)
+        string snapshot)
     {
         public LabelDocument Document { get; } = document;
-        public LabelDocument Frozen { get; } = frozen;
+        public RenderRequest Input { get; } = input;
         public GestureKind Kind { get; } = kind;
         public IReadOnlyList<Element> Live { get; } = live;
         public GestureLayerPlan Plan { get; } = plan;
         public DotRect Viewport { get; } = viewport;
-        public DateTime Now { get; } = now;
         public string LatestState { get; set; } = snapshot;
         public string RequestedState { get; set; } = snapshot;
         public bool Ready { get; set; }
@@ -51,7 +50,7 @@ public partial class DesignerViewModel
     }
 
     private sealed record MovingLayerRequest(
-        LabelDocument Document, IReadOnlyList<Element> Elements, DotRect Bounds, DateTime Now);
+        RenderRequest Input, IReadOnlyList<Element> Elements, DotRect Bounds);
 
     private sealed record MovingLayerResult(Bitmap? Bitmap, DotRect Bounds);
 
@@ -67,7 +66,8 @@ public partial class DesignerViewModel
         // The frozen layer covers the old fixed margin and reaches further only for an
         // element parked further out, so the larger pasteboard does not push ordinary
         // gestures past the pixel budget.
-        var footprints = new ElementBoundsCalculator();
+        var input = CaptureRenderRequest();
+        var footprints = ElementBoundsCalculator.ForDocument(input.Document, input.CsvPreviewValues, input.Now);
         int margin = Math.Max(
             Units.MmToDots(ElementPlacement.MinimumPasteboardMarginMm, Document.Dpmm),
             ElementPlacement.PreviewMarginDots(
@@ -76,12 +76,12 @@ public partial class DesignerViewModel
             Document.WidthDots + 2 * margin, Document.HeightDots + 2 * margin);
         if (!CanRenderLayer(viewport) || livePlan.Moving.Any(e => e.X < -margin || e.Y < -margin)) return;
 
-        var frozen = LabelDocumentJson.Deserialize(LabelDocumentJson.Serialize(Document));
+        var frozen = input.Document;
         ElementSnapshot.Restore(snapshot, frozen.Elements);
         var ids = livePlan.Moving.Select(e => e.Id).ToHashSet();
         GestureLayerPlan plan = GestureLayers.Split(frozen, frozen.Elements.Where(e => ids.Contains(e.Id)).ToList());
-        var session = new GestureSession(Document, frozen, kind, livePlan.Moving, plan,
-            viewport, snapshot, DateTime.Now);
+        var session = new GestureSession(Document, input, kind, livePlan.Moving, plan,
+            viewport, snapshot);
 
         _previewEpoch++;
         _renderCts?.Cancel();
@@ -103,23 +103,32 @@ public partial class DesignerViewModel
             MovingLayerRequest moving = CreateMovingRequest(session, session.RequestedState);
             tasks =
             [
-                Task.Run(() => RenderGestureLayer(session.Frozen, session.Plan.Below,
-                    session.Viewport, session.Now, RenderOutput.Pixels), token),
-                Task.Run(() => RenderGestureLayer(moving.Document, moving.Elements,
-                    moving.Bounds, moving.Now, RenderOutput.TransparentPixels), token),
-                Task.Run(() => RenderGestureLayer(session.Frozen, session.Plan.Above,
-                    session.Viewport, session.Now, RenderOutput.TransparentPixels), token),
+                Task.Run(() => RenderGestureLayer(session.Input, session.Plan.Below,
+                    session.Viewport, RenderOutput.Pixels), token),
+                Task.Run(() => RenderGestureLayer(moving.Input, moving.Elements,
+                    moving.Bounds, RenderOutput.TransparentPixels), token),
+                Task.Run(() => RenderGestureLayer(session.Input, session.Plan.Above,
+                    session.Viewport, RenderOutput.TransparentPixels), token),
             ];
-            Bitmap?[] images = await Task.WhenAll(tasks);
+            await Task.WhenAll(tasks);
+            // A resize may have overtaken preparation. Keep the fixed layers and
+            // refresh just the moving one before publishing the first composite.
+            while (!token.IsCancellationRequested && session.LatestState != session.RequestedState)
+            {
+                session.RequestedState = session.LatestState;
+                moving = CreateMovingRequest(session, session.RequestedState);
+                tasks[1].Result?.Dispose();
+                tasks[1] = Task.Run(() => RenderGestureLayer(moving.Input, moving.Elements,
+                    moving.Bounds, RenderOutput.TransparentPixels), token);
+                await tasks[1];
+            }
             if (!ReferenceEquals(_gestureSession, session) || !ReferenceEquals(Document, session.Document)) return;
 
-            GesturePreview = new CanvasGesturePreview(images[0], images[1], images[2],
+            GesturePreview = new CanvasGesturePreview(tasks[0].Result, tasks[1].Result, tasks[2].Result,
                 session.Viewport, moving.Bounds);
             transferred = true;
             session.Ready = true;
             CanvasRevision++;
-            if (session.Kind != GestureKind.Move && session.LatestState != session.RequestedState)
-                QueueMovingLayer(session, session.LatestState);
         }
         catch (OperationCanceledException) { }
         catch (Exception)
@@ -144,7 +153,7 @@ public partial class DesignerViewModel
     {
         if (_gestureSession is not { } session) return false;
         if (!ReferenceEquals(Document, session.Document) ||
-            Document.WidthDots != session.Frozen.WidthDots || Document.HeightDots != session.Frozen.HeightDots ||
+            Document.WidthDots != session.Input.Document.WidthDots || Document.HeightDots != session.Input.Document.HeightDots ||
             session.Live.Any(e => !Document.Elements.Contains(e) ||
                 e.X < session.Viewport.X || e.Y < session.Viewport.Y))
         {
@@ -176,7 +185,7 @@ public partial class DesignerViewModel
             MovingLayerRequest request = CreateMovingRequest(session, state);
             result = await _movingLayerQueue.RequestAsync(request, session.Cancellation.Token);
             if (result is null) return;
-            if (!ReferenceEquals(_gestureSession, session) || GesturePreview is not { } preview) return;
+            if (!ReferenceEquals(_gestureSession, session) || state != session.LatestState || GesturePreview is not { } preview) return;
             preview.ReplaceMoving(result.Bitmap, result.Bounds);
             result = null;
             CanvasRevision++;
@@ -184,7 +193,7 @@ public partial class DesignerViewModel
         catch (OperationCanceledException) { }
         catch (Exception)
         {
-            if (ReferenceEquals(_gestureSession, session))
+            if (ReferenceEquals(_gestureSession, session) && state == session.LatestState)
             {
                 StopGesturePreview();
                 ScheduleRender(delayMs: 0, live: true);
@@ -200,9 +209,10 @@ public partial class DesignerViewModel
     {
         List<Element> elements = LabelDocumentJson.DeserializeElements(state);
         List<Element> measured = LabelDocumentJson.DeserializeElements(state);
-        var substitutor = new TemplateSubstitutor(session.Frozen.Markers);
+        RenderRequest input = session.Input;
+        var substitutor = new TemplateSubstitutor(input.Document.Markers);
         string Resolve(string text) => substitutor.Substitute(text,
-            inner => VariableValues.ForPreview(session.Frozen, inner, session.Now));
+            inner => VariableValues.ForPreview(input.Document, inner, input.Now, input.CsvPreviewValues));
         foreach (Element element in measured)
         {
             switch (element)
@@ -216,20 +226,21 @@ public partial class DesignerViewModel
         }
         DotRect viewport = GestureLayers.GetMovingViewport(measured);
         if (!CanRenderLayer(viewport)) throw new InvalidOperationException("Gesture layer exceeds the pixel budget.");
-        return new MovingLayerRequest(session.Frozen, elements, viewport, session.Now);
+        return new MovingLayerRequest(input, elements, viewport);
     }
 
     private static MovingLayerResult RenderMovingLayer(MovingLayerRequest request, CancellationToken token) =>
-        new(RenderGestureLayer(request.Document, request.Elements, request.Bounds,
-            request.Now, RenderOutput.TransparentPixels), request.Bounds);
+        new(RenderGestureLayer(request.Input, request.Elements, request.Bounds,
+            RenderOutput.TransparentPixels), request.Bounds);
 
-    private static Bitmap? RenderGestureLayer(LabelDocument document, IReadOnlyList<Element> elements,
-        DotRect viewport, DateTime now, RenderOutput output)
+    private static Bitmap? RenderGestureLayer(RenderRequest input, IReadOnlyList<Element> elements,
+        DotRect viewport, RenderOutput output)
     {
+        LabelDocument document = input.Document;
         if (elements.Count == 0) return null;
         string zpl = new ZplGenerator().GeneratePreviewLayer(document, elements, viewport);
         zpl = new TemplateSubstitutor(document.Markers).Substitute(zpl,
-            inner => VariableValues.ForPreview(document, inner, now));
+            inner => VariableValues.ForPreview(document, inner, input.Now, input.CsvPreviewValues));
         RenderResult result = new BinaryKitsRenderer().Render(zpl,
             Units.DotsToMm(viewport.Width, document.Dpmm), Units.DotsToMm(viewport.Height, document.Dpmm),
             document.Dpmm, output: output);

@@ -579,12 +579,10 @@ public partial class DesignerViewModel
         _restoring = restoring;
     }
 
-    /// <summary>Everything one render pass needs, captured on the UI thread before it is
-    /// handed over. The document is passed rather than read from the property so a pass
-    /// cannot see a swap that happened while it queued.</summary>
-    /// <param name="RenderedFrom">What the bitmap currently on screen was rendered from,
-    /// for the cache check. Only the UI thread writes it, so a pass compares against the
-    /// value it was given.</param>
+    private RenderRequest CaptureRenderRequest() => new(
+        Document.CopyForRender(), DateTime.Now, _renderedFrom,
+        ActiveCsvValues is { } row ? new Dictionary<string, string>(row, StringComparer.OrdinalIgnoreCase) : null);
+
     private sealed record RenderRequest(
         LabelDocument Document,
         DateTime Now,
@@ -714,15 +712,7 @@ public partial class DesignerViewModel
 
             LabelDocument document = Document;
 
-            // One timestamp for the whole pass so the ZPL pane and the canvas agree on
-            // what a date variable currently reads. Captured with the document, and
-            // _renderedFrom with it, so the work compares against values it owns and only
-            // the UI thread ever writes the field.
-            // The render reads a copy whose collections are its own, so an element added,
-            // deleted or reordered meanwhile cannot break its enumeration on the pool
-            // thread. Identity below is still checked against the live document.
-            RenderPass? pass = await _renderQueue.RequestAsync(
-                new RenderRequest(document.ShallowCopy(), DateTime.Now, _renderedFrom, ActiveCsvValues), cts.Token);
+            RenderPass? pass = await _renderQueue.RequestAsync(CaptureRenderRequest(), cts.Token);
 
             // Null means this request never ran: something newer replaced it while it
             // waited its turn, or the document it was for has been swapped out. There is
@@ -732,11 +722,9 @@ public partial class DesignerViewModel
                 return;
             }
 
-            // A render that DID run is shown, even though something newer may already be
-            // queued behind it. That is the point of the queue: the picture on screen is
-            // never more than one render old. Document swaps and gesture transitions
-            // invalidate earlier renders so they cannot overwrite the current layers.
-            if (!ReferenceEquals(document, Document) || previewEpoch != _previewEpoch)
+            // Each edit cancels the previous request, even while the next edit is
+            // debouncing. A completed worker may still be waiting on the UI thread.
+            if (cts.IsCancellationRequested || !ReferenceEquals(document, Document) || previewEpoch != _previewEpoch)
             {
                 // The bitmap holds unmanaged pixels, so it goes now rather than whenever
                 // a finalizer gets to it.

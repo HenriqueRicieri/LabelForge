@@ -17,22 +17,24 @@ public static class LabelImage
 {
     /// <summary>The ZPL that gets rendered: the preview's fields, substituted the way the
     /// canvas substitutes them, for the printable elements only.</summary>
-    public static string Zpl(LabelDocument document, DateTime now)
+    public static string Zpl(LabelDocument document, DateTime now,
+        IReadOnlyDictionary<string, string>? csvPreviewValues = null)
     {
         ArgumentNullException.ThrowIfNull(document);
         string zpl = new ZplGenerator().GenerateExportImage(document);
         return new TemplateSubstitutor(document.Markers).Substitute(
-            zpl, inner => VariableValues.ForPreview(document, inner, now));
+            zpl, inner => VariableValues.ForPreview(document, inner, now, csvPreviewValues));
     }
 
     /// <summary>The label as PNG bytes at its own size and density.</summary>
     /// <exception cref="InvalidOperationException">The renderer drew nothing, with its
     /// reason, so an export never writes an empty file and calls it done.</exception>
-    public static byte[] Png(IZplRenderer renderer, LabelDocument document, DateTime now)
+    public static byte[] Png(IZplRenderer renderer, LabelDocument document, DateTime now,
+        IReadOnlyDictionary<string, string>? csvPreviewValues = null)
     {
         ArgumentNullException.ThrowIfNull(renderer);
         RenderResult result = renderer.Render(
-            Zpl(document, now), document.WidthMm, document.HeightMm, document.Dpmm);
+            Zpl(document, now, csvPreviewValues), document.WidthMm, document.HeightMm, document.Dpmm);
         if (!result.HasImage)
         {
             throw new InvalidOperationException(

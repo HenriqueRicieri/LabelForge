@@ -1,5 +1,11 @@
 # Project status
 
+On 2026-12-16, classic and split Designer each passed 15 diagnostic and
+rendering checks. A delayed image and a delayed error were both discarded
+after a new edit. A 100 x 60 mm export retained the requested PDF page size
+and matched the reference PNG for the selected CSV row at 8 dots/mm while
+the canvas switched to 70 x 30 mm at 12 dots/mm.
+
 On 2026-12-16, classic and split Designer each passed nine Preflight checks.
 An invalid EAN-13 opened in Properties with one click. Correcting its data
 cleared the error and preserved selection and zoom. Native Windows captures

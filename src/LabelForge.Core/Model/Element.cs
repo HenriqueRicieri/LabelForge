@@ -36,6 +36,14 @@ public enum FieldAnchor
 [JsonDerivedType(typeof(DiagonalLineElement), "diagonal")]
 public abstract class Element
 {
+    internal Element CopyForRender()
+    {
+        var copy = (Element)MemberwiseClone();
+        if (copy is ImageElement image)
+            image.ImageData = (byte[])image.ImageData.Clone();
+        return copy;
+    }
+
     /// <summary>Stable identity for selection, undo, and serialization. Settable so
     /// clipboard paste can assign a fresh identity to a deserialized copy.</summary>
     public Guid Id { get; set; } = Guid.NewGuid();

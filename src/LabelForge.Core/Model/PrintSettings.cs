@@ -43,6 +43,8 @@ public enum MediaHandling
 /// </summary>
 public sealed class PrintSettings
 {
+    internal PrintSettings Copy() => (PrintSettings)MemberwiseClone();
+
     /// <summary>Copies to print (^PQ). Emitted only when greater than 1.</summary>
     public int Copies { get; set; } = 1;
 

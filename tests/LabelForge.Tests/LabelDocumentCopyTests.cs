@@ -56,6 +56,25 @@ public sealed class LabelDocumentCopyTests
     }
 
     [Fact]
+    public void RenderCopyKeepsValuesAndIdentitiesAcrossEdits()
+    {
+        LabelDocument document = Sample();
+        var image = new ImageElement { ImageData = [1, 2, 3] };
+        document.Elements.Add(image);
+        string before = LabelDocumentJson.Serialize(document);
+        LabelDocument copy = document.CopyForRender();
+
+        image.ImageData[0] = 4;
+        document.Elements[0].X++;
+        document.Print.Copies++;
+        document.Variables["N"].CounterStart++;
+        document.SampleValues.Clear();
+        document.Elements.Clear();
+
+        Assert.Equal(before, LabelDocumentJson.Serialize(copy));
+    }
+
+    [Fact]
     public void TheCopySharesTheElementsThemselves()
     {
         LabelDocument document = Sample();

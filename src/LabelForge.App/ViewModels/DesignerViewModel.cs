@@ -28,7 +28,7 @@ namespace LabelForge.App.ViewModels;
 /// properties panel edit it, the ZPL generator turns it into code, and the offline
 /// renderer turns that code into the canvas underlay (WYSIWYG rule). Rendering runs on a
 /// background thread through <see cref="RenderQueue{TRequest,TResult}"/>: one at a time,
-/// the newest request waiting, and whatever finished is shown. Typing waits before asking;
+/// the newest request waiting, and only the current revision shown. Typing waits before asking,
 /// a gesture does not.
 /// Undo/redo is snapshot-based: every committed edit records the serialized document
 /// (the same JSON as the .lfl file format); bursts of small edits coalesce into one step.

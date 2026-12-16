@@ -134,7 +134,8 @@ if (args is ["diagnostics"] or ["hybrid", "diagnostics"])
     var view = window.FindControl<DesignerView>("DesignerPane")!;
     var diagnosticTabs = view.InspectorPane.FindControl<TabControl>("InspectorTabs")!;
     designer.NewDocumentCommand.Execute(null);
-    Pump(400);
+    for (int attempt = 0; attempt < 30 && designer.PreflightSummary == "Checking preview..."; attempt++)
+        Pump(100);
     Check("blank preview", designer.PreflightSummary, "Empty preview");
     var barcode = new LabelForge.Core.Model.BarcodeElement
     {
@@ -166,6 +167,7 @@ if (args is ["diagnostics"] or ["hybrid", "diagnostics"])
     Check("repair clears error", designer.ErrorFindingCount == 0 && designer.Underlay is not null, true);
     Check("repair retains editor and zoom", diagnosticTabs.SelectedIndex == 0 && designer.SelectedElement == barcode && canvas.GetZoom() == zoom, true);
     Check("valid preview", designer.PreflightSummary, "Preflight OK");
+    RenderConsistencyChecks.Run(designer, scratchRoot, (name, ok) => Check(name, ok, true), Pump);
     designer.ShutDown();
     window.Close();
     return disagreed.Count == 0 ? 0 : 1;
