@@ -431,6 +431,8 @@ public partial class DesignerViewModel
         }
 
         _outlineSignature = signature;
+        // Group membership and locks can change without a selection event.
+        RefreshDistributionCommands();
         _syncingOutline = true;
         try
         {

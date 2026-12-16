@@ -32,6 +32,7 @@ See [docs/CODE-SIGNING.md](docs/CODE-SIGNING.md) for full verification commands 
 
 ### Visual designer
 
+- On `main`, select at least three movable items to distribute them horizontally or vertically. A group counts as one item. Locking any member keeps the group fixed.
 - Drafting-table workspace with centimeter rulers (or exact printer dots), pasteboard area, smart alignment guides, snap toggles, optional design grid, groups, multi-select transforms, z-order controls, cross-window clipboard, snapshot undo/redo, and light/dark themes.
 - Text using Zebra scalable font `0` and bitmap fonts `A` through `H`, with `^FB` wrapping, line caps, and justification.
 - Linear barcodes (Code 128, Code 39, EAN-13, UPC-A, Interleaved 2 of 5 / ITF-14 with Mod-10) with GS1-128 AI validation backed by a 541-AI generated GS1 catalog and quiet-zone checks.

@@ -157,8 +157,6 @@ public partial class DesignerViewModel : ViewModelBase
     public partial bool HasSelection { get; set; }
 
     [ObservableProperty]
-    [NotifyCanExecuteChangedFor(nameof(DistributeHorizontalCommand))]
-    [NotifyCanExecuteChangedFor(nameof(DistributeVerticalCommand))]
     public partial int SelectionCount { get; set; }
 
     [ObservableProperty]
@@ -468,6 +466,7 @@ public partial class DesignerViewModel : ViewModelBase
         UngroupSelectionCommand.NotifyCanExecuteChanged();
         HasSelection = Selection.Count > 0;
         SelectionCount = Selection.Count;
+        RefreshDistributionCommands();
         IsSingleSelection = Selection.Count == 1;
         HasMultiSelection = Selection.Count > 1;
         SelectionProperties = Selection.Count == 1

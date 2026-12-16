@@ -21,6 +21,7 @@ internal static class SpacingChecks
         var snapping = (designer.SnapToGrid, designer.SnapToGuides, designer.SnapToObjects);
         try
         {
+            CheckDistribution();
             Load();
             string original = designer.SerializeDocument();
             Move(246, 180, capture: "spacing-horizontal.png");
@@ -114,6 +115,83 @@ internal static class SpacingChecks
             window.MouseMove(new Point(5, 5));
             canvas.ResetView();
             Pump(200);
+        }
+
+        void CheckDistribution()
+        {
+            var doc = new LabelDocument { WidthMm = 100, HeightMm = 90, Dpmm = 8 };
+            doc.Elements.Add(new BoxElement { X = 100, Y = 20, WidthDots = 60, HeightDots = 60 });
+            // The rotated block occupies 80 x 120 dots. Its baseline is 23 dots from the left.
+            var text = new TextElement
+            {
+                X = 203, Y = 180, Anchor = FieldAnchor.Baseline, Text = "A", ZOrder = 1,
+                FontHeightDots = 80, BlockWidthDots = 120, Orientation = LabelForge.Core.Model.Orientation.Rotated90,
+            };
+            doc.Elements.Add(text);
+            doc.Elements.Add(new BoxElement { X = 400, Y = 500, WidthDots = 60, HeightDots = 60, ZOrder = 2 });
+            doc.VerticalGuides.Add(250);
+            designer.LoadDocument(doc, path: null);
+            designer.Selection.Set(text);
+            designer.SnapToGrid = designer.SnapToObjects = false;
+            designer.SnapToGuides = true;
+            canvas.ResetView();
+            canvas.SetZoom(0.5);
+            Pump(350);
+            string original = designer.SerializeDocument();
+            window.MouseDown(At(220, 240), MouseButton.Left);
+            window.MouseMove(At(286, 240), RawInputModifiers.LeftMouseButton);
+            window.MouseUp(At(286, 240), MouseButton.Left);
+            Pump(200);
+            check("Guide snaps the rotated ^FT left edge to 250", text.X == 273 && text.Y == 180);
+            designer.UndoCommand.Execute(null);
+            check("Guide snap undoes in one step", designer.SerializeDocument() == original && !designer.CanUndo);
+
+            designer.Selection.SetMany(designer.Document.Elements);
+            var horizontal = designer.DistributeHorizontalCommand;
+            var vertical = designer.DistributeVerticalCommand;
+            bool Enabled(bool expected) => horizontal.CanExecute(null) == expected && vertical.CanExecute(null) == expected;
+            check("Three independent fields enable distribution", Enabled(true));
+            horizontal.Execute(null);
+            string across = designer.SerializeDocument();
+            vertical.Execute(null);
+            Pump(200);
+            var bounds = ElementBoundsCalculator.ForDocument(designer.Document);
+            check("Three fields leave 80 horizontal and 150 vertical dots between footprints",
+                bounds.GetBounds(designer.Document.Elements[1]) == new DotRect(240, 230, 80, 120));
+            string zpl = designer.GeneratedZpl;
+            check("Distribution preserves both origin commands", zpl.Contains("^FO100,20") &&
+                zpl.Contains("^FT263,230") && zpl.Contains("^FO400,500"));
+            string saved = designer.SerializeDocument();
+            designer.UndoCommand.Execute(null);
+            check("Vertical distribution undoes independently", designer.SerializeDocument() == across);
+            designer.UndoCommand.Execute(null);
+            check("Horizontal distribution undoes independently", designer.SerializeDocument() == original && !designer.CanUndo);
+            designer.LoadDocument(LabelForge.Core.Io.LabelDocumentJson.Deserialize(saved), path: null);
+            Pump(200);
+            check("Reopening preserves guides and distributed positions", designer.SerializeDocument() == saved &&
+                designer.Document.VerticalGuides.SequenceEqual([250]) && designer.GeneratedZpl == zpl);
+
+            designer.Selection.SetMany(designer.Document.Elements);
+            designer.GroupSelectionCommand.Execute(null);
+            check("A three-member group counts once", Enabled(false));
+            designer.UngroupSelectionCommand.Execute(null);
+            check("Ungrouping enables distribution", Enabled(true));
+            bool? available = null;
+            void OnAvailabilityChanged(object? sender, EventArgs args) => available = horizontal.CanExecute(null);
+            horizontal.CanExecuteChanged += OnAvailabilityChanged;
+            try
+            {
+                designer.Outline.First().IsLocked = true;
+                Pump(350);
+                check("Two movable fields cannot distribute", Enabled(false) && available == false);
+                designer.Outline.First().IsLocked = false;
+                Pump(350);
+                check("Unlocking refreshes distribution", Enabled(true) && available == true);
+            }
+            finally
+            {
+                horizontal.CanExecuteChanged -= OnAvailabilityChanged;
+            }
         }
 
         bool HasSpacingInk()

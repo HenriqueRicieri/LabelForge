@@ -6,6 +6,9 @@ User-visible changes on `main` since `v0.3.0`, updated through 2026-12-16.
 
 ### Designer UI
 
+- Horizontal and vertical distribution now require three movable items.
+  A group counts once and stays fixed if any member is locked.
+
 - Selecting another element now scrolls Properties back to its name in both
   layouts. Undoing an edit on the same element keeps your scroll position.
 

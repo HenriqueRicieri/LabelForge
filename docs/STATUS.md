@@ -1,5 +1,10 @@
 # Project status
 
+On 2026-12-16, both Designer layouts passed 35 spacing checks each. A rotated
+`^FT` text block snapped to a guide at 250 dots. Distribution between two `^FO`
+boxes left gaps of 80 dots horizontally and 150 vertically. Undo and project
+reopening preserved the expected coordinates. The Release suite passed 1,662 tests.
+
 On 2026-12-16, the classic and split Designers each passed 62 headless property
 checks at 1024x640. The checks cover a numeric edit and undo for each of the ten
 element types, appearance controls, scrolling and a mixed group with one locked

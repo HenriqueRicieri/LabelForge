@@ -178,6 +178,9 @@ public static class Aligner
     private static IReadOnlyList<IReadOnlyList<Element>> Alone(IReadOnlyList<Element> elements) =>
         [.. elements.Select(e => (IReadOnlyList<Element>)new[] { e })];
 
+    public static bool CanDistributeUnits(IReadOnlyList<IReadOnlyList<Element>> units) =>
+        Movable(units).Count >= 3;
+
     private static List<IReadOnlyList<Element>> Movable(
         IReadOnlyList<IReadOnlyList<Element>> units) =>
         [.. units.Where(u => u.Count > 0 && !u.Any(e => e.IsLocked))];

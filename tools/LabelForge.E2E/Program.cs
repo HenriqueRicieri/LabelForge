@@ -128,6 +128,14 @@ if (args.FirstOrDefault() == "properties" || args is ["hybrid", "properties", ..
     return disagreed.Count == 0 ? 0 : 1;
 }
 
+if (args.FirstOrDefault() == "spacing" || args is ["hybrid", "spacing", ..])
+{
+    SpacingChecks.Run(window, vm.Designer, (label, held) => Check(label, held, true));
+    Console.WriteLine($"{graded} spacing checks graded, {disagreed.Count} disagreed");
+    vm.Designer.ShutDown();
+    window.Close();
+    return disagreed.Count == 0 ? 0 : 1;
+}
 if (args.FirstOrDefault() == "hybrid")
 {
     HybridChecks.Run(window, vm.Designer, CreateShell, (label, held) => Check(label, held, true), Pump);
@@ -514,14 +522,6 @@ if (args.FirstOrDefault() == "printer-status")
 {
     PrinterStatusChecks.Run(window, vm, (label, held) => Check(label, held, true));
     Console.WriteLine($"{graded} printer status checks graded, {disagreed.Count} disagreed");
-    vm.Designer.ShutDown();
-    window.Close();
-    return disagreed.Count == 0 ? 0 : 1;
-}
-if (args.FirstOrDefault() == "spacing")
-{
-    SpacingChecks.Run(window, vm.Designer, (label, held) => Check(label, held, true));
-    Console.WriteLine($"{graded} spacing checks graded, {disagreed.Count} disagreed");
     vm.Designer.ShutDown();
     window.Close();
     return disagreed.Count == 0 ? 0 : 1;

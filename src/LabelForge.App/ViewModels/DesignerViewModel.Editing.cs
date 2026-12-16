@@ -279,9 +279,14 @@ public partial class DesignerViewModel
     [RelayCommand(CanExecute = nameof(HasSelection))]
     private void AlignBottom() => ApplyAlign(AlignEdge.Bottom);
 
-    /// <summary>Distribution needs at least three elements; with fewer there is no
-    /// middle gap to equalize.</summary>
-    public bool CanDistribute => SelectionCount >= 3;
+    /// <summary>Distribution needs three movable units. A group counts once.</summary>
+    public bool CanDistribute => Selection.Count >= 3 && Aligner.CanDistributeUnits(SelectedUnits());
+
+    private void RefreshDistributionCommands()
+    {
+        DistributeHorizontalCommand.NotifyCanExecuteChanged();
+        DistributeVerticalCommand.NotifyCanExecuteChanged();
+    }
 
     [RelayCommand(CanExecute = nameof(CanDistribute))]
     private void DistributeHorizontal() => ApplyDistribute(horizontal: true);
