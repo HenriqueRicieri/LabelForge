@@ -85,7 +85,7 @@ public static class ZplTextFile
 
     public static Task WriteFileAsync(
         string path, string zpl, CancellationToken cancellationToken = default) =>
-        File.WriteAllBytesAsync(path, ToBytes(zpl), cancellationToken);
+        AtomicFile.WriteAllBytesAsync(path, ToBytes(zpl), cancellationToken);
 
     private static bool HasPrefix(byte[] bytes, params byte[] prefix)
     {

@@ -50,6 +50,18 @@ public partial class ViewerViewModel : ViewModelBase
     [ObservableProperty]
     public partial string ZplText { get; set; } = SampleZpl;
 
+    private string _savedText = SampleZpl;
+    private int _session;
+    private bool _saving;
+
+    public bool IsDirty => !string.Equals(ZplText, _savedText, StringComparison.Ordinal);
+
+    internal Func<Task<bool>>? ConfirmReplacement { get; set; }
+
+    internal Task<bool> CanReplaceAsync() => IsDirty
+        ? ConfirmReplacement?.Invoke() ?? Task.FromResult(false)
+        : Task.FromResult(true);
+
     /// <summary>The name of the ZPL file on show, for the window title; null for the
     /// built-in sample.</summary>
     [ObservableProperty]
@@ -160,7 +172,6 @@ public partial class ViewerViewModel : ViewModelBase
 
         _suppressSizeRender = false;
         LoadZpl(zpl ?? string.Empty);
-        _openedFilePath = null;
         DocumentName = string.IsNullOrWhiteSpace(documentName) ? Localizer.T("Viewer.DesignerLabel") : documentName;
     }
 
@@ -170,7 +181,6 @@ public partial class ViewerViewModel : ViewModelBase
     {
         ArgumentNullException.ThrowIfNull(job);
         LoadZplRead(job.Decode());
-        _openedFilePath = null;
         DocumentName = $"capture-{job.Id}.zpl";
     }
 
@@ -342,23 +352,70 @@ public partial class ViewerViewModel : ViewModelBase
         CsvBatchEngine.BuildTemplateCsvFromZpl(ZplText ?? string.Empty, delimiter: delimiter);
 
     /// <summary>Saves the current ZPL editor text to <paramref name="path"/> as UTF-8 (no BOM).</summary>
-    public async Task<bool> SaveFileAsync(string path)
+    public Task<bool> SaveFileAsync(string path)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
+        return SaveAsync(Path.GetFileName(path), path, text => ZplTextFile.WriteFileAsync(path, text));
+    }
+
+    public Task<bool> SaveStreamAsync(string name, Func<Task<Stream>> openWrite) =>
+        SaveAsync(name, null, text => WriteStreamAsync(openWrite, ZplTextFile.ToBytes(text)));
+
+    internal static async Task WriteStreamAsync(Func<Task<Stream>> openWrite, byte[] bytes)
+    {
+        await using Stream stream = await openWrite();
+        if (stream.CanSeek)
+        {
+            stream.Position = 0;
+        }
+
+        await stream.WriteAsync(bytes);
+        if (stream.CanSeek)
+        {
+            stream.SetLength(stream.Position);
+        }
+
+        await stream.FlushAsync();
+    }
+
+    private async Task<bool> SaveAsync(string name, string? path, Func<string, Task> write)
+    {
+        if (_saving)
+        {
+            return false;
+        }
+
+        _saving = true;
+        int session = _session;
+        string text = ZplText;
         try
         {
-            await ZplTextFile.WriteFileAsync(path, ZplText ?? string.Empty);
+            await write(text);
+            if (session != _session)
+            {
+                return false;
+            }
+
+            _savedText = text;
             _openedFilePath = path;
-            DocumentName = Path.GetFileName(path);
+            DocumentName = name;
             EncodingNote = string.Empty;
-            StatusText = Localizer.F("Status.Saved", DocumentName);
-            return true;
+            OnPropertyChanged(nameof(IsDirty));
+            StatusText = Localizer.F("Status.Saved", name);
+            return !IsDirty;
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException
-                                       or System.Security.SecurityException or ArgumentException)
+        catch (Exception ex)
         {
-            StatusText = Localizer.F("Viewer.SaveError", Path.GetFileName(path), ex.Message);
+            if (session == _session)
+            {
+                StatusText = Localizer.F("Viewer.SaveError", name, ex.Message);
+            }
+
             return false;
+        }
+        finally
+        {
+            _saving = false;
         }
     }
 
@@ -466,7 +523,13 @@ public partial class ViewerViewModel : ViewModelBase
         _fieldCompletions = fieldCompletions;
         VirtualPrinter = new VirtualPrinterViewModel(
             virtualPrinterStore,
-            openInViewer: LoadCapturedJob,
+            openInViewer: async job =>
+            {
+                if (await CanReplaceAsync())
+                {
+                    LoadCapturedJob(job);
+                }
+            },
             importToDesigner: job => ImportIntoDesignerRequested?.Invoke(job.Decode().Text, $"capture-{job.Id}.zpl"),
             compareWithCurrent: job => _ = CompareWithZplAsync(job.Decode().Text, $"capture-{job.Id}.zpl"));
         SelectedDensity = Densities[0];
@@ -481,9 +544,14 @@ public partial class ViewerViewModel : ViewModelBase
     /// encoding had to be inferred; empty for the ordinary UTF-8 case.</param>
     public void LoadZpl(string zpl, string encodingNote = "")
     {
+        _session++;
+        _openedFilePath = null;
+        DocumentName = null;
+        _savedText = zpl;
         SelectedLabelIndex = 0;
         EncodingNote = encodingNote;
         ZplText = zpl;
+        OnPropertyChanged(nameof(IsDirty));
     }
 
     /// <summary>
@@ -528,6 +596,7 @@ public partial class ViewerViewModel : ViewModelBase
 
     partial void OnZplTextChanged(string value)
     {
+        OnPropertyChanged(nameof(IsDirty));
         OnPropertyChanged(nameof(OutboundDescription));
         ScheduleRender();
     }

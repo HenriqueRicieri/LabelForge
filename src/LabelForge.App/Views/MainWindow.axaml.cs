@@ -16,10 +16,31 @@ public partial class MainWindow : Window
     private bool _closeConfirmed;
 
     private bool _askingToClose;
+    private MainViewModel? _shell;
+
+    private Window PromptOwner => OwnedWindows.FirstOrDefault(w => w is PrintLogWindow && w.IsVisible) ?? this;
+
+    private void BindPrompts(MainViewModel? shell)
+    {
+        if (_shell is not null)
+        {
+            _shell.ConfirmDesignerReplacement = null;
+            _shell.Viewer.ConfirmReplacement = null;
+        }
+
+        _shell = shell;
+        if (shell is not null)
+        {
+            shell.ConfirmDesignerReplacement = () => DesignerView.ConfirmSessionAsync(shell.Designer, PromptOwner);
+            shell.Viewer.ConfirmReplacement = () => ViewerView.ConfirmDiscardAsync(shell.Viewer, PromptOwner);
+        }
+    }
 
     public MainWindow()
     {
         InitializeComponent();
+        DataContextChanged += (_, _) => BindPrompts(DataContext as MainViewModel);
+        Closed += (_, _) => BindPrompts(null);
         Localizer.Instance.LanguageChanged += OnUiLanguageChanged;
         Closed += (_, _) => Localizer.Instance.LanguageChanged -= OnUiLanguageChanged;
     }
@@ -55,7 +76,7 @@ public partial class MainWindow : Window
         base.OnClosing(e);
         if (e.Cancel || _closeConfirmed
             || e.CloseReason is WindowCloseReason.OSShutdown or WindowCloseReason.ApplicationShutdown
-            || DataContext is not MainViewModel vm || !vm.Designer.HasUnsavedChanges)
+            || DataContext is not MainViewModel vm || (!vm.Designer.HasUnsavedChanges && !vm.Viewer.IsDirty))
         {
             return;
         }
@@ -91,17 +112,34 @@ public partial class MainWindow : Window
         _askingToClose = true;
         try
         {
-            // The question is about the label, so it is asked in front of it.
-            vm.SelectedTab = MainViewModel.DesignerTab;
-            if (await DesignerPane.ConfirmDiscardAsync(this))
+            int originalTab = vm.SelectedTab;
+            if (vm.Designer.HasUnsavedChanges)
             {
-                // Only closing records the answer. Don't Save before Open or New changes
-                // nothing until the label is replaced, and a dismissed picker leaves it in
-                // place, still worth keeping if Windows ends the session later.
-                vm.Designer.AcceptDiscard();
-                _closeConfirmed = true;
-                Close();
+                vm.SelectedTab = MainViewModel.DesignerTab;
+                if (!await DesignerView.ConfirmSessionAsync(vm.Designer, this))
+                {
+                    vm.SelectedTab = originalTab;
+                    return;
+                }
             }
+
+            string approvedLabel = vm.Designer.SerializeDocument();
+            if (vm.Viewer.IsDirty)
+            {
+                vm.SelectedTab = MainViewModel.ViewerTab;
+                if (!await ViewerView.ConfirmDiscardAsync(vm.Viewer, this)
+                    || approvedLabel != vm.Designer.SerializeDocument())
+                {
+                    vm.SelectedTab = originalTab;
+                    return;
+                }
+            }
+
+            // Only commit the discard after both answers. A second Cancel must
+            // leave the Designer recovery snapshot eligible for shutdown.
+            vm.Designer.AcceptDiscard();
+            _closeConfirmed = true;
+            Close();
         }
         finally
         {

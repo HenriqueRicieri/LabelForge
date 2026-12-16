@@ -586,6 +586,12 @@ if (args.FirstOrDefault() == "viewer-size")
         vm.SelectedTab == MainViewModel.ViewerTab && viewer.ZplText.Contains("^FDBRIDGE-TEST^FS", StringComparison.Ordinal), true);
 
     viewer.ImportIntoDesignerCommand.Execute(null);
+    Pump(150);
+    if (window.OwnedWindows.OfType<LabelForge.App.Views.UnsavedChangesWindow>().FirstOrDefault() is { } prompt)
+    {
+        prompt.FindControl<Button>("DontSaveButton")!.RaiseEvent(
+            new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+    }
     Pump(300);
     Check("Edit in Designer switches to Designer tab and imports the ZPL",
         vm.SelectedTab == MainViewModel.DesignerTab && vm.Designer.Document.Elements.OfType<LabelForge.Core.Model.TextElement>().Any(t => t.Text == "BRIDGE-TEST"), true);

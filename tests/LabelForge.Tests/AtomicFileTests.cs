@@ -41,6 +41,23 @@ public sealed class AtomicFileTests : IDisposable
     }
 
     [Fact]
+    public async Task ZplSaveReplacesTheFileWithoutTruncatingExistingReaders()
+    {
+        string path = Path.Combine(_directory, "original.zpl");
+        byte[] original = [0xff, 0x00, 0xe9];
+        await File.WriteAllBytesAsync(path, original);
+        using var reader = File.Open(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+
+        await ZplTextFile.WriteFileAsync(path, "^XA^FDnew^FS^XZ");
+
+        using var prior = new MemoryStream();
+        await reader.CopyToAsync(prior);
+        Assert.Equal(original, prior.ToArray());
+        Assert.Equal("^XA^FDnew^FS^XZ"u8.ToArray(), await File.ReadAllBytesAsync(path));
+        Assert.Single(Directory.GetFiles(_directory));
+    }
+
+    [Fact]
     public void WritesUtf8WithoutAByteOrderMark()
     {
         string path = Path.Combine(_directory, "label.lfl");

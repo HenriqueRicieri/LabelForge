@@ -72,20 +72,33 @@ public partial class PrintLogWindow : Window
         }
     }
 
-    private void OnOpenClick(object? sender, RoutedEventArgs e)
+    private async void OnOpenClick(object? sender, RoutedEventArgs e)
     {
         if (SelectedEntry is not { } entry || _designer is null)
         {
             return;
         }
 
-        if (_designer.OpenPrintLogEntry(entry))
+        if (Owner is not MainWindow { DataContext: MainViewModel shell })
         {
-            Close();
+            return;
         }
-        else
+
+        try
         {
-            StatusLabel.Text = Localizer.T("PrintLog.OpenFailed");
+            switch (await shell.OpenPrintLogEntryAsync(entry))
+            {
+                case true:
+                    Close();
+                    break;
+                case false:
+                    StatusLabel.Text = Localizer.T("PrintLog.OpenFailed");
+                    break;
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
+        {
+            StatusLabel.Text = Localizer.F("Status.CouldNotOpenFile", entry.DocumentDisplay, ex.Message);
         }
     }
 

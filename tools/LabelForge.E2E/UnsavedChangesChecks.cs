@@ -10,6 +10,7 @@ using LabelForge.App.ViewModels;
 using LabelForge.App.Views;
 using LabelForge.Core.Io;
 using LabelForge.Core.Model;
+using LabelForge.Core.Printing;
 
 /// <summary>
 /// Unsaved work is asked about before anything replaces or closes it, and the window title
@@ -31,13 +32,19 @@ internal static class UnsavedChangesChecks
         Directory.CreateDirectory(dir);
         string recovery = Path.Combine(dir, "recovery");
 
+        var captures = new VirtualPrinterStore(Path.Combine(dir, "captures"));
+        byte[] raw = ZplTextFile.ToBytes("^XA^FDcapture^FS^XZ");
+        captures.Save(new CapturedPrintJob("test", DateTimeOffset.UtcNow, "localhost", raw.Length, raw));
         MainViewModel NewShell(string session) => new(
             new LabelForge.Core.Media.UserMediaStore(Path.Combine(dir, "media.json")),
             new LabelForge.Core.Fields.FieldCatalogStore(Path.Combine(dir, "fields.json")),
             new RecoveryStore(recovery, session),
             () => new LabelForge.Core.Rendering.BinaryKitsRenderer(),
             new LabelForge.Core.Settings.UserSettingsStore(Path.Combine(dir, "settings.json")),
-            recentFilesPath: Path.Combine(dir, "recent.json"));
+            recentFilesPath: Path.Combine(dir, "recent.json"),
+            userPrinterStore: new LabelForge.Core.Printers.UserPrinterStore(Path.Combine(dir, "printers.json")),
+            virtualPrinterStore: captures,
+            printLogStore: new PrintLogStore(Path.Combine(dir, "log.jsonl")));
 
         var vm = NewShell("unsaved");
         var window = new MainWindow { DataContext = vm, Width = 1200, Height = 760 };
@@ -212,6 +219,92 @@ internal static class UnsavedChangesChecks
         Pump(200);
         check("unsaved: the viewer names its file", window.Title, "viewer-check.zpl - LabelForge");
 
+        var viewer = vm.Viewer;
+        viewer.LoadZplRead(ZplTextFile.Read(raw));
+        check("unsaved: a stream detaches the previous save path", viewer.OpenedFilePath is null, true);
+        viewer.OpenFile(zpl);
+        string edited = TwoLabels + " ";
+        viewer.ZplText = edited;
+        check("unsaved: viewer edit marks the title", window.Title, "viewer-check.zpl* - LabelForge");
+        viewer.ZplText = TwoLabels;
+        check("unsaved: reverting clears the mark", window.Title, "viewer-check.zpl - LabelForge");
+        viewer.ZplText = edited;
+        Pump(350);
+        viewer.SelectedLabelIndex = 1;
+        var capture = viewer.VirtualPrinter.Captures.First();
+        capture.OpenCommand.Execute(null);
+        Pump(150);
+        check("unsaved: capture asks before replacing Viewer", Prompt(window) is not null, true);
+        Click(Prompt(window), "CancelButton");
+        check("unsaved: cancel retains text, selected block, path and disk bytes",
+            viewer.ZplText == edited && viewer.SelectedLabelIndex == 1 && viewer.OpenedFilePath == zpl
+            && File.ReadAllBytes(zpl).SequenceEqual(ZplTextFile.ToBytes(TwoLabels)), true);
+        d.Selection.Set(d.Document.Elements.Last());
+        var selected = d.SelectedElement;
+        string before = d.SerializeDocument();
+        viewer.ImportIntoDesignerCommand.Execute(null);
+        Pump(150);
+        check("unsaved: handoff asks before replacing Designer", Prompt(window) is not null, true);
+        Click(Prompt(window), "CancelButton");
+        check("unsaved: cancelled import preserves Designer selection and session",
+            d.SelectedElement == selected && d.HasUnsavedChanges && d.SerializeDocument() == before
+            && vm.SelectedTab == MainViewModel.ViewerTab, true);
+        vm.SelectedTab = MainViewModel.DesignerTab;
+        d.OpenInViewerCommand.Execute(null);
+        Pump(150);
+        check("unsaved: handoff asks before replacing Viewer", Prompt(window) is not null, true);
+        Click(Prompt(window), "CancelButton");
+        check("unsaved: cancelled handoff retains the Viewer edit", viewer.ZplText == edited, true);
+        vm.SelectedTab = MainViewModel.ViewerTab;
+        viewer.OpenFile(zpl);
+        viewer.ZplText = edited;
+        AddText(d, "close guard");
+
+        d.PrintLogs.Record("Designer", path, "test", 1, TwoLabels);
+        d.PrintLogs.Record("Viewer", zpl, "test", 1, TwoLabels);
+        var history = new PrintLogWindow(d);
+        _ = history.ShowDialog(window);
+        Pump(200);
+        var entries = history.FindControl<ListBox>("EntriesList")!;
+        foreach (var entry in entries.Items.OfType<PrintLogEntry>())
+        {
+            entries.SelectedItem = entry;
+            Click(history, "OpenButton");
+            check($"unsaved: history asks about {entry.Source}", Prompt(history) is not null, true);
+            Click(Prompt(history), "CancelButton");
+            check($"unsaved: history Cancel retains {entry.Source} and stays open",
+                history.IsVisible && viewer.ZplText == edited && d.HasUnsavedChanges, true);
+        }
+
+        history.Close();
+        Pump(200);
+        var output = new MemoryStream(new byte[512]);
+        var pending = new TaskCompletionSource<Stream>();
+        var write = viewer.SaveStreamAsync("copy.zpl", () => pending.Task);
+        viewer.ZplText += "later";
+        pending.SetResult(output);
+        PumpUntil(() => write.IsCompleted, 3000);
+        check("unsaved: stream truncates old bytes and saves only the snapshot",
+            output.ToArray().SequenceEqual(ZplTextFile.ToBytes(edited)), true);
+        check("unsaved: edit during Save As blocks replacement and detaches original",
+            !write.Result && viewer.IsDirty && viewer.OpenedFilePath is null, true);
+        viewer.OpenFile(zpl);
+        viewer.ZplText = edited;
+        using (var locked = File.Open(zpl, FileMode.Open, FileAccess.Read, FileShare.Read))
+        {
+            capture.OpenCommand.Execute(null);
+            Pump(200);
+            Click(Prompt(window), "SaveButton");
+            PumpUntil(() => viewer.StatusText.Contains("viewer-check.zpl"), 3000);
+            check("unsaved: failed save blocks capture and retains original bytes",
+                viewer.IsDirty && viewer.ZplText == edited && viewer.OpenedFilePath == zpl
+                && File.ReadAllBytes(zpl).SequenceEqual(ZplTextFile.ToBytes(TwoLabels)), true);
+        }
+
+        var editor = window.GetVisualDescendants().OfType<ViewerView>().Single()
+            .FindControl<AvaloniaEdit.TextEditor>("ZplEditor")!;
+        editor.Select(edited.IndexOf("second", StringComparison.Ordinal), 6);
+
         // Closing from the viewer tab still asks, in front of the label it is about.
         window.Close();
         Pump(300);
@@ -219,10 +312,25 @@ internal static class UnsavedChangesChecks
         check("unsaved: the question is asked on the Designer tab", vm.SelectedTab, MainViewModel.DesignerTab);
         Click(Prompt(window), "CancelButton");
         check("unsaved: Cancel keeps the window open", window.IsVisible, true);
+        check("unsaved: Cancel restores the active editor selection", editor.SelectedText, "second");
 
         window.Close();
         Pump(300);
         Click(Prompt(window), "DontSaveButton");
+        check("unsaved: closing asks about both sessions", Text(Prompt(window), "QuestionText"),
+            "Save changes to viewer-check.zpl?");
+        Click(Prompt(window), "CancelButton");
+        check("unsaved: second cancel retains both sessions",
+            window.IsVisible && d.HasUnsavedChanges && viewer.ZplText == edited, true);
+        if (window.IsVisible)
+        {
+            window.Close();
+            Pump(200);
+            Click(Prompt(window), "DontSaveButton");
+            Click(Prompt(window), "SaveButton");
+            PumpUntil(() => !window.IsVisible, 5000);
+        }
+        check("unsaved: close saves the Viewer edit", File.ReadAllText(zpl) == edited, true);
         check("unsaved: Don't Save closes the window", window.IsVisible, false);
         d.ShutDown();
         check("unsaved: Don't Save leaves nothing to recover", Snapshots(recovery), 0);

@@ -49,17 +49,28 @@ public static class AtomicFile
         }
     }
 
+    /// <summary>Preserves the exact bytes of a captured job or encoded ZPL.</summary>
+    public static Task WriteAllBytesAsync(string path, byte[] bytes, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(bytes);
+        return WriteAsync(path, temporary => File.WriteAllBytesAsync(temporary, bytes, cancellationToken));
+    }
+
     /// <inheritdoc cref="WriteAllText"/>
-    public static async Task WriteAllTextAsync(
+    public static Task WriteAllTextAsync(
         string path, string contents, CancellationToken cancellationToken = default)
     {
-        ArgumentException.ThrowIfNullOrWhiteSpace(path);
         ArgumentNullException.ThrowIfNull(contents);
+        return WriteAsync(path, temporary => File.WriteAllTextAsync(temporary, contents, cancellationToken));
+    }
 
+    private static async Task WriteAsync(string path, Func<string, Task> write)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(path);
         string temporary = TemporaryFor(path);
         try
         {
-            await File.WriteAllTextAsync(temporary, contents, cancellationToken).ConfigureAwait(false);
+            await write(temporary).ConfigureAwait(false);
             Commit(temporary, path);
         }
         catch

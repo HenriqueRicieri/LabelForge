@@ -312,17 +312,16 @@ public partial class DesignerView
     /// ahead then would lose exactly what the user asked to keep.</returns>
     /// <param name="owner">The window to ask in front of. Given by the shell when it
     /// closes, since this pane is out of the visual tree while another tab is showing.</param>
-    public async Task<bool> ConfirmDiscardAsync(Window? owner = null)
+    public Task<bool> ConfirmDiscardAsync(Window? owner = null) =>
+        ViewModel is { } vm && (owner ?? TopLevel.GetTopLevel(this)) is Window window
+            ? ConfirmSessionAsync(vm, window)
+            : Task.FromResult(false);
+
+    internal static async Task<bool> ConfirmSessionAsync(DesignerViewModel vm, Window owner)
     {
-        if (ViewModel is not { } vm || !vm.HasUnsavedChanges)
+        if (!vm.HasUnsavedChanges)
         {
             return true;
-        }
-
-        owner ??= TopLevel.GetTopLevel(this) as Window;
-        if (owner is null)
-        {
-            return false;
         }
 
         UnsavedChangesChoice choice = await new UnsavedChangesWindow(vm.DocumentName)
@@ -330,7 +329,7 @@ public partial class DesignerView
         switch (choice)
         {
             case UnsavedChangesChoice.Save:
-                return await SaveAsync(owner);
+                return await SaveAsync(vm, owner) && !vm.HasUnsavedChanges;
             case UnsavedChangesChoice.DontSave:
                 return true;
             default:

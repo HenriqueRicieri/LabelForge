@@ -429,32 +429,6 @@ public partial class DesignerViewModel
         }
     }
 
-    public bool OpenPrintLogEntry(Core.Printing.PrintLogEntry entry)
-    {
-        ArgumentNullException.ThrowIfNull(entry);
-        if (!string.IsNullOrWhiteSpace(entry.DocumentPath) &&
-            entry.DocumentPath != "unsaved" &&
-            File.Exists(entry.DocumentPath))
-        {
-            if (entry.DocumentPath.EndsWith(".lfl", StringComparison.OrdinalIgnoreCase))
-            {
-                return OpenLabelFile(entry.DocumentPath);
-            }
-
-            string zpl = Core.Io.ZplTextFile.ReadFile(entry.DocumentPath).Text;
-            OpenInViewerRequested?.Invoke(zpl, (decimal)Document.WidthMm, (decimal)Document.HeightMm, Document.Dpmm, Path.GetFileName(entry.DocumentPath));
-            return true;
-        }
-
-        if (entry.HasZpl)
-        {
-            OpenInViewerRequested?.Invoke(entry.Zpl!, (decimal)Document.WidthMm, (decimal)Document.HeightMm, Document.Dpmm, $"print-{entry.ShortHash}.zpl");
-            return true;
-        }
-
-        return false;
-    }
-
     public async Task<string> ReprintLogEntryAsync(
         Core.Printing.PrintLogEntry entry,
         Func<string, int, string, CancellationToken, Task>? tcpSender = null,

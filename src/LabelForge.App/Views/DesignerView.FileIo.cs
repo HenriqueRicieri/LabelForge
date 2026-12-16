@@ -333,33 +333,27 @@ public partial class DesignerView
         }
     }
 
-    private async void OnSaveFile(object? sender, RoutedEventArgs e) => await SaveAsync();
-
-    private async void OnSaveFileAs(object? sender, RoutedEventArgs e) => await SaveAsAsync();
-
-    /// <summary>Saves to the open file, or asks where when the label has never had one.</summary>
-    /// <returns>True when the label was written.</returns>
-    public async Task<bool> SaveAsync(TopLevel? owner = null)
+    private async void OnSaveFile(object? sender, RoutedEventArgs e)
     {
-        if (ViewModel is not { } vm)
+        if (ViewModel is { } vm && TopLevel.GetTopLevel(this) is { } top)
         {
-            return false;
+            await SaveAsync(vm, top);
         }
-
-        return vm.CurrentFilePath is { } path
-            ? await vm.SaveToAsync(path)
-            : await SaveAsAsync(owner);
     }
 
-    /// <returns>True when a file was picked and written; false when the picker was
-    /// dismissed or the write failed.</returns>
-    private async Task<bool> SaveAsAsync(TopLevel? owner = null)
+    private async void OnSaveFileAs(object? sender, RoutedEventArgs e)
     {
-        if ((owner ?? TopLevel.GetTopLevel(this)) is not { } top || ViewModel is not { } vm)
+        if (ViewModel is { } vm && TopLevel.GetTopLevel(this) is { } top)
         {
-            return false;
+            await SaveAsAsync(vm, top);
         }
+    }
 
+    private static Task<bool> SaveAsync(DesignerViewModel vm, TopLevel owner) =>
+        vm.CurrentFilePath is { } path ? vm.SaveToAsync(path) : SaveAsAsync(vm, owner);
+
+    private static async Task<bool> SaveAsAsync(DesignerViewModel vm, TopLevel top)
+    {
         var file = await top.StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
         {
             Title = Localizer.T("Picker.SaveLabel"),

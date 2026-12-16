@@ -1,5 +1,12 @@
 # Project status
 
+On 2026-12-16, Designer and Viewer gained independent unsaved-work checks
+for window close, print history, virtual captures and transfers between tabs.
+Local ZPL writes use a temporary file in the destination directory. Storage
+providers without a local path control how their streams commit writes.
+A failed save keeps the editor open. The Viewer still writes UTF-8 without
+a BOM, including for recovered Latin-1 input. Use Save As to keep the original.
+
 On 2026-12-16, classic and split Designer each passed 15 diagnostic and
 rendering checks. A delayed image and a delayed error were both discarded
 after a new edit. A 100 x 60 mm export retained the requested PDF page size

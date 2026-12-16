@@ -1,4 +1,6 @@
 ﻿using System;
+using System.IO;
+using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using LabelForge.App.Localization;
 using LabelForge.Core.Io;
@@ -49,13 +51,23 @@ public partial class MainViewModel : ViewModelBase
             sharedPrintLogs,
             () => Designer.KeepPrintLogZpl,
             () => Designer.GetViewerFieldCompletions());
-        Viewer.ImportIntoDesignerRequested += (zpl, name) =>
+        Viewer.ImportIntoDesignerRequested += async (zpl, name) =>
         {
+            if (!await CanReplaceDesignerAsync())
+            {
+                return;
+            }
+
             Designer.ImportZplDocument(zpl, name);
             SelectedTab = DesignerTab;
         };
-        Designer.OpenInViewerRequested += (zpl, widthMm, heightMm, dpmm, name) =>
+        Designer.OpenInViewerRequested += async (zpl, widthMm, heightMm, dpmm, name) =>
         {
+            if (!await Viewer.CanReplaceAsync())
+            {
+                return;
+            }
+
             Viewer.OpenFromDesigner(zpl, widthMm, heightMm, dpmm, name);
             SelectedTab = ViewerTab;
         };
@@ -69,11 +81,49 @@ public partial class MainViewModel : ViewModelBase
         };
         Viewer.PropertyChanged += (_, e) =>
         {
-            if (e.PropertyName == nameof(ViewerViewModel.DocumentName))
+            if (e.PropertyName is nameof(ViewerViewModel.DocumentName) or nameof(ViewerViewModel.IsDirty))
             {
                 OnPropertyChanged(nameof(WindowTitle));
             }
         };
+    }
+
+    internal Func<Task<bool>>? ConfirmDesignerReplacement { get; set; }
+
+    private Task<bool> CanReplaceDesignerAsync() => Designer.HasUnsavedChanges
+        ? ConfirmDesignerReplacement?.Invoke() ?? Task.FromResult(false)
+        : Task.FromResult(true);
+
+    public async Task<bool?> OpenPrintLogEntryAsync(Core.Printing.PrintLogEntry entry)
+    {
+        string path = entry.DocumentPath;
+        bool fromFile = path != "unsaved" && File.Exists(path);
+        if (fromFile && path.EndsWith(".lfl", StringComparison.OrdinalIgnoreCase))
+        {
+            if (!await CanReplaceDesignerAsync())
+            {
+                return null;
+            }
+
+            return Designer.OpenLabelFile(path);
+        }
+
+        if (!fromFile && !entry.HasZpl)
+        {
+            return false;
+        }
+
+        if (!await Viewer.CanReplaceAsync())
+        {
+            return null;
+        }
+
+        string text = fromFile ? ZplTextFile.ReadFile(path).Text : entry.Zpl!;
+        string name = fromFile ? Path.GetFileName(path) : $"print-{entry.ShortHash}.zpl";
+        var label = Designer.Document;
+        Viewer.OpenFromDesigner(text, (decimal)label.WidthMm, (decimal)label.HeightMm, label.Dpmm, name);
+        SelectedTab = ViewerTab;
+        return true;
     }
 
     public DesignerViewModel Designer { get; }
@@ -92,7 +142,9 @@ public partial class MainViewModel : ViewModelBase
     /// editors do, so the taskbar still tells two windows apart when it truncates.
     /// </summary>
     public string WindowTitle => SelectedTab == ViewerTab
-        ? Viewer.DocumentName is { } zpl ? $"{zpl} - LabelForge" : "LabelForge"
+        ? Viewer.IsDirty
+            ? $"{Viewer.DocumentName ?? Localizer.T("Common.Untitled")}* - LabelForge"
+            : Viewer.DocumentName is { } zpl ? $"{zpl} - LabelForge" : "LabelForge"
         : $"{Designer.DocumentName}{(Designer.IsDirty ? "*" : string.Empty)} - LabelForge";
 
     /// <summary>

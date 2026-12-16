@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Linq;
+using System.Threading.Tasks;
 using System.Xml;
 using Avalonia;
 using Avalonia.Controls;
@@ -226,7 +227,12 @@ public partial class ViewerView : UserControl
         if (ViewModel is { } vm)
         {
             _wiredViewModel = vm;
-            PushTextToEditor(vm.ZplText);
+            // Reattaching an unchanged tab must preserve selection and undo history.
+            if (ZplEditor.Text != vm.ZplText)
+            {
+                PushTextToEditor(vm.ZplText);
+            }
+
             vm.PropertyChanged += OnViewModelPropertyChanged;
             vm.JumpToSpanRequested += JumpToSpan;
         }
@@ -362,24 +368,35 @@ public partial class ViewerView : UserControl
             return;
         }
 
-        // Usually a path, which is the form the startup argument arrives in too. A picked
-        // file that has no local path (a phone, an archive, a cloud placeholder) is still
-        // readable through the storage provider, so read its bytes rather than turn the
-        // user away; both hand the result to the view model, which words the note once.
         if (file.TryGetLocalPath() is { } path)
         {
-            if (vm.OpenFile(path) is null)
+            if (await vm.CanReplaceAsync())
             {
-                return;
+                vm.OpenFile(path);
+            }
+
+            return;
+        }
+
+        try
+        {
+            byte[] bytes;
+            await using (var stream = await file.OpenReadAsync())
+            {
+                using var buffer = new System.IO.MemoryStream();
+                await stream.CopyToAsync(buffer);
+                bytes = buffer.ToArray();
+            }
+
+            if (await vm.CanReplaceAsync())
+            {
+                vm.LoadZplRead(LabelForge.Core.Io.ZplTextFile.Read(bytes));
+                vm.DocumentName = file.Name;
             }
         }
-        else
+        catch (Exception ex)
         {
-            await using System.IO.Stream stream = await file.OpenReadAsync();
-            using var buffer = new System.IO.MemoryStream();
-            await stream.CopyToAsync(buffer);
-            vm.LoadZplRead(LabelForge.Core.Io.ZplTextFile.Read(buffer.ToArray()));
-            vm.DocumentName = file.Name;
+            vm.StatusText = Localizer.F("Status.CouldNotOpenFile", file.Name, ex.Message);
         }
     }
 
@@ -414,29 +431,44 @@ public partial class ViewerView : UserControl
 
     private async void OnSaveFile(object? sender, RoutedEventArgs e)
     {
-        if (ViewModel is not { } vm)
+        if (ViewModel is { } vm)
         {
-            return;
+            await SaveAsync(vm, TopLevel.GetTopLevel(this));
         }
-
-        if (!string.IsNullOrWhiteSpace(vm.OpenedFilePath))
-        {
-            await vm.SaveFileAsync(vm.OpenedFilePath);
-            return;
-        }
-
-        await SaveFileAsAsync();
     }
 
-    private async void OnSaveFileAs(object? sender, RoutedEventArgs e) =>
-        await SaveFileAsAsync();
-
-    private async System.Threading.Tasks.Task SaveFileAsAsync()
+    internal static async Task<bool> ConfirmDiscardAsync(ViewerViewModel vm, Window owner)
     {
-        TopLevel? top = TopLevel.GetTopLevel(this);
-        if (top is null || ViewModel is not { } vm)
+        if (!vm.IsDirty)
         {
-            return;
+            return true;
+        }
+
+        var prompt = new UnsavedChangesWindow(vm.DocumentName ?? Localizer.T("Common.Untitled"));
+        return await prompt.ShowDialog<UnsavedChangesChoice>(owner) switch
+        {
+            UnsavedChangesChoice.Save => await SaveAsync(vm, owner),
+            UnsavedChangesChoice.DontSave => true,
+            _ => false,
+        };
+    }
+
+    private static Task<bool> SaveAsync(ViewerViewModel vm, TopLevel? owner) =>
+        vm.OpenedFilePath is { } path ? vm.SaveFileAsync(path) : SaveFileAsAsync(vm, owner);
+
+    private async void OnSaveFileAs(object? sender, RoutedEventArgs e)
+    {
+        if (ViewModel is { } vm)
+        {
+            await SaveFileAsAsync(vm, TopLevel.GetTopLevel(this));
+        }
+    }
+
+    private static async Task<bool> SaveFileAsAsync(ViewerViewModel vm, TopLevel? top)
+    {
+        if (top is null)
+        {
+            return false;
         }
 
         string suggested = string.IsNullOrWhiteSpace(vm.DocumentName)
@@ -457,29 +489,12 @@ public partial class ViewerView : UserControl
 
         if (file is null)
         {
-            return;
+            return false;
         }
 
-        if (file.TryGetLocalPath() is { } path)
-        {
-            await vm.SaveFileAsync(path);
-        }
-        else
-        {
-            try
-            {
-                byte[] bytes = LabelForge.Core.Io.ZplTextFile.ToBytes(vm.ZplText ?? string.Empty);
-                await using System.IO.Stream stream = await file.OpenWriteAsync();
-                await stream.WriteAsync(bytes);
-                await stream.FlushAsync();
-                vm.DocumentName = file.Name;
-                vm.StatusText = Localizer.F("Status.Saved", file.Name);
-            }
-            catch (Exception ex)
-            {
-                vm.StatusText = Localizer.F("Viewer.SaveError", file.Name, ex.Message);
-            }
-        }
+        return file.TryGetLocalPath() is { } path
+            ? await vm.SaveFileAsync(path)
+            : await vm.SaveStreamAsync(file.Name, file.OpenWriteAsync);
     }
 
     private async void OnLoadViewerCsv(object? sender, RoutedEventArgs e)
@@ -784,9 +799,15 @@ public partial class ViewerView : UserControl
 
         try
         {
-            await using System.IO.Stream stream = await file.OpenWriteAsync();
-            await stream.WriteAsync(job.RawBytes);
-            await stream.FlushAsync();
+            if (file.TryGetLocalPath() is { } path)
+            {
+                await LabelForge.Core.Io.AtomicFile.WriteAllBytesAsync(path, job.RawBytes);
+            }
+            else
+            {
+                await ViewerViewModel.WriteStreamAsync(file.OpenWriteAsync, job.RawBytes);
+            }
+
             if (ViewModel is { } vm)
             {
                 vm.VirtualPrinter.StatusText = Localizer.F("VPrint.SavedCapture", job.ByteCount, file.Name);

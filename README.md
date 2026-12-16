@@ -46,6 +46,7 @@ See [docs/CODE-SIGNING.md](docs/CODE-SIGNING.md) for full verification commands 
 
 ### Offline ZPL viewer and comparison
 
+- Designer and Viewer each mark unsaved edits with an asterisk. Closing the window checks both tabs. Opening a file, a capture or a history entry prompts before replacing edited work.
 - Syntax-highlighted ZPL editor with hover explanations for standard commands, offline `^`/`~` command and `##` catalog/modifier autocomplete (`Ctrl+Space`), lossless one-click `Format` (undoable with `Ctrl+Z`), `Save`/`Save As` (`Ctrl+S`), and clickable `Go to line...` diagnostics.
 - Live offline rendering through the internal SkiaSharp-backed `LabelForge.ZplEngine`, auto-sizing from `^PW`/`^LL`, multi-label `^XA` block selector, exact-physical-size PNG and PDF export, and CSV row preview (`Data...` with template CSV export).
 - One-click switching between `Open in Viewer` and `Edit in Designer`, plus `File > Import ZPL` and graphics extraction from existing ZPL files.

@@ -4,6 +4,15 @@ User-visible changes on `main` since `v0.3.0`, updated through 2026-12-16.
 
 ## Unreleased
 
+### Unsaved changes
+
+- Viewer now marks edited ZPL in the title. Closing checks both tabs, and
+  switching a document through print history, virtual captures or the other
+  editor asks before replacing unsaved work.
+- Opening or saving through a storage provider clears the previous local
+  save path. Local ZPL saves and capture exports replace the destination
+  only after the new file has been written.
+
 ### Designer UI
 
 - Designer ignores late preview images and errors after a newer edit.

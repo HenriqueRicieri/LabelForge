@@ -99,6 +99,7 @@ public partial class DesignerViewModel
     public async Task<bool> SaveToAsync(string path)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
+        var document = Document;
         string lfl = SerializeDocument();
         try
         {
@@ -107,6 +108,11 @@ public partial class DesignerViewModel
         catch (Exception ex)
         {
             Notify(Localizer.F("Status.CouldNotSave", ex.Message));
+            return false;
+        }
+
+        if (!ReferenceEquals(Document, document))
+        {
             return false;
         }
 
@@ -119,7 +125,11 @@ public partial class DesignerViewModel
 
         // The work is safe in its own file now, so the crash snapshot would only be a
         // false alarm on the next start.
-        ClearRecovery();
+        if (!IsDirty)
+        {
+            ClearRecovery();
+        }
+
         return true;
     }
 
