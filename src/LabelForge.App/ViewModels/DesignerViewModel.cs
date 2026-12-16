@@ -635,7 +635,7 @@ public partial class DesignerViewModel : ViewModelBase
 
     private void RestoreSnapshot(string snapshot)
     {
-        var selectedIds = Selection.Items.Select(e => e.Id).ToHashSet();
+        var selectedIds = Selection.Items.Select(e => e.Id).ToArray();
 
         _restoring = true;
         try
@@ -646,7 +646,7 @@ public partial class DesignerViewModel : ViewModelBase
             HeightMm = (decimal)document.HeightMm;
             SelectedDensity = Densities.FirstOrDefault(d => d.Dpmm == document.Dpmm) ?? Densities[0];
             SelectedTextEncoding = TextEncodings.FirstOrDefault(e => e.Mode == document.TextEncoding) ?? TextEncodings[0];
-            Selection.SetMany(document.Elements.Where(e => selectedIds.Contains(e.Id)));
+            Selection.SetMany(selectedIds.Join(document.Elements, id => id, e => e.Id, (_, e) => e));
         }
         finally
         {

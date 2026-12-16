@@ -1,4 +1,4 @@
-﻿<UserControl xmlns="https://github.com/avaloniaui"
+<UserControl xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="using:LabelForge.App.ViewModels"
         xmlns:loc="using:LabelForge.App.Localization"
@@ -9,8 +9,11 @@
         x:DataType="vm:DesignerViewModel">
 
     <Expander Name="ZplPanel" HorizontalAlignment="Stretch" Header="{loc:T Zpl.GeneratedHeader}" IsExpanded="False">
-        <TextBox Name="ZplText" Text="{Binding GeneratedZpl}" IsReadOnly="True"
+        <Grid ClipToBounds="True">
+            <TextBox Name="ZplText" Text="{Binding GeneratedZpl}" IsReadOnly="True"
                  FontFamily="Consolas,Menlo,Monospace" FontSize="12"
                  Height="140" TextWrapping="NoWrap" />
+            <Canvas Name="Highlights" IsHitTestVisible="False" />
+        </Grid>
     </Expander>
 </UserControl>

@@ -6,6 +6,11 @@ User-visible changes on `main` since `v0.3.0`, updated through 2026-12-15.
 
 ### Designer UI
 
+- Elements, Properties and Generated ZPL now follow the canvas selection in both
+  layouts. Ctrl-click toggles a field or group, and Shift-click selects a range
+  in Elements. Click a generated field or press Enter to follow it without
+  changing the inspector tab. The primary field remains selected for copying.
+
 - The experimental split Designer remembers stacking, inspector width and visibility,
   and the generated ZPL panel across sessions. Resizing keeps the Elements search
   focused and restores the preferred panel sizes when space permits.

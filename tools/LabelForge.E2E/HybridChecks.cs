@@ -1,5 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Presenters;
 using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.Styling;
@@ -23,6 +24,7 @@ internal static class HybridChecks
         for (int i = 0; i < 19; i++)
             document.Elements.Add(new TextElement { Name = $"Field {i}", X = 36, Y = 20 * i,
                 Text = "##LOT##", FontHeightDots = 18, ZOrder = i });
+        document.Elements[0].GroupId = document.Elements[1].GroupId = Guid.NewGuid();
         designer.LoadDocument(document, path: null);
         pump(500);
         string original = designer.GeneratedZpl;
@@ -46,6 +48,17 @@ internal static class HybridChecks
                 c.TranslatePoint(default, list) is { } p && p.Y >= 0 && p.Y + c.Bounds.Height <= list.Bounds.Height) >= 5);
         }
         check("Resizing preserves document and history", designer.GeneratedZpl == original && !designer.CanUndo && !designer.IsDirty);
+        window.Height = 900;
+        pump(150);
+        designer.Selection.Set(designer.Document.Elements[2]);
+        pump(150);
+        window.Height = 640;
+        pump(200);
+        var compactText = source.GetVisualDescendants().OfType<TextPresenter>().Single();
+        var primaryRect = compactText.TextLayout.HitTestTextPosition(source.SelectionStart);
+        check("Compact source keeps the primary field in view",
+            compactText.TranslatePoint(primaryRect.Center, source) is { } pointInSource &&
+            new Rect(source.Bounds.Size).Contains(pointInSource));
         find.Focus();
         find.Text = "Field 12";
         pump(250);
@@ -53,20 +66,96 @@ internal static class HybridChecks
             source.SelectedText?.Contains("^FO36,240") == true && tabs.SelectedIndex == 0);
         check("Outline highlights the matching field", list.SelectedItem is ElementOutlineViewModel row &&
             ReferenceEquals(row.Element, designer.SelectedElement));
+        var elements = designer.Document.Elements;
+        void Click(Point point, RawInputModifiers modifiers)
+        {
+            window.MouseDown(point, MouseButton.Left, modifiers);
+            window.MouseUp(point, MouseButton.Left, modifiers);
+            pump(180);
+        }
+        void PickRow(int index, RawInputModifiers modifiers)
+        {
+            var target = designer.Outline.Single(r => !r.IsGroupHeader && r.Element == elements[index]);
+            list.ScrollIntoView(target);
+            pump(100);
+            var container = list.ContainerFromItem(target)!;
+            Click(container.TranslatePoint(new Point(30, container.Bounds.Height / 2), window)!.Value, modifiers);
+        }
+        PickRow(14, RawInputModifiers.Control);
+        check("Ctrl-click adds a nonadjacent row", designer.SelectionCount == 2 &&
+            designer.Selection.Contains(elements[12]) && designer.Selection.Contains(elements[14]));
+        PickRow(16, RawInputModifiers.Shift);
+        check("Shift-click extends a range", designer.SelectionCount >= 3 && designer.Selection.Contains(elements[15]));
+        PickRow(1, RawInputModifiers.None);
+        check("Group selection marks both members", designer.SelectionCount == 2 && list.SelectedItems?.Count == 2);
+        PickRow(0, RawInputModifiers.None);
+        check("Plain click on a selected member keeps its group", designer.SelectionCount == 2 && designer.SelectedElement == elements[0]);
+        PickRow(0, RawInputModifiers.Control);
+        check("Ctrl-click removes a group", designer.SelectionCount == 0);
+        designer.Selection.Set(elements[12]);
+        find.Focus();
+        designer.Selection.SetMany([elements[14], elements[12]]);
+        pump(150);
+        check("Canvas multi-selection marks both rows and keeps search focused",
+            list.SelectedItems?.Count == 2 && find.IsFocused && designer.HasMultiSelection);
+        void Follow(int offset, RawInputModifiers modifiers = RawInputModifiers.None)
+        {
+            source.Focus();
+            source.CaretIndex = offset;
+            window.KeyPress(Key.Enter, modifiers, PhysicalKey.Enter, null);
+            pump(150);
+        }
+        tabs.SelectedIndex = 2;
+        Follow(original.IndexOf("^FO36,40", StringComparison.Ordinal));
+        check("Enter follows a duplicate field outside the search without switching tabs",
+            designer.SelectedElement == elements[2] && designer.IsSingleSelection && source.IsFocused &&
+            find.Text == "Field 12" && tabs.SelectedIndex == 2);
+        tabs.SelectedIndex = 0;
+        Follow(0);
+        check("Global commands preserve selection", designer.SelectedElement == elements[2] && source.CaretIndex == 0);
+        Follow(original.IndexOf("^FO36,20^", StringComparison.Ordinal), RawInputModifiers.Control);
+        check("Ctrl+Enter adds a whole group", designer.SelectionCount == 3 &&
+            elements.Take(3).All(designer.Selection.Contains) && source.IsFocused);
+        check("Secondary ranges are visible", view.SourcePane.FindControl<Canvas>("Highlights")!.Children.Count > 0);
+        Follow(original.IndexOf("^FO36,0^", StringComparison.Ordinal), RawInputModifiers.Control);
+        check("Ctrl+Enter removes a whole group", designer.IsSingleSelection && designer.SelectedElement == elements[2]);
+        var presenter = source.GetVisualDescendants().OfType<TextPresenter>().Single();
+        var hit = presenter.TextLayout.HitTestTextPosition(original.IndexOf("^FO36,20^", StringComparison.Ordinal) + 3);
+        Click(presenter.TranslatePoint(hit.Center, window)!.Value, RawInputModifiers.None);
+        check("Clicking generated code follows the clicked group member",
+            designer.SelectionCount == 2 && designer.SelectedElement == elements[1] && source.IsFocused);
+        var other = presenter.TextLayout.HitTestTextPosition(original.IndexOf("^FO36,40^", StringComparison.Ordinal) + 4);
+        Click(presenter.TranslatePoint(other.Center, window)!.Value, RawInputModifiers.Control);
+        check("Ctrl-click in source adds a field", designer.SelectionCount == 3 && designer.SelectedElement == elements[2]);
+        designer.Selection.Clear();
+        pump(100);
+        check("Clear removes stale source and list highlights", source.SelectionStart == source.SelectionEnd && list.SelectedItems?.Count == 0);
+        designer.Selection.Set(elements[12]);
+        pump(150);
         var field = (TextPropertiesViewModel)designer.SelectionProperties!;
+        void WaitForField(string command)
+        {
+            // Rendering runs off-thread and can take longer on a busy build host.
+            for (int attempt = 0; attempt < 40; attempt++)
+            {
+                pump(50);
+                if (source.SelectedText?.Contains(command) == true && list.SelectedItem is ElementOutlineViewModel item &&
+                    item.Element == designer.SelectedElement) break;
+            }
+        }
         field.X = field.UseDots ? 80 : 1;
-        pump(400);
+        WaitForField("^FO80,240");
         check("Editing keeps the generated range selected", source.SelectedText?.Contains("^FO80,240") == true);
         designer.UndoCommand.Execute(null);
-        pump(400);
+        WaitForField("^FO36,240");
         check("Undo restores the selected row and source", list.SelectedItem is ElementOutlineViewModel restored &&
             ReferenceEquals(restored.Element, designer.SelectedElement) && source.SelectedText?.Contains("^FO36,240") == true);
         designer.RedoCommand.Execute(null);
-        pump(400);
+        WaitForField("^FO80,240");
         check("Redo keeps outline actions on the live document", list.SelectedItem is ElementOutlineViewModel redone &&
             ReferenceEquals(redone.Element, designer.SelectedElement) && source.SelectedText?.Contains("^FO80,240") == true);
         designer.UndoCommand.Execute(null);
-        pump(400);
+        WaitForField("^FO36,240");
         find.Focus();
         window.KeyPress(Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, null);
         pump(150);

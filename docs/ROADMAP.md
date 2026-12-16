@@ -12,9 +12,10 @@ Scope decisions already taken:
 
 ## Experimental Designer
 
-The split workspace on `main` now remembers panel preferences. Next, check
-multi-selection and keyboard navigation across Elements, Properties and generated
-ZPL. Native mixed-DPI testing remains open before wider rollout.
+The split workspace on `main` remembers panel preferences. Both layouts now link
+multi-selection across Elements, Properties and generated ZPL. Next, verify
+the text and symbol editors before changing the remaining property panels.
+Native mixed-DPI testing remains open before wider rollout.
 
 ## Completed release-prep milestones
 

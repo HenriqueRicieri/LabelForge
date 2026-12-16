@@ -1,8 +1,10 @@
 # Project status
 
-On 2026-12-15, the opt-in split Designer passed 43 headless checks including
-reopening and simulated scale changes at 100%, 125% and 150%. Native Windows
-captures covered reduced and maximized windows at 100% on one display.
+On 2026-12-15, the opt-in split Designer passed 58 headless checks including
+multi-selection, generated field navigation, reopening and simulated scale
+changes at 100%, 125% and 150%. Classic layout passed 472 checks and outline
+reordering passed 27. Native Windows captures showed two nonadjacent fields
+selected at 1024x640 and maximized at 100% on one display.
 The Release suite passed 1,662 tests. Classic remains the default.
 
 Updated 2026-12-07. Milestones 1 (`v0.4.0`), 2 (`v0.5.0`), 3 (`v0.6.0`), 4 (`v0.7.0`), and

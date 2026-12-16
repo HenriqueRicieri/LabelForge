@@ -1,3 +1,5 @@
+using System;
+using System.Linq;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
@@ -10,7 +12,65 @@ namespace LabelForge.App.Views;
 
 public partial class DesignerOutline : UserControl
 {
-    public DesignerOutline() => InitializeComponent();
+    private bool _updatingList;
+    private DesignerViewModel? _owner;
+
+    public DesignerOutline()
+    {
+        InitializeComponent();
+        DataContextChanged += (_, _) =>
+        {
+            if (_owner != null)
+            {
+                _owner.Selection.Changed -= QueueSelection;
+                _owner.PropertyChanged -= OutlineChanged;
+            }
+            _owner = ViewModel;
+            if (_owner != null)
+            {
+                _owner.Selection.Changed += QueueSelection;
+                _owner.PropertyChanged += OutlineChanged;
+                QueueSelection(null, EventArgs.Empty);
+            }
+        };
+        bool toggle = false;
+        ElementsList.AddHandler(PointerPressedEvent, (_, e) => toggle = e.KeyModifiers == KeyModifiers.Control,
+            RoutingStrategies.Tunnel);
+        ElementsList.AddHandler(KeyDownEvent, (_, e) => toggle = e.KeyModifiers == KeyModifiers.Control,
+            RoutingStrategies.Tunnel);
+        ElementsList.SelectionChanged += (_, e) =>
+        {
+            if (_updatingList || _owner is null || e.Source != ElementsList) return;
+            _owner.SelectOutlineRows(ElementsList.SelectedItems!.OfType<ElementOutlineViewModel>(),
+                e.AddedItems.OfType<ElementOutlineViewModel>().LastOrDefault(),
+                toggle ? e.RemovedItems.OfType<ElementOutlineViewModel>().FirstOrDefault() : null);
+        };
+    }
+
+    private void OutlineChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(DesignerViewModel.OutlineHeader)) QueueSelection(sender, e);
+    }
+
+    // Let ListBox finish its input transaction before reflecting expanded groups.
+    private void QueueSelection(object? sender, EventArgs e) => Dispatcher.UIThread.Post(() =>
+    {
+        if (_owner is not { } vm || ElementsList.SelectedItems is not { } items) return;
+        _updatingList = true;
+        try
+        {
+            var rows = vm.Outline.Where(r => !r.IsGroupHeader && vm.Selection.Contains(r.Element)).ToHashSet();
+            for (int i = items.Count - 1; i >= 0; i--)
+                if (!rows.Remove((ElementOutlineViewModel)items[i]!)) items.RemoveAt(i);
+            foreach (var row in rows) items.Add(row);
+            if (ElementsList.IsEffectivelyVisible && vm.SelectedOutlineRow is { } primary)
+                ElementsList.ScrollIntoView(primary);
+        }
+        finally
+        {
+            _updatingList = false;
+        }
+    });
 
     internal void UseSidebarLayout()
     {

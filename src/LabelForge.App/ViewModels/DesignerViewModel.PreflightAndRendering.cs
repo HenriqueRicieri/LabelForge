@@ -106,7 +106,7 @@ public partial class DesignerViewModel
 
         int current = Array.IndexOf(matches, SelectedOutlineRow);
         int index = next && current >= 0 ? (current + 1) % matches.Length : 0;
-        SelectedOutlineRow = matches[index];
+        SelectField(matches[index].Element, toggle: false);
         OutlineFindStatus = $"{index + 1}/{matches.Length}";
     }
 
@@ -148,6 +148,40 @@ public partial class DesignerViewModel
 
     private bool _syncingOutline;
 
+    internal void SelectOutlineRows(IEnumerable<ElementOutlineViewModel> rows,
+        ElementOutlineViewModel? added, ElementOutlineViewModel? toggledOff)
+    {
+        if (_syncingOutline) return;
+        // Toggling off one member also drops its siblings. A replacement selection
+        // (plain click or range) expands each remaining group instead.
+        var picked = rows.Select(r => r.Element);
+        if (toggledOff != null)
+            picked = picked.Except(Groups.Members(Document, toggledOff.Element));
+        var primary = added?.Element ?? picked.LastOrDefault();
+        Selection.SetMany(Groups.Expand(Document, picked).OrderBy(e => e == primary));
+    }
+
+    internal void FollowGeneratedZpl(int offset, bool toggle)
+    {
+        foreach (var (id, range) in GeneratedZplSpans)
+        {
+            if (offset < range.StartOffset || offset >= range.EndOffset) continue;
+            if (Document.Elements.FirstOrDefault(e => e.Id == id) is { } element)
+                SelectField(element, toggle);
+            return;
+        }
+    }
+
+    private void SelectField(Element element, bool toggle)
+    {
+        var members = Groups.Members(Document, element);
+        IEnumerable<Element> picked = members;
+        if (toggle)
+            picked = Selection.Contains(element) ? Selection.Items.Except(members) : Selection.Items.Concat(members);
+        // SelectionSet clears its backing list before enumeration. Keep the target primary.
+        Selection.SetMany(picked.OrderBy(e => e == element).ToArray());
+    }
+
     partial void OnSelectedOutlineRowChanged(ElementOutlineViewModel? value)
     {
         UpdateOutlineFindStatus();
@@ -157,7 +191,7 @@ public partial class DesignerViewModel
         }
 
         // A row selects what a click on the canvas would: the whole group.
-        Selection.SetMany(Groups.Members(Document, value.Element));
+        SelectField(value.Element, toggle: false);
     }
 
     /// <summary>Template variables found on the label, with editable preview samples.
@@ -699,6 +733,7 @@ public partial class DesignerViewModel
 
             GeneratedZplSpans = elementSpans;
             GeneratedZpl = zpl;
+            OnPropertyChanged(nameof(GeneratedZplSpans));
             CanvasRevision++;
             UnderlayMarginDots = marginDots;
 

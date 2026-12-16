@@ -81,7 +81,7 @@
         </Grid>
         <Grid Grid.Row="3" ClipToBounds="True">
         <ListBox Name="ElementsList" ItemsSource="{Binding Outline}"
-                 SelectedItem="{Binding SelectedOutlineRow}"
+                 SelectionMode="Multiple"
                  ToolTip.Tip="{loc:T Elements.List.Tip}"
                  Background="Transparent"
                  BorderThickness="0" Padding="0">
