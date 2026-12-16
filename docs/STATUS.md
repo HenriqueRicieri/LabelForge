@@ -1,5 +1,10 @@
 # Project status
 
+On 2026-12-15, the opt-in split Designer passed 43 headless checks including
+reopening and simulated scale changes at 100%, 125% and 150%. Native Windows
+captures covered reduced and maximized windows at 100% on one display.
+The Release suite passed 1,662 tests. Classic remains the default.
+
 Updated 2026-12-07. Milestones 1 (`v0.4.0`), 2 (`v0.5.0`), 3 (`v0.6.0`), 4 (`v0.7.0`), and
 Milestone 5 (`v0.8.0`, `v0.9.0` and `v0.10.0`) are implemented on `main`, published on GitHub Releases,
 and verified by 1,650 Release unit tests (`-warnaserror`), 25/25 deterministic evals, and

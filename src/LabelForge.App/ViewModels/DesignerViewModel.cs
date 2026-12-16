@@ -58,6 +58,7 @@ public partial class DesignerViewModel : ViewModelBase
     private readonly UserSettingsStore _settingsStore;
     private readonly string? _recentFilesPath;
     private UserSettings _settings = new();
+    internal DesignerLayout? HybridLayout { get; set; }
 
     /// <summary>Backing the toggle directly: it is read in the constructor before the
     /// generated property exists, and setting it there would try to persist what was just
@@ -283,6 +284,7 @@ public partial class DesignerViewModel : ViewModelBase
         ApplyUserMedia(_userMediaStore.Load());
         ApplyFieldCatalogs(_fieldCatalogStore.Load());
         _settings = _settingsStore.Load();
+        HybridLayout = _settings.HybridLayout;
         _alignToLabel = _settings.AlignToLabel;
         _languagePreference = Localization.SupportedLanguages.Normalize(_settings.Language);
         if (!string.Equals(_languagePreference, Localization.SupportedLanguages.Auto, StringComparison.Ordinal))
@@ -336,6 +338,12 @@ public partial class DesignerViewModel : ViewModelBase
     /// </summary>
     public void ShutDown()
     {
+        if (HybridLayout != _settings.HybridLayout)
+        {
+            _settings = _settings with { HybridLayout = HybridLayout };
+            if (_settingsStore.Save(_settings) is { } error)
+                Notify(Localization.Localizer.F("Status.CouldNotSaveSettings", error));
+        }
         Localization.Localizer.Instance.LanguageChanged -= OnLanguageChanged;
         Assistant.Dispose();
         StopAiBridge();

@@ -76,7 +76,7 @@ if (Directory.Exists(recoveryDir))
 // The offline engine stands in for it, so what is exercised is the comparison rather
 // than the service.
 string aiBridgePrefix = $"LabelForge.Ai.E2E.{Guid.NewGuid():N}.";
-var vm = new MainViewModel(
+MainViewModel CreateShell() => new MainViewModel(
     new LabelForge.Core.Media.UserMediaStore(presetsPath),
     new LabelForge.Core.Fields.FieldCatalogStore(catalogsPath),
     new LabelForge.Core.Io.RecoveryStore(recoveryDir, "e2e"),
@@ -89,6 +89,7 @@ var vm = new MainViewModel(
     printLogStore: new LabelForge.Core.Printing.PrintLogStore(Path.Combine(scratchRoot, "e2e-print-log.jsonl")),
     aiBridgePipePrefix: aiBridgePrefix,
     aiSecretStore: new LabelForge.Core.Settings.InMemoryAiSecretStore());
+var vm = CreateShell();
 var window = new MainWindow { DataContext = vm };
 window.Show();
 
@@ -120,10 +121,8 @@ int graded = 0;
 var disagreed = new List<string>();
 if (args.FirstOrDefault() == "hybrid")
 {
-    HybridChecks.Run(window, vm.Designer, (label, held) => Check(label, held, true), Pump);
+    HybridChecks.Run(window, vm.Designer, CreateShell, (label, held) => Check(label, held, true), Pump);
     Console.WriteLine($"{graded} Hybrid checks graded, {disagreed.Count} disagreed");
-    vm.Designer.ShutDown();
-    window.Close();
     return disagreed.Count == 0 ? 0 : 1;
 }
 

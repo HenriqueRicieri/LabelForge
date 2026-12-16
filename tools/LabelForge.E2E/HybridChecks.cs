@@ -10,7 +10,7 @@ using LabelForge.Core.Model;
 
 internal static class HybridChecks
 {
-    public static void Run(MainWindow window, DesignerViewModel designer, Action<string, bool> check, Action<int> pump)
+    public static void Run(MainWindow window, DesignerViewModel designer, Func<MainViewModel> createShell, Action<string, bool> check, Action<int> pump)
     {
         var view = window.FindControl<DesignerView>("DesignerPane")!;
         var outline = view.InspectorPane.OutlinePane;
@@ -97,5 +97,63 @@ internal static class HybridChecks
             check($"{language} retains selected field and quick actions", designer.SelectedElement?.Name == "Field 12" &&
                 edit.TranslatePoint(default, outline) is { } point && point.X >= 0 && point.X + edit.Bounds.Width <= outline.Bounds.Width);
         }
+
+        var grid = view.FindControl<Grid>("WorkspaceGrid")!;
+        var panel = view.SourcePane.FindControl<Expander>("ZplPanel")!;
+        window.Width = 1440;
+        window.Height = 900;
+        pump(150);
+        grid.ColumnDefinitions[3].Width = new GridLength(410);
+        find.Focus();
+        window.Width = 942;
+        pump(150);
+        check("Split clamps the inspector to leave 360 logical pixels", grid.ColumnDefinitions[1].ActualWidth >= 360 &&
+            grid.ColumnDefinitions[3].ActualWidth == 316);
+        window.Width = 700;
+        window.Height = 480;
+        pump(200);
+        check("Compact overlay retains search focus", find.IsFocused && find.IsEffectivelyVisible);
+        check("Short workspace collapses source", !panel.IsExpanded);
+        window.Width = 1440;
+        window.Height = 900;
+        pump(200);
+        check("Wide workspace restores search focus and width", find.IsFocused && grid.ColumnDefinitions[3].ActualWidth == 410);
+        check("Tall workspace restores source", panel.IsExpanded);
+        foreach (double scale in new[] { 1.25, 1.5, 1.0 })
+        {
+            window.SetRenderScaling(scale);
+            window.Width = 1380 / scale;
+            pump(200);
+            check($"Scaling to {scale:P0} preserves search and canvas space", window.RenderScaling == scale &&
+                find.IsFocused && grid.ColumnDefinitions[1].ActualWidth >= 359 &&
+                view.FindControl<Border>("OutlineDock")!.IsVisible == (grid.Bounds.Width >= 942));
+        }
+        panel.IsExpanded = false;
+        stack.IsChecked = true;
+        stack.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(MenuItem.ClickEvent));
+        pump(150);
+        window.Width = 730;
+        pump(150);
+        check("Layout leaves selection and history intact", designer.SelectedElement?.Name == "Field 12" &&
+            !designer.IsDirty && !designer.CanUndo && designer.GeneratedZpl == original);
+        view.InspectorPane.FindControl<Button>("HideInspectorButton")!
+            .RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+        designer.ShutDown();
+        window.Close();
+        var next = createShell();
+        var reopened = new MainWindow { DataContext = next, Width = 1440, Height = 900 };
+        reopened.Show();
+        pump(400);
+        var restoredView = reopened.FindControl<DesignerView>("DesignerPane")!;
+        check("Restart restores user stacking", restoredView.FindControl<MenuItem>("StackPanelsMenu")!.IsChecked);
+        check("Restart remembers hidden inspector", !restoredView.InspectorPane.IsVisible);
+        restoredView.FindControl<Button>("ShowInspectorButton")!
+            .RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+        pump(150);
+        check("Restart restores preferred width despite compacting", restoredView.FindControl<Grid>("WorkspaceGrid")!
+            .ColumnDefinitions[3].ActualWidth == 410);
+        check("Restart remembers closed source", !restoredView.SourcePane.FindControl<Expander>("ZplPanel")!.IsExpanded);
+        next.Designer.ShutDown();
+        reopened.Close();
     }
 }

@@ -10,6 +10,12 @@ Scope decisions already taken:
 - Physical printer and barcode-scanner validation is outside the active release plan because hardware is unavailable locally; software transport/status tests continue using fake printers, supplemented by the offline bitmap decode check (`ZXing.Net` + SkiaSharp) shipped in `v0.6.0`.
 - Legacy `0.3.0`-to-`0.4.0` upgrade testing was removed from the release gates because there are no active external users to migrate.
 
+## Experimental Designer
+
+The split workspace on `main` now remembers panel preferences. Next, check
+multi-selection and keyboard navigation across Elements, Properties and generated
+ZPL. Native mixed-DPI testing remains open before wider rollout.
+
 ## Completed release-prep milestones
 
 - **Risk-based native Windows validation (done 2026-09-29):** measured 100%, 125% and 150% scaling across 12 theme/window layouts plus targeted high-scale editing, guide gestures, save/reopen and export checks. See [validation record](RELEASE-VALIDATION.md).

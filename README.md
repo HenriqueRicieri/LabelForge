@@ -47,6 +47,7 @@ See [docs/CODE-SIGNING.md](docs/CODE-SIGNING.md) for full verification commands 
 - Syntax-highlighted ZPL editor with hover explanations for standard commands, offline `^`/`~` command and `##` catalog/modifier autocomplete (`Ctrl+Space`), lossless one-click `Format` (undoable with `Ctrl+Z`), `Save`/`Save As` (`Ctrl+S`), and clickable `Go to line...` diagnostics.
 - Live offline rendering through the internal SkiaSharp-backed `LabelForge.ZplEngine`, auto-sizing from `^PW`/`^LL`, multi-label `^XA` block selector, exact-physical-size PNG and PDF export, and CSV row preview (`Data...` with template CSV export).
 - One-click switching between `Open in Viewer` and `Edit in Designer`, plus `File > Import ZPL` and graphics extraction from existing ZPL files.
+- On `main`, set `LABELFORGE_HYBRID=1` before launch to try the split Designer. Use View to stack the panels. The app remembers panel preferences on normal exit. Launch without the variable for the default classic layout.
 - Built-in local TCP 9100 Virtual Zebra printer (`~HS`/`~HI` capture list) for inspecting raw print jobs from ERPs or Windows RAW queues without forwarding anything over the network.
 
 ![LabelForge offline ZPL viewer with syntax highlighting and CSV preview](docs/images/viewer.png)

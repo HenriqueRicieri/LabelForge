@@ -12,8 +12,10 @@ public partial class DesignerView
     private readonly bool _hybrid = Environment.GetEnvironmentVariable("LABELFORGE_HYBRID") == "1";
     private bool _arrangingInspector;
     private bool _shortWorkspace;
+    private bool _sourceExpanded = true;
     private double _inspectorWidth = 320;
     private bool _inspectorCollapsed;
+    private bool _inspectorRevealed;
     private bool _compactInspector;
     private bool _compactInspectorOpen;
 
@@ -38,13 +40,32 @@ public partial class DesignerView
             _inspectorWidth = 296;
             OutlinePane.UseSidebarLayout();
             SourcePane.ZplPanel.IsExpanded = true;
+            DataContextChanged += (_, _) =>
+            {
+                if (ViewModel is not { } vm) return;
+                var layout = vm.HybridLayout;
+                _inspectorWidth = Math.Clamp(layout?.InspectorWidth ?? 296, 280, 420);
+                _inspectorCollapsed = layout?.InspectorHidden ?? false;
+                StackPanelsMenu.IsChecked = layout?.StackPanels ?? false;
+                _sourceExpanded = layout?.SourceExpanded ?? true;
+                SourcePane.ZplPanel.IsExpanded = !_shortWorkspace && _sourceExpanded;
+                UpdateWorkspaceLayout();
+            };
+            SourcePane.ZplPanel.PropertyChanged += (_, change) =>
+            {
+                if (change.Property != Expander.IsExpandedProperty || _shortWorkspace) return;
+                _sourceExpanded = SourcePane.ZplPanel.IsExpanded;
+                RememberLayout();
+            };
         }
 
         SizeChanged += (_, _) =>
         {
             bool shortWorkspace = Bounds.Height < 520;
-            if (shortWorkspace && !_shortWorkspace) SourcePane.ZplPanel.IsExpanded = false;
+            bool changed = shortWorkspace != _shortWorkspace;
             _shortWorkspace = shortWorkspace;
+            if (changed && (shortWorkspace || _hybrid))
+                SourcePane.ZplPanel.IsExpanded = !shortWorkspace && _sourceExpanded;
             SourcePane.ZplText.Height = _hybrid
                 ? Math.Clamp((Bounds.Height - 420) * 0.36, 56, 140)
                 : Math.Clamp(Bounds.Height * 0.22, 50, 140);
@@ -55,21 +76,35 @@ public partial class DesignerView
         {
             if (change.Property == ColumnDefinition.WidthProperty && !_arrangingInspector &&
                 !_compactInspector && !_inspectorCollapsed)
+            {
                 _inspectorWidth = WorkspaceGrid.ColumnDefinitions[3].Width.Value;
+                RememberLayout();
+            }
         };
+    }
+
+    // Keep the user's choices separate from transient constraints and avoid disk I/O during drags.
+    private void RememberLayout()
+    {
+        if (_hybrid && ViewModel is { } vm)
+            vm.HybridLayout = new(_inspectorWidth, StackPanelsMenu.IsChecked, _inspectorCollapsed, _sourceExpanded);
     }
 
     internal void OnHideInspector(object? sender, RoutedEventArgs e)
     {
+        _inspectorRevealed = false;
         if (_compactInspector) _compactInspectorOpen = false;
         else _inspectorCollapsed = true;
+        RememberLayout();
         UpdateWorkspaceLayout();
     }
 
     private void OnToggleInspector(object? sender, RoutedEventArgs e)
     {
+        _inspectorRevealed = false;
         if (_compactInspector) _compactInspectorOpen = !_compactInspectorOpen;
         else _inspectorCollapsed = !_inspectorCollapsed;
+        RememberLayout();
         UpdateWorkspaceLayout();
     }
 
@@ -80,7 +115,11 @@ public partial class DesignerView
         UpdateWorkspaceLayout();
     }
 
-    private void OnStackPanels(object? sender, RoutedEventArgs e) => UpdateWorkspaceLayout();
+    private void OnStackPanels(object? sender, RoutedEventArgs e)
+    {
+        RememberLayout();
+        UpdateWorkspaceLayout();
+    }
 
     private void DockOutline(bool split)
     {
@@ -121,11 +160,17 @@ public partial class DesignerView
         if (available <= 0) return;
 
         double left = _hybrid ? 72 : 88;
+        bool keepFocus = _hybrid && (InspectorPane.IsKeyboardFocusWithin || OutlinePane.IsKeyboardFocusWithin);
         if (_hybrid)
         {
             StackPanelsMenu.IsEnabled = available >= 942;
             bool split = StackPanelsMenu.IsEnabled && !StackPanelsMenu.IsChecked;
-            if (OutlineDock.IsVisible != split) DockOutline(split);
+            if (OutlineDock.IsVisible != split)
+            {
+                if (OutlinePane.IsKeyboardFocusWithin)
+                    _inspectorRevealed = !split && _inspectorCollapsed;
+                DockOutline(split);
+            }
             if (split) left += available >= 1360 ? 226 : 190;
             WorkspaceGrid.ColumnDefinitions[0].Width = new GridLength(left);
         }
@@ -134,10 +179,10 @@ public partial class DesignerView
         if (compact != _compactInspector)
         {
             _compactInspector = compact;
-            _compactInspectorOpen = false;
+            _compactInspectorOpen = compact && keepFocus;
         }
 
-        bool docked = !compact && !_inspectorCollapsed;
+        bool docked = !compact && (!_inspectorCollapsed || _inspectorRevealed);
         var column = WorkspaceGrid.ColumnDefinitions[3];
         _arrangingInspector = true;
         try
@@ -158,7 +203,7 @@ public partial class DesignerView
         InspectorPane.ZIndex = compact ? 10 : 0;
         InspectorPane.Width = compact ? Math.Max(0, Math.Min(_inspectorWidth, available - 16)) : double.NaN;
         InspectorPane.HorizontalAlignment = compact ? HorizontalAlignment.Right : HorizontalAlignment.Stretch;
-        InspectorPane.IsVisible = compact ? _compactInspectorOpen : !_inspectorCollapsed;
+        InspectorPane.IsVisible = compact ? _compactInspectorOpen : docked;
         ShowInspectorButton.IsVisible = !InspectorPane.IsVisible;
     }
 }

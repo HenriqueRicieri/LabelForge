@@ -1,10 +1,14 @@
 # Changelog
 
-User-visible changes on `main` since `v0.3.0`, updated through 2026-12-14.
+User-visible changes on `main` since `v0.3.0`, updated through 2026-12-15.
 
 ## Unreleased
 
 ### Designer UI
+
+- The experimental split Designer remembers stacking, inspector width and visibility,
+  and the generated ZPL panel across sessions. Resizing keeps the Elements search
+  focused and restores the preferred panel sizes when space permits.
 
 - Kept the Elements list linked to restored fields after undo and redo. Selecting
   another field keeps its generated ZPL highlighted even when values repeat.

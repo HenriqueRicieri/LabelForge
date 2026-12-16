@@ -4,6 +4,8 @@ using LabelForge.Core.Io;
 
 namespace LabelForge.Core.Settings;
 
+public sealed record DesignerLayout(double InspectorWidth, bool StackPanels, bool InspectorHidden, bool SourceExpanded);
+
 /// <summary>
 /// Preferences that belong to the person rather than to the label. Nothing here is ever
 /// saved into a .lfl or reaches the ZPL: a label opened on another machine must behave the
@@ -11,6 +13,8 @@ namespace LabelForge.Core.Settings;
 /// </summary>
 public sealed record UserSettings
 {
+    public DesignerLayout? HybridLayout { get; init; }
+
     /// <summary>Align and distribute against the label rather than within the selection,
     /// which is Photoshop's align-to-canvas. Off by default, because aligning several
     /// elements to each other is the commoner ask and is what this app has always done.
