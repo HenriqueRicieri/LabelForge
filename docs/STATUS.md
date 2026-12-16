@@ -1,5 +1,10 @@
 # Project status
 
+On 2026-12-16, classic and split Designer each passed nine Preflight checks.
+An invalid EAN-13 opened in Properties with one click. Correcting its data
+cleared the error and preserved selection and zoom. Native Windows captures
+at 1024x640 and maximized showed the failed preview and error count together.
+
 On 2026-12-16, classic and split Designer each passed 15 data context checks.
 Switching labels with identical keys clears the CSV by default. Pinning keeps
 the current record and discards validation results from the previous label.

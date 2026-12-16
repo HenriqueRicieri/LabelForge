@@ -1431,8 +1431,17 @@
   <data name="Preflight.Info" xml:space="preserve">
     <value>{0} info</value>
   </data>
+  <data name="Preflight.Empty" xml:space="preserve">
+    <value>Prévia vazia</value>
+  </data>
+  <data name="Preflight.Checking" xml:space="preserve">
+    <value>Verificando prévia...</value>
+  </data>
+  <data name="Preflight.Failed" xml:space="preserve">
+    <value>Falha na prévia</value>
+  </data>
   <data name="Preflight.Item.Tip" xml:space="preserve">
-    <value>Seleciona o elemento afetado no canvas</value>
+    <value>Abrir propriedades da seleção afetada</value>
   </data>
   <data name="Preflight.NoIssues" xml:space="preserve">
     <value>Nenhum problema encontrado. Todas as verificações passaram.</value>

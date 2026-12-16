@@ -284,27 +284,39 @@ public partial class DesignerViewModel
     }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasFindings))]
+    [NotifyPropertyChangedFor(nameof(HasFindings), nameof(ShowPreflightSuccess))]
     [NotifyPropertyChangedFor(nameof(PreflightSummary))]
     public partial int ErrorFindingCount { get; set; }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasFindings))]
+    [NotifyPropertyChangedFor(nameof(HasFindings), nameof(ShowPreflightSuccess))]
     [NotifyPropertyChangedFor(nameof(PreflightSummary))]
     public partial int WarningFindingCount { get; set; }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasFindings))]
+    [NotifyPropertyChangedFor(nameof(HasFindings), nameof(ShowPreflightSuccess))]
     [NotifyPropertyChangedFor(nameof(PreflightSummary))]
     public partial int InfoFindingCount { get; set; }
 
     public bool HasFindings => ErrorFindingCount + WarningFindingCount + InfoFindingCount > 0;
 
+    private enum PreviewState { Empty, Checking, Failed, Ready }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(PreflightSummary))]
+    [NotifyPropertyChangedFor(nameof(ShowPreflightSuccess))]
+    private partial PreviewState Preview { get; set; }
+
+    public bool ShowPreflightSuccess => Preview == PreviewState.Ready && !HasFindings;
+
     public string PreflightSummary
     {
         get
         {
-            var parts = new List<string>(3);
+            if (Preview == PreviewState.Checking) return Localizer.T("Preflight.Checking");
+            var parts = new List<string>(4);
+            if (Preview == PreviewState.Empty) parts.Add(Localizer.T("Preflight.Empty"));
+            if (Preview == PreviewState.Failed) parts.Add(Localizer.T("Preflight.Failed"));
             if (ErrorFindingCount > 0)
             {
                 parts.Add(ErrorFindingCount == 1
@@ -688,6 +700,7 @@ public partial class DesignerViewModel
         _statusHeld = false;
         var cts = new CancellationTokenSource();
         _renderCts = cts;
+        if (!live) Preview = PreviewState.Checking;
 
         try
         {
@@ -769,7 +782,8 @@ public partial class DesignerViewModel
                 Bitmap? previous = Underlay;
                 Underlay = drawn;
                 previous?.Dispose();
-                _renderedFrom = renderKey;
+                // A cache hit has no diagnostics. Only reuse successful renders.
+                _renderedFrom = result.Errors.Count == 0 && drawn is not null ? renderKey : null;
             }
 
             if (!live) ClearGestureImages();
@@ -790,6 +804,13 @@ public partial class DesignerViewModel
             if (!live)
             {
                 RefreshFindings();
+            }
+
+            if (!cts.IsCancellationRequested)
+            {
+                Preview = !document.Elements.Any(e => e.IsVisible) ? PreviewState.Empty
+                    : renderFailed || Underlay is null ? PreviewState.Failed
+                    : PreviewState.Ready;
             }
 
             // On a failed or empty render, lead with a specific diagnosis when a
@@ -828,6 +849,8 @@ public partial class DesignerViewModel
         }
         catch (Exception ex)
         {
+            if (cts.IsCancellationRequested || previewEpoch != _previewEpoch) return;
+            Preview = PreviewState.Failed;
             SetRenderStatus(ex.Message);
         }
     }

@@ -420,6 +420,8 @@ public partial class DesignerView : UserControl
         {
             if (vm.SelectFindingElements(item.Finding))
             {
+                InspectorPane.InspectorTabs.SelectedIndex = 0;
+                InspectorPane.PropertiesScroll.ScrollToHome();
                 Canvas.ZoomToSelection();
             }
         }

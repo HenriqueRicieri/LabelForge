@@ -54,7 +54,7 @@ if (args.Contains("dark"))
 // Media presets, field catalogs and crash snapshots all live per machine. Point every
 // one of them at scratch locations, so a harness run never touches what the person using
 // the app has saved.
-string scratchRoot = args.FirstOrDefault() is "hybrid" or "properties" or "ui-layout" or "recovery-ui" or "canvas-display" or "menu-options" or "quiet-zone-frames" or "outline-reorder" or "canvas-paint" or "gesture-layers" or "marquee-selection" or "clipboard" or "selection-scale" or "transform-gestures" or "data-context" or "spacing" or "printer-status" or "viewer-size" or "viewer-compare" or "viewer-layout" or "cm-units" or "unsaved-changes" or "start-screen" or "updates" or "audit" or "ai-bridge" or "localization"
+string scratchRoot = args.FirstOrDefault() is "hybrid" or "diagnostics" or "properties" or "ui-layout" or "recovery-ui" or "canvas-display" or "menu-options" or "quiet-zone-frames" or "outline-reorder" or "canvas-paint" or "gesture-layers" or "marquee-selection" or "clipboard" or "selection-scale" or "transform-gestures" or "data-context" or "spacing" or "printer-status" or "viewer-size" or "viewer-compare" or "viewer-layout" or "cm-units" or "unsaved-changes" or "start-screen" or "updates" or "audit" or "ai-bridge" or "localization"
     ? Path.Combine(AppContext.BaseDirectory, args[0] + "-scratch")
     : AppContext.BaseDirectory;
 Directory.CreateDirectory(scratchRoot);
@@ -124,6 +124,49 @@ if (args.FirstOrDefault() == "properties" || args is ["hybrid", "properties", ..
     PropertyEditorChecks.Run(window, vm.Designer, (label, held) => Check(label, held, true), Pump);
     Console.WriteLine($"{graded} property editor checks graded, {disagreed.Count} disagreed");
     vm.Designer.ShutDown();
+    window.Close();
+    return disagreed.Count == 0 ? 0 : 1;
+}
+
+if (args is ["diagnostics"] or ["hybrid", "diagnostics"])
+{
+    var designer = vm.Designer;
+    var view = window.FindControl<DesignerView>("DesignerPane")!;
+    var diagnosticTabs = view.InspectorPane.FindControl<TabControl>("InspectorTabs")!;
+    designer.NewDocumentCommand.Execute(null);
+    Pump(400);
+    Check("blank preview", designer.PreflightSummary, "Empty preview");
+    var barcode = new LabelForge.Core.Model.BarcodeElement
+    {
+        X = 120, Y = 100, HeightDots = 80, Data = "ABC",
+        Symbology = LabelForge.Core.Model.BarcodeSymbology.Ean13,
+    };
+    designer.Document.Elements.Add(barcode);
+    designer.NotifyDocumentEdited();
+    Check("pending preview", designer.PreflightSummary, "Checking preview...");
+    diagnosticTabs.SelectedIndex = 3;
+    Pump(500);
+    Button? BarcodeFinding() => view.InspectorPane.FindControl<ItemsControl>("PreflightList")!
+        .GetVisualDescendants().OfType<Button>().FirstOrDefault(b =>
+            b.Tag is PreflightItemViewModel item && item.Code == LabelForge.Core.Checks.FindingCodes.BarcodeData);
+    Check("invalid barcode reported", BarcodeFinding() is { IsEnabled: true } && designer.ErrorFindingCount > 0, true);
+    Check("failed preview keeps error count", designer.PreflightSummary.StartsWith("Preview failed") &&
+        designer.PreflightSummary.Contains("error"), true);
+    designer.NotifyDocumentEdited();
+    Pump(400);
+    Check("unchanged failure stays visible", designer.PreflightSummary.StartsWith("Preview failed"), true);
+    BarcodeFinding()?.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+    Pump(150);
+    Check("one click opens affected properties", diagnosticTabs.SelectedIndex == 0 && designer.SelectedElement == barcode, true);
+    var canvas = view.GetVisualDescendants().OfType<DesignerCanvas>().Single();
+    double zoom = canvas.GetZoom();
+    if (designer.SelectionProperties is BarcodePropertiesViewModel editor)
+        editor.Data = "4006381333931";
+    Pump(500);
+    Check("repair clears error", designer.ErrorFindingCount == 0 && designer.Underlay is not null, true);
+    Check("repair retains editor and zoom", diagnosticTabs.SelectedIndex == 0 && designer.SelectedElement == barcode && canvas.GetZoom() == zoom, true);
+    Check("valid preview", designer.PreflightSummary, "Preflight OK");
+    designer.ShutDown();
     window.Close();
     return disagreed.Count == 0 ? 0 : 1;
 }

@@ -6,6 +6,9 @@ User-visible changes on `main` since `v0.3.0`, updated through 2026-12-16.
 
 ### Designer UI
 
+- Clicking a Preflight issue linked to a field opens its properties and zooms
+  to the selection. Preflight now distinguishes empty, pending and failed
+  previews from a successful check.
 - Switching labels clears the Designer CSV unless you pin it in Data. The tab
   shows the active file and record. Variable rows distinguish CSV values,
   empty cells, sample values and missing samples.

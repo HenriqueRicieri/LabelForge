@@ -440,11 +440,12 @@
                                 </ItemsControl>
                             </StackPanel>
                             <TextBlock Text="{loc:T Preflight.NoIssues}"
-                                       IsVisible="{Binding !HasFindings}" TextWrapping="Wrap" Opacity="0.65" />
+                                       IsVisible="{Binding ShowPreflightSuccess}" TextWrapping="Wrap" Opacity="0.65" />
                             <ItemsControl Name="PreflightList" ItemsSource="{Binding PreflightItems}">
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate x:DataType="vm:PreflightItemViewModel">
                                         <Button Click="OnPreflightItemClick"
+                                                IsEnabled="{Binding CanLocate}"
                                                 Tag="{Binding}"
                                                 HorizontalAlignment="Stretch"
                                                 HorizontalContentAlignment="Stretch"

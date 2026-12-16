@@ -38,7 +38,8 @@ See [docs/CODE-SIGNING.md](docs/CODE-SIGNING.md) for full verification commands 
 - Linear barcodes (Code 128, Code 39, EAN-13, UPC-A, Interleaved 2 of 5 / ITF-14 with Mod-10) with GS1-128 AI validation backed by a 541-AI generated GS1 catalog and quiet-zone checks.
 - 2D symbols: QR code (with GS1 Digital Link Sunrise 2027 builder), square and rectangular Data Matrix (with GS1 DataMatrix support), and PDF417.
 - Shapes (`^GB`, `^GE`, `^GD`), straight lines, a `Insert > Grid / Table...` layout helper, and 1-bit dithered images (embedded via `^GF` or deduplicated via `~DG`/`^XG`).
-- Clickable Preflight panel with offline ZXing barcode decode verification, live `Generated ZPL` line highlighting for selected elements, and off-UI-thread offline preview rendering.
+- Click a field issue in Preflight to zoom to the selection and open its properties. The Designer keeps your selection and zoom after a correction.
+- Offline ZXing barcode decode verification, live `Generated ZPL` line highlighting for selected elements, and background preview rendering.
 
 ![LabelForge dark theme with Preflight barcode verification and Generated ZPL](docs/images/designer-dark.png)
 *Dark theme showing offline ZXing barcode decode verification in the Preflight panel alongside live Generated ZPL.*

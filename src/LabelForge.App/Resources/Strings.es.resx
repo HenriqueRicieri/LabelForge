@@ -1431,8 +1431,17 @@
   <data name="Preflight.Info" xml:space="preserve">
     <value>{0} info</value>
   </data>
+  <data name="Preflight.Empty" xml:space="preserve">
+    <value>Vista previa vacía</value>
+  </data>
+  <data name="Preflight.Checking" xml:space="preserve">
+    <value>Comprobando vista previa...</value>
+  </data>
+  <data name="Preflight.Failed" xml:space="preserve">
+    <value>Error de vista previa</value>
+  </data>
   <data name="Preflight.Item.Tip" xml:space="preserve">
-    <value>Selecciona el elemento afectado en el lienzo</value>
+    <value>Abrir propiedades de la selección afectada</value>
   </data>
   <data name="Preflight.NoIssues" xml:space="preserve">
     <value>No se encontraron problemas. Todas las comprobaciones pasaron.</value>

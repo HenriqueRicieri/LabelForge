@@ -16,8 +16,9 @@ The split workspace on `main` remembers panel preferences. Both layouts now link
 multi-selection across Elements, Properties and generated ZPL. Both use the same
 property editors for all ten element types. Guide snapping and distribution
 have been verified with rotated text and mixed ZPL anchors. Data now identifies
-the active preview file and record. Next, link diagnostics to the affected
-field and keep the editing context after a repair.
+the active preview file and record. Preflight opens the affected properties
+and keeps the selection and zoom after a repair. Next, keep previews and
+exports consistent during rapid edits.
 Native mixed-DPI testing remains open before wider rollout.
 
 ## Completed release-prep milestones
