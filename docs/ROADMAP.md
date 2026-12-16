@@ -13,8 +13,9 @@ Scope decisions already taken:
 ## Experimental Designer
 
 The split workspace on `main` remembers panel preferences. Both layouts now link
-multi-selection across Elements, Properties and generated ZPL. Next, verify
-the text and symbol editors before changing the remaining property panels.
+multi-selection across Elements, Properties and generated ZPL. Both use the same
+property editors for all ten element types. Next, verify guide placement and
+distribution against rotated bounds and both ZPL anchor types.
 Native mixed-DPI testing remains open before wider rollout.
 
 ## Completed release-prep milestones

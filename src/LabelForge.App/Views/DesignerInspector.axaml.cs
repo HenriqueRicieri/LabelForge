@@ -1,11 +1,26 @@
 using Avalonia.Controls;
 using Avalonia.Interactivity;
+using LabelForge.App.ViewModels;
 
 namespace LabelForge.App.Views;
 
 public partial class DesignerInspector : UserControl
 {
-    public DesignerInspector() => InitializeComponent();
+    public DesignerInspector()
+    {
+        InitializeComponent();
+        PropertiesContent.PropertyChanged += (_, change) =>
+        {
+            if (change.Property != ContentControl.ContentProperty) return;
+
+            // Undo rebuilds the editor for the same field. Keep its reading position.
+            if (change.OldValue is ElementPropertiesViewModel previous &&
+                change.NewValue is ElementPropertiesViewModel current &&
+                previous.ElementId == current.ElementId) return;
+
+            PropertiesScroll.ScrollToHome();
+        };
+    }
 
     internal DesignerView Host { private get; set; } = null!;
 

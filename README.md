@@ -49,6 +49,7 @@ See [docs/CODE-SIGNING.md](docs/CODE-SIGNING.md) for full verification commands 
 - One-click switching between `Open in Viewer` and `Edit in Designer`, plus `File > Import ZPL` and graphics extraction from existing ZPL files.
 - On `main`, Ctrl-click rows in Elements to toggle objects or Shift-click for a range. Click a field in Generated ZPL or press Enter at the caret to select it. Hold Ctrl to add or remove the field and its group. F2 opens Properties for a single selection. Esc clears the Elements search without clearing the selection.
 - On `main`, set `LABELFORGE_HYBRID=1` before launch to try the split Designer. Use View to stack the panels. The app remembers panel preferences on normal exit. Launch without the variable for the default classic layout.
+- In both layouts on `main`, selecting another element brings its name into view in Properties. Undo keeps your place when you stay on the same element.
 - Built-in local TCP 9100 Virtual Zebra printer (`~HS`/`~HI` capture list) for inspecting raw print jobs from ERPs or Windows RAW queues without forwarding anything over the network.
 
 ![LabelForge offline ZPL viewer with syntax highlighting and CSV preview](docs/images/viewer.png)

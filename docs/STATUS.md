@@ -1,5 +1,11 @@
 # Project status
 
+On 2026-12-16, the classic and split Designers each passed 62 headless property
+checks at 1024x640. The checks cover a numeric edit and undo for each of the ten
+element types, appearance controls, scrolling and a mixed group with one locked
+member. Native Windows captures at 100% showed the newly selected text field's
+name in the split inspector at 1024x640 and maximized.
+
 On 2026-12-15, the opt-in split Designer passed 58 headless checks including
 multi-selection, generated field navigation, reopening and simulated scale
 changes at 100%, 125% and 150%. Classic layout passed 472 checks and outline

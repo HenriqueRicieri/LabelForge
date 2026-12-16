@@ -107,6 +107,7 @@ public abstract class ElementPropertiesViewModel : ObservableObject
     }
 
     protected Element Element { get; }
+    internal Guid ElementId => Element.Id;
 
     /// <summary>The document being edited, for the few editors that need something the
     /// element alone cannot answer (the density for millimetres, the marker syntax).</summary>

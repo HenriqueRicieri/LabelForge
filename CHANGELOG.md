@@ -1,10 +1,13 @@
 # Changelog
 
-User-visible changes on `main` since `v0.3.0`, updated through 2026-12-15.
+User-visible changes on `main` since `v0.3.0`, updated through 2026-12-16.
 
 ## Unreleased
 
 ### Designer UI
+
+- Selecting another element now scrolls Properties back to its name in both
+  layouts. Undoing an edit on the same element keeps your scroll position.
 
 - Elements, Properties and Generated ZPL now follow the canvas selection in both
   layouts. Ctrl-click toggles a field or group, and Shift-click selects a range
