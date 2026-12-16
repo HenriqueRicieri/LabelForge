@@ -289,6 +289,16 @@ public partial class DesignerViewModel
         _restoring = true;
         try
         {
+            if (IsCsvPinned)
+            {
+                CsvIssueRows.Clear();
+                CsvCheckSummary = string.Empty;
+            }
+            else if (HasCsvLoaded)
+            {
+                ResetCsv();
+            }
+
             Document = document;
             WidthMm = (decimal)document.WidthMm;
             HeightMm = (decimal)document.HeightMm;

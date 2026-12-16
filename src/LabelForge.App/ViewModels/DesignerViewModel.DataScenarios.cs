@@ -69,6 +69,9 @@ public partial class DesignerViewModel
 
     public bool HasSampleScenarios => SampleScenarioNames.Count > 0;
 
+    [ObservableProperty]
+    public partial bool IsCsvPinned { get; set; }
+
     public bool HasCsvLoaded => _csvTable is { Rows.Count: > 0 };
 
     public bool HasCsvCheckSummary => !string.IsNullOrEmpty(CsvCheckSummary);
@@ -128,6 +131,7 @@ public partial class DesignerViewModel
             return false;
         }
 
+        IsCsvPinned = false;
         _csvTable = table;
         _csvRecordIndex = 0;
         CsvIssueRows.Clear();
@@ -167,13 +171,19 @@ public partial class DesignerViewModel
     [RelayCommand]
     private void ClearCsv()
     {
+        ResetCsv();
+        ScheduleRender();
+    }
+
+    private void ResetCsv()
+    {
+        IsCsvPinned = false;
         _csvTable = null;
         _csvRecordIndex = -1;
         CsvIssueRows.Clear();
         CsvCheckSummary = string.Empty;
         CsvSourceName = string.Empty;
         NotifyCsvNavigationChanged();
-        ScheduleRender();
     }
 
     /// <summary>Jumps preview to a 1-based record index (for example after clicking a failing row).</summary>
@@ -317,6 +327,10 @@ public partial class DesignerViewModel
         OnPropertyChanged(nameof(CanPreviousCsvRecord));
         OnPropertyChanged(nameof(CanNextCsvRecord));
         OnPropertyChanged(nameof(ActiveCsvValues));
+        foreach (var variable in Variables)
+        {
+            variable.SetCsvValues(ActiveCsvValues);
+        }
         RefreshReadout();
         CanvasRevision++;
     }

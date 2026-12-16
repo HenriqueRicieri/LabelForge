@@ -139,6 +139,7 @@ public sealed class VariableSampleViewModel : ObservableObject
             }
 
             OnPropertyChanged();
+            OnPropertyChanged(nameof(PreviewValue));
             _edited($"sample:{Name}");
         }
     }
@@ -211,12 +212,24 @@ public sealed class VariableSampleViewModel : ObservableObject
         }
     }
 
-    /// <summary>What this variable will print, so the choice can be checked without
-    /// hunting for the field on the canvas.</summary>
+    private IReadOnlyDictionary<string, string>? _csvValues;
+
+    internal void SetCsvValues(IReadOnlyDictionary<string, string>? values)
+    {
+        _csvValues = values;
+        OnPropertyChanged(nameof(PreviewValue));
+    }
+
+    /// <summary>Shows the preview source, including overrides that do not affect printing.</summary>
     public string PreviewValue
     {
         get
         {
+            if (VariableValues.FromCsv(_document, Name, _csvValues) is { } value)
+            {
+                return value.Length == 0 ? Localizer.T("Data.EmptyCsv") : Localizer.F("Data.FromCsv", value);
+            }
+
             VariableDefinition definition = Current;
             if (Kind == VariableKind.Counter)
             {
@@ -231,7 +244,9 @@ public sealed class VariableSampleViewModel : ObservableObject
                     : Localizer.F("Var.UnrecognizedFormat", definition.FormatClock(DateTime.Now));
             }
 
-            return string.Empty;
+            return VariableValues.ForPreview(_document, Name, DateTime.Now) is { } sample
+                ? Localizer.F("Data.FromSample", sample)
+                : Localizer.T("Data.MissingValue");
         }
     }
 

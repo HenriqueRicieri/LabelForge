@@ -15,8 +15,9 @@ Scope decisions already taken:
 The split workspace on `main` remembers panel preferences. Both layouts now link
 multi-selection across Elements, Properties and generated ZPL. Both use the same
 property editors for all ten element types. Guide snapping and distribution
-have been verified with rotated text and mixed ZPL anchors. Next, clarify
-which data file and record supply the preview when switching templates.
+have been verified with rotated text and mixed ZPL anchors. Data now identifies
+the active preview file and record. Next, link diagnostics to the affected
+field and keep the editing context after a repair.
 Native mixed-DPI testing remains open before wider rollout.
 
 ## Completed release-prep milestones

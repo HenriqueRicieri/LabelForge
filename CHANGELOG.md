@@ -6,6 +6,10 @@ User-visible changes on `main` since `v0.3.0`, updated through 2026-12-16.
 
 ### Designer UI
 
+- Switching labels clears the Designer CSV unless you pin it in Data. The tab
+  shows the active file and record. Variable rows distinguish CSV values,
+  empty cells, sample values and missing samples.
+
 - Horizontal and vertical distribution now require three movable items.
   A group counts once and stays fixed if any member is locked.
 

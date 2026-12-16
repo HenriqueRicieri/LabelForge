@@ -34,32 +34,9 @@ public static class VariableValues
         DateTime now,
         IReadOnlyDictionary<string, string>? csvPreviewValues = null)
     {
-        if (csvPreviewValues is not null)
+        if (FromCsv(document, innerExpression, csvPreviewValues) is { } value)
         {
-            if (TemplateScanner.IsFunctionCall(innerExpression, document.Markers))
-            {
-                string callKey = TemplateScanner.FunctionCallKey(innerExpression, document.Markers);
-                if (csvPreviewValues.TryGetValue(callKey, out string? suppliedCall) && suppliedCall is not null)
-                {
-                    return suppliedCall;
-                }
-
-                string shortName = TemplateScanner.FunctionCallShortName(innerExpression, document.Markers);
-                if (shortName.Length > 0 &&
-                    csvPreviewValues.TryGetValue(shortName, out string? suppliedShort) &&
-                    suppliedShort is not null)
-                {
-                    return suppliedShort;
-                }
-            }
-            else
-            {
-                string csvName = document.Markers.NameOf(innerExpression);
-                if (csvPreviewValues.TryGetValue(csvName, out string? supplied) && supplied is not null)
-                {
-                    return supplied;
-                }
-            }
+            return value;
         }
 
         VariableDefinition? definition = Find(document, innerExpression);
@@ -96,6 +73,40 @@ public static class VariableValues
         return document.SampleValues.TryGetValue(name, out string? sample) && sample.Length > 0
             ? sample
             : null;
+    }
+
+    public static string? FromCsv(LabelDocument document, string innerExpression,
+        IReadOnlyDictionary<string, string>? csvPreviewValues)
+    {
+        if (csvPreviewValues is not null)
+        {
+            if (TemplateScanner.IsFunctionCall(innerExpression, document.Markers))
+            {
+                string callKey = TemplateScanner.FunctionCallKey(innerExpression, document.Markers);
+                if (csvPreviewValues.TryGetValue(callKey, out string? suppliedCall) && suppliedCall is not null)
+                {
+                    return suppliedCall;
+                }
+
+                string shortName = TemplateScanner.FunctionCallShortName(innerExpression, document.Markers);
+                if (shortName.Length > 0 &&
+                    csvPreviewValues.TryGetValue(shortName, out string? suppliedShort) &&
+                    suppliedShort is not null)
+                {
+                    return suppliedShort;
+                }
+            }
+            else
+            {
+                string csvName = document.Markers.NameOf(innerExpression);
+                if (csvPreviewValues.TryGetValue(csvName, out string? supplied) && supplied is not null)
+                {
+                    return supplied;
+                }
+            }
+        }
+
+        return null;
     }
 
     /// <summary>True when the document expands any variable itself, which is what makes

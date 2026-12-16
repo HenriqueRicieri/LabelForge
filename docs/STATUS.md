@@ -1,5 +1,9 @@
 # Project status
 
+On 2026-12-16, classic and split Designer each passed 15 data context checks.
+Switching labels with identical keys clears the CSV by default. Pinning keeps
+the current record and discards validation results from the previous label.
+
 On 2026-12-16, both Designer layouts passed 35 spacing checks each. A rotated
 `^FT` text block snapped to a guide at 250 dots. Distribution between two `^FO`
 boxes left gaps of 80 dots horizontally and 150 vertically. Undo and project

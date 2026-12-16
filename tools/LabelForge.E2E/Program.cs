@@ -54,7 +54,7 @@ if (args.Contains("dark"))
 // Media presets, field catalogs and crash snapshots all live per machine. Point every
 // one of them at scratch locations, so a harness run never touches what the person using
 // the app has saved.
-string scratchRoot = args.FirstOrDefault() is "hybrid" or "properties" or "ui-layout" or "recovery-ui" or "canvas-display" or "menu-options" or "quiet-zone-frames" or "outline-reorder" or "canvas-paint" or "gesture-layers" or "marquee-selection" or "clipboard" or "selection-scale" or "transform-gestures" or "spacing" or "printer-status" or "viewer-size" or "viewer-compare" or "viewer-layout" or "cm-units" or "unsaved-changes" or "start-screen" or "updates" or "audit" or "ai-bridge" or "localization"
+string scratchRoot = args.FirstOrDefault() is "hybrid" or "properties" or "ui-layout" or "recovery-ui" or "canvas-display" or "menu-options" or "quiet-zone-frames" or "outline-reorder" or "canvas-paint" or "gesture-layers" or "marquee-selection" or "clipboard" or "selection-scale" or "transform-gestures" or "data-context" or "spacing" or "printer-status" or "viewer-size" or "viewer-compare" or "viewer-layout" or "cm-units" or "unsaved-changes" or "start-screen" or "updates" or "audit" or "ai-bridge" or "localization"
     ? Path.Combine(AppContext.BaseDirectory, args[0] + "-scratch")
     : AppContext.BaseDirectory;
 Directory.CreateDirectory(scratchRoot);
@@ -128,6 +128,55 @@ if (args.FirstOrDefault() == "properties" || args is ["hybrid", "properties", ..
     return disagreed.Count == 0 ? 0 : 1;
 }
 
+if (args.FirstOrDefault() == "data-context" || args is ["hybrid", "data-context", ..])
+{
+    var designer = vm.Designer;
+    static LabelForge.Core.Model.LabelDocument DataLabel(string sample)
+    {
+        var label = new LabelForge.Core.Model.LabelDocument();
+        label.Elements.Add(new LabelForge.Core.Model.TextElement { Text = "##SKU## ##LOT## ##DATE##" });
+        label.SampleValues["LOT"] = sample;
+        return label;
+    }
+
+    designer.LoadDocument(DataLabel("A"), null);
+    Check("CSV attaches to first label", designer.LoadCsvText("SKU\n100\n200", "orders.csv"), true);
+    designer.JumpToCsvRecord(2);
+    designer.LoadDocument(DataLabel("B"), null);
+    Check("same keys in another label detach CSV", !designer.HasCsvLoaded && designer.ActiveCsvValues is null, true);
+    string Preview(string name) => designer.Variables.Single(v => v.Name == name).PreviewValue;
+    Check("new label supplies its own sample", Preview("LOT"), "Sample · B");
+    Check("missing sample is identified", Preview("DATE"), "No sample");
+    designer.LoadCsvText("SKU,DATE\n100,one\n200,", "orders.csv");
+    var inspector = window.FindControl<DesignerView>("DesignerPane")!.InspectorPane;
+    inspector.FindControl<TabControl>("InspectorTabs")!.SelectedIndex = 2;
+    Pump(100);
+    var pin = inspector.FindControl<CheckBox>("PinCsvCheck")!;
+    pin.IsChecked = true;
+    Check("data tab pins the current CSV", designer.IsCsvPinned, true);
+    designer.NextCsvRecordCommand.Execute(null);
+    Check("record updates the variable preview", Preview("SKU"), "CSV · 200");
+    Check("empty cell differs from missing sample", Preview("DATE"), "CSV · Empty cell");
+    designer.CheckAllCsvRowsCommand.Execute(null);
+    Check("batch results available before switching", designer.HasCsvCheckSummary, true);
+    designer.LoadDocument(DataLabel("C"), null);
+    Check("pinned CSV keeps filename and record", (designer.CsvSourceName, designer.CsvRecordLabel), ("orders.csv", "Record 2 / 2"));
+    Check("pinned CSV uses new label fallback", Preview("LOT"), "Sample · C");
+    Check("previous batch results cleared", !designer.HasCsvCheckSummary && designer.CsvIssueRows.Count == 0, true);
+    designer.Variables.Single(v => v.Name == "LOT").Sample = "edited";
+    Check("sample updates immediately", Preview("LOT"), "Sample · edited");
+    designer.UndoCommand.Execute(null);
+    Check("undo preserves CSV", designer.IsCsvPinned && Preview("SKU") == "CSV · 200", true);
+    designer.LoadCsvText("SKU\n300", "other.csv");
+    Check("replacement starts unpinned", pin.IsChecked == false && !designer.IsCsvPinned && Preview("SKU") == "CSV · 300", true);
+    designer.IsCsvPinned = true;
+    designer.ClearCsvCommand.Execute(null);
+    Check("clear removes pin and record", !designer.IsCsvPinned && Preview("SKU") == "No sample", true);
+    Console.WriteLine($"{graded} data context checks graded, {disagreed.Count} disagreed");
+    vm.Designer.ShutDown();
+    window.Close();
+    return disagreed.Count == 0 ? 0 : 1;
+}
 if (args.FirstOrDefault() == "spacing" || args is ["hybrid", "spacing", ..])
 {
     SpacingChecks.Run(window, vm.Designer, (label, held) => Check(label, held, true));

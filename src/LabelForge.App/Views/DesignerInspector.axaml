@@ -154,6 +154,64 @@
                 <TabItem Header="{loc:T Inspector.Tab.Data}">
                     <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                         <StackPanel Spacing="12" Margin="12">
+                            <StackPanel Spacing="4">
+                                <TextBlock Text="{loc:T Data.PreviewSource}" FontWeight="SemiBold" />
+                                <TextBlock Text="{loc:T Data.LabelValues}" IsVisible="{Binding !HasCsvLoaded}" FontSize="12" />
+                                <StackPanel IsVisible="{Binding HasCsvLoaded}" Spacing="2">
+                                    <TextBlock Text="{Binding CsvSourceName}" ToolTip.Tip="{Binding CsvSourceName}"
+                                               TextTrimming="CharacterEllipsis" FontSize="12" />
+                                    <TextBlock Text="{Binding CsvRecordLabel}" FontSize="12" />
+                                </StackPanel>
+                                <Expander Header="{loc:T Data.CsvPreview}" IsExpanded="False" Margin="0,4,0,0" Padding="6" HorizontalAlignment="Stretch">
+                                    <StackPanel Spacing="6">
+                                        <TextBlock Text="{loc:T Data.CsvPreview.Desc}"
+                                                   TextWrapping="Wrap" FontSize="11" Opacity="0.65" />
+                                        <WrapPanel Orientation="Horizontal">
+                                            <Button Content="{loc:T Data.LoadCsv}" Click="OnLoadCsvClick" Padding="10,4" FontSize="12" Margin="0,0,6,4" />
+                                            <Button Content="{loc:T Data.ExportTemplate}" Click="OnExportTemplateCsvClick" Padding="10,4" FontSize="12" Margin="0,0,6,4"
+                                                    ToolTip.Tip="{loc:T Data.ExportTemplate.Tip}" />
+                                            <Button Content="{loc:T Common.Clear}" Command="{Binding ClearCsvCommand}" IsVisible="{Binding HasCsvLoaded}" Padding="8,4" FontSize="12" Margin="0,0,0,4" />
+                                        </WrapPanel>
+                                        <StackPanel IsVisible="{Binding HasCsvLoaded}" Spacing="6">
+                                            <CheckBox Name="PinCsvCheck" IsChecked="{Binding IsCsvPinned, Mode=TwoWay}">
+                                                <TextBlock Text="{loc:T Data.PinCsv}" TextWrapping="Wrap" FontSize="12" />
+                                            </CheckBox>
+                                            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="6">
+                                                <Button Grid.Column="0" Content="{loc:T Common.Prev}" Command="{Binding PreviousCsvRecordCommand}"
+                                                        IsEnabled="{Binding CanPreviousCsvRecord}" Padding="8,3" FontSize="12" />
+                                                <TextBlock Grid.Column="1" Text="{Binding CsvRecordLabel}"
+                                                           HorizontalAlignment="Center" VerticalAlignment="Center" FontSize="12" FontWeight="SemiBold" />
+                                                <Button Grid.Column="2" Content="{loc:T Common.Next}" Command="{Binding NextCsvRecordCommand}"
+                                                        IsEnabled="{Binding CanNextCsvRecord}" Padding="8,3" FontSize="12" />
+                                            </Grid>
+                                            <Button Content="{loc:T Data.CheckAllRows}" Command="{Binding CheckAllCsvRowsCommand}"
+                                                    HorizontalAlignment="Left" Padding="10,4" FontSize="12" />
+                                            <TextBlock Text="{Binding CsvCheckSummary}" IsVisible="{Binding HasCsvCheckSummary}"
+                                                       TextWrapping="Wrap" FontSize="11" FontWeight="SemiBold" />
+                                            <ItemsControl ItemsSource="{Binding CsvIssueRows}">
+                                                <ItemsControl.ItemTemplate>
+                                                    <DataTemplate x:DataType="vm:CsvIssueRowViewModel">
+                                                        <Button Click="OnCsvIssueRowClick" Tag="{Binding}"
+                                                                HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
+                                                                Padding="6,4" Margin="0,0,0,4">
+                                                            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="6">
+                                                                <Border Grid.Column="0" Background="{Binding BadgeBackground}"
+                                                                        CornerRadius="3" Padding="4,1" VerticalAlignment="Top">
+                                                                    <TextBlock Text="{Binding SeverityBadge}" Foreground="White" FontSize="10" FontWeight="SemiBold" />
+                                                                </Border>
+                                                                <StackPanel Grid.Column="1" Spacing="1">
+                                                                    <TextBlock Text="{Binding Header}" FontWeight="SemiBold" FontSize="11" />
+                                                                    <TextBlock Text="{Binding Summary}" TextWrapping="Wrap" FontSize="11" Opacity="0.8" />
+                                                                </StackPanel>
+                                                            </Grid>
+                                                        </Button>
+                                                    </DataTemplate>
+                                                </ItemsControl.ItemTemplate>
+                                            </ItemsControl>
+                                        </StackPanel>
+                                    </StackPanel>
+                                </Expander>
+                            </StackPanel>
                 <StackPanel Spacing="4">
                     <DockPanel>
                         <TextBlock Text="{loc:T Data.Fields}" FontWeight="SemiBold" VerticalAlignment="Center" />
@@ -264,7 +322,7 @@
                                     <Expander.Header>
                                         <StackPanel>
                                             <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
-                                            <TextBlock Text="{Binding PreviewValue}" FontSize="11" Opacity="0.65" TextTrimming="CharacterEllipsis" />
+                                            <TextBlock Text="{Binding PreviewValue}" ToolTip.Tip="{Binding PreviewValue}" FontSize="11" Opacity="0.65" TextTrimming="CharacterEllipsis" />
                                         </StackPanel>
                                     </Expander.Header>
                                     <StackPanel Spacing="6">
@@ -341,54 +399,6 @@
                                             <Button Content="{loc:T Common.Apply}" Command="{Binding ApplySampleScenarioCommand}" Padding="10,4" FontSize="12" />
                                             <Button Content="{loc:T Common.Delete}" Command="{Binding DeleteSampleScenarioCommand}" Padding="8,4" FontSize="12" />
                                         </StackPanel>
-                                    </StackPanel>
-                                </StackPanel>
-                            </Expander>
-
-                            <Expander Header="{loc:T Data.CsvPreview}" IsExpanded="False" Margin="0,4,0,0" Padding="6" HorizontalAlignment="Stretch">
-                                <StackPanel Spacing="6">
-                                    <TextBlock Text="{loc:T Data.CsvPreview.Desc}"
-                                               TextWrapping="Wrap" FontSize="11" Opacity="0.65" />
-                                    <WrapPanel Orientation="Horizontal">
-                                        <Button Content="{loc:T Data.LoadCsv}" Click="OnLoadCsvClick" Padding="10,4" FontSize="12" Margin="0,0,6,4" />
-                                        <Button Content="{loc:T Data.ExportTemplate}" Click="OnExportTemplateCsvClick" Padding="10,4" FontSize="12" Margin="0,0,6,4"
-                                                ToolTip.Tip="{loc:T Data.ExportTemplate.Tip}" />
-                                        <Button Content="{loc:T Common.Clear}" Command="{Binding ClearCsvCommand}" IsVisible="{Binding HasCsvLoaded}" Padding="8,4" FontSize="12" Margin="0,0,0,4" />
-                                    </WrapPanel>
-                                    <StackPanel IsVisible="{Binding HasCsvLoaded}" Spacing="6">
-                                        <TextBlock Text="{Binding CsvSourceName}" FontSize="11" Opacity="0.7" TextTrimming="CharacterEllipsis" />
-                                        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="6">
-                                            <Button Grid.Column="0" Content="{loc:T Common.Prev}" Command="{Binding PreviousCsvRecordCommand}"
-                                                    IsEnabled="{Binding CanPreviousCsvRecord}" Padding="8,3" FontSize="12" />
-                                            <TextBlock Grid.Column="1" Text="{Binding CsvRecordLabel}"
-                                                       HorizontalAlignment="Center" VerticalAlignment="Center" FontSize="12" FontWeight="SemiBold" />
-                                            <Button Grid.Column="2" Content="{loc:T Common.Next}" Command="{Binding NextCsvRecordCommand}"
-                                                    IsEnabled="{Binding CanNextCsvRecord}" Padding="8,3" FontSize="12" />
-                                        </Grid>
-                                        <Button Content="{loc:T Data.CheckAllRows}" Command="{Binding CheckAllCsvRowsCommand}"
-                                                HorizontalAlignment="Left" Padding="10,4" FontSize="12" />
-                                        <TextBlock Text="{Binding CsvCheckSummary}" IsVisible="{Binding HasCsvCheckSummary}"
-                                                   TextWrapping="Wrap" FontSize="11" FontWeight="SemiBold" />
-                                        <ItemsControl ItemsSource="{Binding CsvIssueRows}">
-                                            <ItemsControl.ItemTemplate>
-                                                <DataTemplate x:DataType="vm:CsvIssueRowViewModel">
-                                                    <Button Click="OnCsvIssueRowClick" Tag="{Binding}"
-                                                            HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
-                                                            Padding="6,4" Margin="0,0,0,4">
-                                                        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="6">
-                                                            <Border Grid.Column="0" Background="{Binding BadgeBackground}"
-                                                                    CornerRadius="3" Padding="4,1" VerticalAlignment="Top">
-                                                                <TextBlock Text="{Binding SeverityBadge}" Foreground="White" FontSize="10" FontWeight="SemiBold" />
-                                                            </Border>
-                                                            <StackPanel Grid.Column="1" Spacing="1">
-                                                                <TextBlock Text="{Binding Header}" FontWeight="SemiBold" FontSize="11" />
-                                                                <TextBlock Text="{Binding Summary}" TextWrapping="Wrap" FontSize="11" Opacity="0.8" />
-                                                            </StackPanel>
-                                                        </Grid>
-                                                    </Button>
-                                                </DataTemplate>
-                                            </ItemsControl.ItemTemplate>
-                                        </ItemsControl>
                                     </StackPanel>
                                 </StackPanel>
                             </Expander>

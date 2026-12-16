@@ -523,7 +523,9 @@ public partial class DesignerViewModel
         Variables.Clear();
         foreach (string name in names)
         {
-            Variables.Add(new VariableSampleViewModel(name, Document, OnVariableEdited));
+            var variable = new VariableSampleViewModel(name, Document, OnVariableEdited);
+            variable.SetCsvValues(ActiveCsvValues);
+            Variables.Add(variable);
         }
 
         OnPropertyChanged(nameof(HasVariables));

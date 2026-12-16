@@ -3036,4 +3036,25 @@
   <data name="Zpl.GeneratedHeader" xml:space="preserve">
     <value>ZPL gerado</value>
   </data>
+  <data name="Data.PreviewSource" xml:space="preserve">
+    <value>Origem da prévia</value>
+  </data>
+  <data name="Data.LabelValues" xml:space="preserve">
+    <value>Valores da etiqueta</value>
+  </data>
+  <data name="Data.PinCsv" xml:space="preserve">
+    <value>Manter este CSV ao trocar de etiqueta</value>
+  </data>
+  <data name="Data.FromCsv" xml:space="preserve">
+    <value>CSV · {0}</value>
+  </data>
+  <data name="Data.EmptyCsv" xml:space="preserve">
+    <value>CSV · Célula vazia</value>
+  </data>
+  <data name="Data.FromSample" xml:space="preserve">
+    <value>Exemplo · {0}</value>
+  </data>
+  <data name="Data.MissingValue" xml:space="preserve">
+    <value>Sem exemplo</value>
+  </data>
 </root>
