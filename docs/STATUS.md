@@ -1,7 +1,9 @@
 # Project status
 
 As of 2026-12-26 the five [corrections on main](#corrections-on-main) are
-available from source. The published Windows package still needs the
+available from source and passed a
+[local Windows package rehearsal](#windows-package-rehearsal-on-2026-12-26).
+The published Windows package still needs the
 [precautions below](#known-issues-and-precautions). See the
 [roadmap](ROADMAP.md#release-checks) for release checks.
 
@@ -82,6 +84,40 @@ For current source behavior see [corrections on main](#corrections-on-main).
 | Viewer PDF | Changing dimensions during export can combine the original raster with the new page size. | Wait for completion before editing and check the PDF page size. |
 
 ## Verification
+
+### Windows package rehearsal on 2026-12-26
+
+The unsigned local build `0.10.1-qa.ee92717` came from a clean checkout of
+[`ee92717`](https://github.com/HenriqueRicieri/LabelForge/commit/ee92717df467ab76c9592c692407f77489f8c9c7).
+[All 12 CI jobs](https://github.com/HenriqueRicieri/LabelForge/actions/runs/51955418435)
+passed on that commit. This rehearsal preceded the change that makes
+[packaging](../.github/workflows/release.yml) depend on the full CI matrix.
+It produced no GitHub Release.
+
+- Both archives matched the same 267 application and runtime files from
+  the Windows publish directory. The feed matched the full package and
+  Setup contained that package byte for byte.
+- The extracted CLI passed the six file collision and three valid output
+  cases. All nine Code 128 exports matched the decoded test outputs both
+  in files and on stdout.
+- Five prefilled jobs went to a local TCP receiver via the CLI, Viewer
+  and reopened Viewer history. The receiver saw the original bytes on
+  all 15 sends. All ten Viewer history entries matched.
+- Setup was inspected without running it. Installation, update, rollback,
+  physical printing and the upstream encoding check remain open. The
+  [Velopack helper provenance review](DEVELOPMENT.md#windows-packaging)
+  also remains open.
+
+<details>
+<summary>SHA-256 for this local build only</summary>
+
+```text
+3ec953c5a6d658908a5753e12910f117cb46f6ec79be48fc0da6506cd26c3239  LabelForge-win-Setup.exe
+234e54febc7afd97e3544c4a37e5dd9ddaa77668bcdfc564a44b52c4170273d6  LabelForge-win-Portable.zip
+f0e1e8e6de3452feb061c635111f1ba60d0486cce9c0fc9acdc3d15f893401e9  LabelForge-0.10.1-qa.ee92717-full.nupkg
+```
+
+</details>
 
 ### Corrections on 2026-12-26
 

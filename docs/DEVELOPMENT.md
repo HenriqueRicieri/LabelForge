@@ -108,11 +108,15 @@ to move Elements back to the inspector. Use `hybrid` by itself or before `data-c
 or `diagnostics` to exercise the split layout in the harness. Additional
 focused modes include `localization`, `print-jobs` and `unsaved-changes`.
 
-CI runs eleven UI jobs alongside build-and-test. The recovery contrast checks are
-included in ui-layout; recovery-ui runs just those six checks. The workflow runs on pushes
-to `main` and PRs targeting `main`; failed UI logs/screenshots are kept for seven days.
-Focused clipboard, selection, spacing, printer-status and canvas modes also exist;
-see `Program.cs`.
+CI runs eleven UI jobs alongside build-and-test. The workspace job runs
+`ui-layout`, data context and diagnostics in both layouts, then localization.
+`ui-layout` includes the six checks available separately as `recovery-ui`.
+Both Designer jobs include printer status and unsaved changes. The harness
+also supports the focused commands listed in `Program.cs`.
+
+Pushes and pull requests to `main` run the matrix. The release workflow calls
+the same matrix on its own commit before packaging. Failed UI runs retain
+the transcript and screenshots for seven days.
 
 Check the process exit code and graded summary. A leftover PNG is not evidence of a
 pass. Only assertions routed through grading helpers affect the summary. Compare
@@ -229,7 +233,10 @@ once per 24 hours when `Help > Check for updates on startup` is enabled.
 development builds skip the update service. The app asks before restarting
 and checks for unsaved work. The harness uses a fake source (`UpdateChecks`).
 
-A `v*` tag triggers the [release workflow](../.github/workflows/release.yml).
-Manual runs on a branch build a candidate without publishing it. Keep the
-Velopack feed and matching packages from the same build together on the
-release. Verify update detection from an installed copy of the previous version.
+The [release workflow](../.github/workflows/release.yml) waits for
+[CI](../.github/workflows/ci.yml) to pass on the selected commit. A manual
+run on a branch or tag builds an unsigned candidate using the supplied
+version or the app project version. Only a push of a `v*` tag requests
+signing when configured and publishes a GitHub Release. Keep the Velopack
+feed and matching packages from the same build together on the release.
+Verify update detection from an installed copy of the previous version.

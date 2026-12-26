@@ -1,6 +1,7 @@
 name: CI
 
 on:
+  workflow_call:
   push:
     branches: [main]
   pull_request:
@@ -71,7 +72,13 @@ jobs:
           - scenario: designer-dark
             arguments: designer dark synthetic
           - scenario: workspace-layout
-            arguments: ui-layout
+            arguments: |
+              ui-layout
+              data-context
+              diagnostics
+              hybrid data-context
+              hybrid diagnostics
+              localization
           - scenario: transform-gestures
             arguments: transform-gestures
           - scenario: cm-units
@@ -103,9 +110,15 @@ jobs:
 
       - name: Run UI regression
         shell: pwsh
+        env:
+          SCENARIOS: ${{ matrix.arguments }}
         run: |
-          dotnet run --project tools/LabelForge.E2E --no-build --configuration Release -- ${{ matrix.arguments }} 2>&1 | Tee-Object -FilePath ui-checks.log
-          exit $LASTEXITCODE
+          foreach ($scenario in $env:SCENARIOS.Trim() -split '\r?\n') {
+            $options = $scenario.Trim() -split '\s+'
+            Write-Host "Running $scenario"
+            dotnet run --project tools/LabelForge.E2E --no-build --configuration Release -- @options 2>&1 | Tee-Object -FilePath ui-checks.log -Append
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
 
       - name: Keep failed UI diagnostics
         if: failure()

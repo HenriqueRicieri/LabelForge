@@ -149,7 +149,9 @@ Use `--project src/LabelForge.App` to launch the desktop app. The [development g
 
 The test suite covers unit behavior (unit conversion, `^FH` escaping, check digits, barcode validation, placement, snapping, alignment, distribution), golden ZPL generation, JSON round-trips, printer validation, and a corpus smoke test rendering committed synthetic ZPL fixtures (plus an optional private local corpus when present).
 
-A headless Avalonia harness under `tools/LabelForge.E2E` drives the Designer and Viewer end to end, including simulated pointer input on rulers and snap drags, and captures screenshots in both themes. CI runs `build-and-test` (Release build, unit tests, benchmark build, 25 deterministic evals, win-x64 publish with third-party notice verification, and `LabelForge.NativeQA --self-check`) alongside eleven headless UI regression jobs on pushes to `main` and pull requests. Failed UI runs retain transcripts and screenshots for seven days.
+A headless Avalonia harness under `tools/LabelForge.E2E` drives the Designer and Viewer, including pointer input on rulers and snap drags, and captures screenshots in both themes. Failed UI runs retain transcripts and screenshots for seven days.
+
+[CI](.github/workflows/ci.yml) runs the Release build, tests, benchmark build, 25 deterministic evals, Windows notice checks and the native QA self-check alongside eleven UI jobs. The matrix runs on pushes and pull requests to `main` and before [Windows packaging](.github/workflows/release.yml) on the same commit.
 
 Headless checks do not establish native display scaling or physical printer output. See [Project status](docs/STATUS.md) for the dated verification baseline.
 

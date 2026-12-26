@@ -71,25 +71,30 @@ The repository already satisfies standard open-source code signing requirements:
 
 ## How `.github/workflows/release.yml` signs releases
 
-When `SIGNPATH_ORGANIZATION_ID` and `SIGNPATH_API_TOKEN` are configured:
+Packaging depends on the full CI run for the same commit. Manual builds
+skip signing and GitHub Release publication, including runs on a tag.
+When a `v*` tag is pushed and both SignPath secrets are configured, the
+workflow follows these steps.
 
 1. `scripts/pack-windows.ps1 -SkipPack` publishes self-contained `win-x64` binaries into
    `artifacts/publish/win-x64` and verifies `THIRD-PARTY-NOTICES.md`.
 2. `LabelForge.App.exe` and `LabelForge.Mcp.exe` are zipped, uploaded via
    `actions/upload-artifact@v4`, submitted to `signpath/github-action-submit-signing-request@v3`
    (`windows-binaries`), copied back into `artifacts/publish/win-x64`, and checked with
-   `signtool verify /pa`.
+   `Get-AuthenticodeSignature`.
 3. `scripts/pack-windows.ps1 -SkipPublish` packs the already-signed binaries into
    `LabelForge-win-Setup.exe`, `LabelForge-win-Portable.zip`, and the Velopack update feed so
    installed files and `.nupkg` payloads carry valid Authenticode signatures.
-4. `LabelForge-win-Setup.exe` is uploaded via `actions/upload-artifact@v4`, submitted to
-   SignPath (`windows-installer`), verified with `signtool verify /pa`, and copied into
-   `artifacts/release-out`.
+4. `actions/upload-artifact@v7` sends `LabelForge-win-Setup.exe` as a single file
+   with `archive: false`. The [SignPath action](https://docs.signpath.io/trusted-build-systems/github)
+   uses `skip-decompress: true` for `windows-installer`. The workflow checks
+   the signature with `Get-AuthenticodeSignature` before copying the installer
+   to `artifacts/release-out`.
 5. `SHA256SUMS.txt` is computed from the final signed release artifacts before publishing the
    GitHub Release.
 
-When the SignPath secrets are absent (for example, before Foundation approval or on fork dry
-runs), the workflow logs that SignPath is not configured and completes an unsigned build cleanly.
+With no SignPath credentials the tag workflow builds unsigned artifacts.
+The signing path still needs validation with an approved signing policy.
 
 ## Manual signature verification
 

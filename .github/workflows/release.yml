@@ -15,10 +15,15 @@ permissions:
   contents: read
 
 jobs:
+  verify:
+    uses: ./.github/workflows/ci.yml
+
   pack-windows:
+    needs: verify
     runs-on: windows-latest
     timeout-minutes: 30
     permissions:
+      actions: read
       contents: write
       id-token: write
       attestations: write
@@ -35,13 +40,15 @@ jobs:
       - name: Resolve release version
         id: version
         shell: pwsh
+        env:
+          DRY_RUN_VERSION: ${{ inputs.version }}
         run: |
           $ErrorActionPreference = 'Stop'
-          if ($env:GITHUB_REF_TYPE -eq 'tag' -and $env:GITHUB_REF_NAME -like 'v*') {
+          if ($env:GITHUB_EVENT_NAME -eq 'push' -and $env:GITHUB_REF_TYPE -eq 'tag' -and $env:GITHUB_REF_NAME -like 'v*') {
             $ver = $env:GITHUB_REF_NAME.Substring(1)
             $isTag = 'true'
-          } elseif (-not [string]::IsNullOrWhiteSpace('${{ inputs.version }}')) {
-            $ver = '${{ inputs.version }}'.Trim()
+          } elseif (-not [string]::IsNullOrWhiteSpace($env:DRY_RUN_VERSION)) {
+            $ver = $env:DRY_RUN_VERSION.Trim()
             $isTag = 'false'
           } else {
             [xml]$proj = Get-Content -LiteralPath 'src/LabelForge.App/LabelForge.App.csproj'
@@ -59,18 +66,6 @@ jobs:
           "is_prerelease=$isPre" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
           Write-Host "Resolved version: $ver (tag=$isTag, prerelease=$isPre)"
 
-      - name: Restore
-        run: dotnet restore -warnaserror
-
-      - name: Build
-        run: dotnet build --no-restore --configuration Release -warnaserror
-
-      - name: Test
-        run: dotnet test --no-build --configuration Release --verbosity minimal
-
-      - name: Check native QA bootstrap and storage isolation
-        run: dotnet run --project tools/LabelForge.NativeQA --configuration Release -- --self-check
-
       - name: Install pinned Velopack CLI
         shell: pwsh
         run: |
@@ -83,6 +78,7 @@ jobs:
           $toolsDir | Out-File -FilePath $env:GITHUB_PATH -Append -Encoding utf8
 
       - name: Check SignPath code signing configuration
+        if: steps.version.outputs.is_tag == 'true'
         id: signpath
         shell: pwsh
         env:
@@ -164,11 +160,11 @@ jobs:
       - name: Upload unsigned installer for SignPath
         if: steps.signpath.outputs.enabled == 'true'
         id: upload_unsigned_installer
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
-          name: unsigned-installer-${{ steps.version.outputs.value }}
           path: artifacts/release-out/LabelForge-win-Setup.exe
           archive: false
+          if-no-files-found: error
           retention-days: 1
 
       - name: Sign Windows installer via SignPath
@@ -181,6 +177,7 @@ jobs:
           signing-policy-slug: "${{ vars.SIGNPATH_SIGNING_POLICY_SLUG || 'release-signing' }}"
           artifact-configuration-slug: "${{ vars.SIGNPATH_INSTALLER_ARTIFACT_CONFIG || 'windows-installer' }}"
           github-artifact-id: '${{ steps.upload_unsigned_installer.outputs.artifact-id }}'
+          skip-decompress: true
           wait-for-completion: true
           output-artifact-directory: 'artifacts/signed-installer'
 
