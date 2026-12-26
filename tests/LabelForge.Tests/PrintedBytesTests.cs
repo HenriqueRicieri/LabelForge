@@ -61,7 +61,7 @@ public sealed class PrintedBytesTests : IDisposable
     [InlineData("^XA^FH\\^FDJo\\C6o ##V##^FS^XZ", "São", "^XA^FH\\^FDJo\\C6o S\\C6o^FS^XZ")]
     [InlineData("^XA^FDa_b ##V##^FS^XZ", "São", "^XA^FH\\^FDa_b S\\C6o^FS^XZ")]
     [InlineData("^XA^FD##V##^FS^XZ", "1^2", "^XA^FH_^FD1_5E2^FS^XZ")]
-    [InlineData("^XA^FH_^FD##V##^FS^XZ", "S_C6o", "^XA^FH_^FDS_C6o^FS^XZ")]
+    [InlineData("^XA^FH_^FD##V##^FS^XZ", "S_C6o", "^XA^FH_^FDS_5FC6o^FS^XZ")]
     [InlineData("^XA^FD##V##^FS^FD##V##^FS##@SET_PRINTER(1)##^XZ", "plain", "^XA^FDplain^FS^FDplain^FS^XZ")]
     public void FilledValue_IsWrittenInTheCodePageThePrinterReads(string template, string value, string expected)
     {

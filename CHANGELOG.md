@@ -40,6 +40,11 @@ User-visible changes on `main` since `v0.3.0`, updated through 2026-12-25.
 - A Latin-1 file opened in Viewer or printed from the command line is sent, and
   saved, with its original bytes instead of being converted to UTF-8.
 - Accents coming from a CSV are escaped for the code page the label declares.
+- Viewer, Designer test prints and raw ZPL batches preserve literal CSV and
+  sample text in `^FH` fields. A value such as `LOTE_41` can no longer turn
+  into `LOTEA`, even when the underscore comes from the template and `41`
+  comes from the record. Use plain text for values previously entered as
+  hex escapes. Complete escapes in the template keep their meaning.
 
 ### Barcodes in existing labels
 

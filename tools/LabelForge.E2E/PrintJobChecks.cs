@@ -148,6 +148,45 @@ internal static class PrintJobChecks
             history.FindControl<Button>("ReprintButton")!.IsEnabled, false);
         history.Close();
         Pump();
+
+        CheckFieldEscapes(vm, dir, check);
+    }
+
+    private static void CheckFieldEscapes(MainViewModel vm, string dir, Action<string, object?, object?> check)
+    {
+        var viewer = vm.Viewer;
+        viewer.LoadZpl("^XA^FH_^FD##LOT##^FS^FH|^FVLOT|##TAIL##^FS^XZ");
+        viewer.LoadCsvText("LOT;TAIL\nLOTE_41;41\n");
+        const string expected = "^XA^FH_^FDLOTE_5F41^FS^FH|^FVLOT|7C41^FS^XZ";
+        check("Viewer previews literal data at both indicator boundaries", viewer.SubstituteForPreview(viewer.ZplText), expected);
+        byte[] sent = Receive(viewer.NetworkPrinter, () => ReviewAndSend(viewer));
+        check("Viewer sends literal data at both indicator boundaries", Encoding.UTF8.GetString(sent), expected);
+        string saved = Path.Combine(dir, "template.zpl");
+        Wait(viewer.SaveFileAsync(saved));
+        check("saving after a send leaves the template intact", File.ReadAllText(saved),
+            "^XA^FH_^FD##LOT##^FS^FH|^FVLOT|##TAIL##^FS^XZ");
+
+        var designer = vm.Designer;
+        vm.SelectedTab = MainViewModel.DesignerTab;
+        LabelDocument label = Label("##PRODUTO##", copies: 1);
+        label.Elements[0].FieldHexIndicator = '_';
+        label.Elements[1].FieldHexIndicator = '|';
+        string project = Path.Combine(dir, "literal.lfl");
+        File.WriteAllText(project, LabelDocumentJson.Serialize(label));
+        designer.OpenLabelFile(project);
+        designer.LoadCsvText("PRODUTO;PESO\nLOTE_41;LOTE|41\n");
+        designer.IsTestPrint = true;
+        Pump(300);
+        sent = Receive(designer.NetworkPrinter, () => designer.PrintCommand.ExecuteAsync(null));
+        string stamped = Encoding.UTF8.GetString(sent);
+        check("Designer test print protects a literal underscore", stamped.Contains("^FH_^FDLOTE_5F41^FS", StringComparison.Ordinal), true);
+        check("Designer test print protects a custom indicator", stamped.Contains("^FH|^FDLOTE|7C41^FS", StringComparison.Ordinal), true);
+        check("test print keeps the stamp", stamped.Contains("^FDTEST^FS", StringComparison.Ordinal), true);
+        PrintLogEntry entry = designer.PrintLogs.ReadEntries()[0];
+        check("the retained test job matches the receiver", designer.PrintLogs.ReadJob(entry)?.SequenceEqual(sent), true);
+        designer.IsTestPrint = false;
+        check("a normal print keeps the original indicator and marker",
+            designer.BuildPrintJob().Zpl.Contains("^FH_^FD##PRODUTO##^FS", StringComparison.Ordinal), true);
     }
 
     private static Task ReviewAndSend(ViewerViewModel viewer)
@@ -224,7 +263,7 @@ internal static class PrintJobChecks
         int before = log.ReadEntries().Count;
         check("a missing column in the second format blocks the whole send", SendsNothing(viewer), true);
         check("the warning names the missing column", viewer.PrintWarningText.Contains("CITY", StringComparison.Ordinal), true);
-        check("blocked work leaves the log unchanged", log.ReadEntries().Count, before);
+        check("blocked work leaves the log unchanged", log.ReadEntries().Count == before, true);
         check("a missing column is never filled with a sample in preview",
             viewer.SubstituteForPreview(viewer.ZplText).Contains("123456789012", StringComparison.Ordinal), false);
         viewer.LoadCsvText("LOT;CITY\nA;\nB;Park\n");

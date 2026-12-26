@@ -7,10 +7,8 @@ namespace LabelForge.Core.Templating;
 /// <summary>
 /// Fills the markers of a ZPL stream that goes to a printer or to the preview of one.
 ///
-/// It works on the generated text, as the system that fills the markers in production
-/// does, so a test shows what that system's label will be. The one difference is that a
-/// value's accents are written as ^FH escapes in the code page the printer reads: a value
-/// typed here is text, and pasted in raw it would print as other characters.
+/// Values are text. Only complete escapes already in the template are ZPL escapes.
+/// The field indicator and code page determine how to represent the inserted text.
 /// </summary>
 public static class ZplTemplateFiller
 {
@@ -46,19 +44,15 @@ public static class ZplTemplateFiller
 
                 case "FD" or "FV" when span.Command.Parameters.Contains(syntax.Open, StringComparison.Ordinal):
                     string data = span.Command.Parameters;
-                    int dataStart = span.Offset + 3;
-                    if (Escape(data, substitutor, resolve, syntax, internationalSet, indicator) is { } escaped)
+                    filled.Append(substitutor.Substitute(zpl[copied..span.Offset], resolve));
+                    var field = FillField(data, substitutor, resolve, syntax, internationalSet, indicator);
+                    if (indicator is null && field.Indicator is { } added)
                     {
-                        filled.Append(substitutor.Substitute(zpl[copied..span.Offset], resolve));
-                        if (indicator is null)
-                        {
-                            filled.Append("^FH").Append(escaped.Indicator);
-                        }
-
-                        filled.Append(zpl, span.Offset, 3).Append(escaped.Data);
-                        copied = dataStart + data.Length;
+                        filled.Append("^FH").Append(added);
                     }
 
+                    filled.Append(zpl, span.Offset, 3).Append(field.Data);
+                    copied = span.Offset + 3 + data.Length;
                     break;
             }
         }
@@ -68,8 +62,7 @@ public static class ZplTemplateFiller
             : filled.Append(substitutor.Substitute(zpl[copied..], resolve)).ToString();
     }
 
-    /// <summary>The field with its values escaped, or null when none of them needs it.</summary>
-    private static (char Indicator, string Data)? Escape(
+    private static (char? Indicator, string Data) FillField(
         string data,
         TemplateSubstitutor substitutor,
         Func<string, string?>? resolve,
@@ -78,28 +71,26 @@ public static class ZplTemplateFiller
         char? stated)
     {
         (bool IsLiteral, string Text)[] parts = TemplateScanner.Scan(data, syntax)
-            .Select(s => s.Kind == TemplateSegmentKind.Literal
-                ? (true, s.Text)
-                : (false, substitutor.Substitute(s.Text, resolve)))
+            .Select(s => (s.Kind == TemplateSegmentKind.Literal, substitutor.ResolveSegment(s, resolve)))
             .ToArray();
-        if (!parts.Any(p => !p.IsLiteral && p.Text.EnumerateRunes().Any(r => EscapeOf(r, internationalSet) is not null)))
+        if (parts.All(p => p.IsLiteral))
         {
-            return null;
+            return (stated, data);
         }
 
-        // An indicator of our own must not occur in the field, where it would start
-        // escapes nobody wrote.
-        char? indicator = stated;
-        if (indicator is null)
+        char indicator = stated ?? '_';
+        if (stated is null)
         {
             string whole = string.Concat(parts.Select(p => p.Text));
-            int free = Indicators.AsSpan().IndexOfAnyExcept(whole);
-            if (free < 0)
+            if (!parts.Any(p => !p.IsLiteral && p.Text.EnumerateRunes().Any(r => EscapeOf(r, internationalSet) is not null)))
             {
-                return null;
+                return (null, whole);
             }
 
-            indicator = Indicators[free];
+            // Prefer a free indicator. If all are taken, quote the chosen one in
+            // the original text too, since this field had no escapes before.
+            int free = Indicators.AsSpan().IndexOfAnyExcept(whole);
+            if (free >= 0) indicator = Indicators[free];
         }
 
         var sb = new StringBuilder(data.Length + 16);
@@ -107,13 +98,17 @@ public static class ZplTemplateFiller
         {
             if (isLiteral)
             {
-                sb.Append(text);
+                AppendLiteral(sb, text, indicator, stated is not null);
                 continue;
             }
 
             foreach (Rune rune in text.EnumerateRunes())
             {
-                if (EscapeOf(rune, internationalSet) is { } value)
+                if (rune.Value == indicator)
+                {
+                    sb.Append(indicator).Append(((int)indicator).ToString("X2"));
+                }
+                else if (EscapeOf(rune, internationalSet) is { } value)
                 {
                     sb.Append(indicator).Append(value.ToString("X2"));
                 }
@@ -124,7 +119,29 @@ public static class ZplTemplateFiller
             }
         }
 
-        return (indicator.Value, sb.ToString());
+        return (indicator, sb.ToString());
+    }
+
+    private static void AppendLiteral(StringBuilder sb, string text, char indicator, bool hadEscapes)
+    {
+        // Decode boundaries belong to the original literal. A trailing "_" or
+        // "_4" must never consume digits from the next value, even an empty one.
+        for (int i = 0; i < text.Length; i++)
+        {
+            if (text[i] != indicator)
+            {
+                sb.Append(text[i]);
+            }
+            else if (hadEscapes && i + 2 < text.Length && char.IsAsciiHexDigit(text[i + 1]) && char.IsAsciiHexDigit(text[i + 2]))
+            {
+                sb.Append(text, i, 3);
+                i += 2;
+            }
+            else
+            {
+                sb.Append(indicator).Append(((int)indicator).ToString("X2"));
+            }
+        }
     }
 
     /// <summary>The byte to escape <paramref name="rune"/> as, or null to send it as it is:

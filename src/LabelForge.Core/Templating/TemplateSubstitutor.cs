@@ -49,32 +49,23 @@ public sealed class TemplateSubstitutor
         var sb = new StringBuilder(zpl.Length);
         foreach (TemplateSegment segment in TemplateScanner.Scan(zpl, _syntax))
         {
-            switch (segment.Kind)
-            {
-                case TemplateSegmentKind.Literal:
-                    sb.Append(segment.Text);
-                    break;
-
-                case TemplateSegmentKind.Variable:
-                {
-                    string raw = resolve?.Invoke(segment.Inner) ?? DefaultSampleValue;
-                    sb.Append(TemplateModifier.Apply(raw, segment.Inner, _syntax));
-                    break;
-                }
-
-                case TemplateSegmentKind.FunctionCall:
-                {
-                    string? supplied = resolve?.Invoke(segment.Inner);
-                    sb.Append(supplied is not null
-                        ? TemplateModifier.Apply(supplied, segment.Inner, _syntax)
-                        : TemplateModifier.DefaultPreviewForFunctionCall(segment.Inner, _syntax));
-                    break;
-                }
-
-                // Internal directive (##@SET_PRINTER(1)##, ##@PRINT_REGION(...)##): dropped for preview.
-            }
+            sb.Append(ResolveSegment(segment, resolve));
         }
 
         return sb.ToString();
+    }
+
+    internal string ResolveSegment(TemplateSegment segment, Func<string, string?>? resolve)
+    {
+        if (segment.Kind == TemplateSegmentKind.Literal) return segment.Text;
+        if (segment.Kind == TemplateSegmentKind.Directive) return string.Empty;
+
+        string? supplied = resolve?.Invoke(segment.Inner);
+        if (supplied is null && segment.Kind == TemplateSegmentKind.FunctionCall)
+        {
+            return TemplateModifier.DefaultPreviewForFunctionCall(segment.Inner, _syntax);
+        }
+
+        return TemplateModifier.Apply(supplied ?? DefaultSampleValue, segment.Inner, _syntax);
     }
 }

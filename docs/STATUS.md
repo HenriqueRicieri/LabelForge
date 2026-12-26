@@ -28,6 +28,12 @@ since that review are available from source. The
   blocks the whole send. Changing the document, row, format or destination
   invalidates the review. Viewer and CLI report unknown quantities when
   they cannot resolve `^PQ`. Printer output still needs a physical check.
+- **Literal field data.** All nine Code 128 examples from the review
+  decoded offline to the intended values after raw ZPL batch export.
+  The equivalent `.lfl` control still passed. A local receiver verified
+  the bytes from Viewer and Designer test print with both `^FH_` and
+  `^FH|`. CSV values are plain text. Only complete hex escapes in the
+  original template are instructions.
 
 ## Changes between the release and the reviewed commit
 
