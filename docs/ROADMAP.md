@@ -19,10 +19,11 @@ existing installations.
 ## Release checks
 
 - [Windows packaging](../.github/workflows/release.yml) requires the full
-  [CI matrix](../.github/workflows/ci.yml) on the candidate commit. Test a
-  clean install, update from `v0.10.0`, recovery and rollback on an isolated
-  Windows profile. Exercise [legacy data migration](DEVELOPMENT.md#windows-packaging)
-  with and without conflicting files. Include v1 projects, a cancelled Code 128 review, a
+  [CI matrix](../.github/workflows/ci.yml) on the candidate commit, including
+  [installation and rollback](DEVELOPMENT.md#windows-installation-test) of
+  a separate unsigned build. Verify the actual release files on an isolated
+  Windows profile. Check Explorer launch, update detection, legacy migration,
+  recovery and rollback. Include v1 projects, a cancelled Code 128 review, a
   recovered copy and a v2 project that the old application must refuse.
   Record the commit, checksums, failures and remaining limitations.
   Finish the [native helper review](DEVELOPMENT.md#windows-packaging)

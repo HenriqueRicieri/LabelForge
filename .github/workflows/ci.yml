@@ -129,3 +129,38 @@ jobs:
             ui-checks.log
             tools/LabelForge.E2E/bin/Release/net10.0/**/*.png
           retention-days: 7
+
+  # Use a fresh profile and a separate, unprivileged build. A release calls
+  # this workflow before any signing or publication permissions are granted.
+  windows-install:
+    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+    runs-on: windows-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Install pinned Velopack CLI
+        shell: pwsh
+        run: |
+          $manifest = Get-Content -LiteralPath 'licenses/native-manifest.json' -Raw | ConvertFrom-Json
+          dotnet tool install --global vpk --version $manifest.tool.version
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Join-Path $HOME '.dotnet/tools' | Out-File -FilePath $env:GITHUB_PATH -Append -Encoding utf8
+
+      - name: Test Windows installation, migration, upgrade and rollback
+        shell: pwsh
+        env:
+          LF_RUNNER_ENVIRONMENT: ${{ runner.environment }}
+        run: |
+          $version = "0.10.1-qa.g$($env:GITHUB_SHA.Substring(0, 7))"
+          ./scripts/pack-windows.ps1 -Version $version -OutputDirectory artifacts/install-test
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          ./scripts/test-windows-install.ps1 -Version $version

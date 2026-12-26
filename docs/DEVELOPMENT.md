@@ -238,6 +238,29 @@ Setup shows `scripts/installer-splash.png` while it installs. It is generated fr
 the app icon by `scripts/make-installer-splash.ps1`; rerun that script after the
 icon or the name changes and commit the new image.
 
+### Windows installation test
+
+On pushes to `main` and calls from the release workflow, the `windows-install`
+job builds a separate unsigned QA package from the checked-out revision.
+Pull requests skip this job. The [test](../scripts/test-windows-install.ps1)
+requires a disposable GitHub-hosted Windows runner with an empty LabelForge
+profile. It installs and removes real software and changes per-user file
+associations. Keep it off development and production machines.
+
+The test checks a clean install, the installed versions, the `.lfl` open
+command and CLI exports using paths with spaces. It then uninstalls, installs
+`v0.10.0` and exercises the migration command with a conflict and a live
+recovery session. It applies the new full package, rolls back using the
+previous full package and uninstalls again. It checks original projects,
+settings and recovery files by SHA-256 throughout the relevant steps.
+
+When advancing the baseline, update the pinned release URL, revision and
+SHA-256 values for both the installer and full package together. Revisit
+the expected project behavior and choose a newer QA version in
+[CI](../.github/workflows/ci.yml). The job logs the QA package digests.
+Test the actual release artifacts, Explorer launch and update detection
+separately. The job supplies the package paths directly to the updater.
+
 ### Updates
 
 Installed copies check stable GitHub Releases silently at startup at most

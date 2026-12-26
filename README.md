@@ -159,6 +159,8 @@ A headless Avalonia harness under `tools/LabelForge.E2E` drives the Designer and
 
 [CI](.github/workflows/ci.yml) runs the Release build, tests, benchmark build, 25 deterministic evals, Windows notice checks and the native QA self-check alongside eleven UI jobs. The matrix runs on pushes and pull requests to `main` and before [Windows packaging](.github/workflows/release.yml) on the same commit.
 
+Pushes to `main` and release builds also test an unsigned installer on a fresh Windows runner. The [installation checks](docs/DEVELOPMENT.md#windows-installation-test) cover migration, update from `v0.10.0`, rollback and uninstall.
+
 Headless checks do not establish native display scaling or physical printer output. See [Project status](docs/STATUS.md) for the dated verification baseline.
 
 ## Security, privacy and release verification

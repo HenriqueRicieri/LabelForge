@@ -137,8 +137,17 @@ For current source behavior see [corrections on main](#corrections-on-main).
   labels with different sources and failing to write a replacement snapshot.
   Checked the review dialog in English, Brazilian Portuguese and Spanish
   on Windows, including a 1024 x 640 window.
-- Tested migration and recovery in temporary directories. This checks
-  project behavior separately from the installer and Windows shell.
+- The unsigned build `0.10.1-qa.06f4160` passed the same archive and
+  loopback checks as the [first rehearsal](#windows-package-rehearsal-on-2026-12-26),
+  plus CLI, MCP and published-reader checks for v1 and v2.
+  [All 12 CI jobs](https://github.com/HenriqueRicieri/LabelForge/actions/runs/51995059705)
+  passed. The portable ZIP had SHA-256
+  `4b7f70a8d3d21097d932289f217e9661a81453b4401a028b8645b04ef9b0be09`.
+- The [stricter migration check](https://github.com/HenriqueRicieri/LabelForge/commit/0c13dfad4fd20c2dcfae6afc9e792be346a13752)
+  followed that build. All 1,791 Release tests passed, including migration
+  and recovery in temporary directories. See the
+  [Windows installation test](DEVELOPMENT.md#windows-installation-test)
+  for the separate installer checks.
 
 ### Windows package rehearsal on 2026-12-26
 
@@ -159,8 +168,8 @@ It produced no GitHub Release.
 - Five prefilled jobs went to a local TCP receiver via the CLI, Viewer
   and reopened Viewer history. The receiver saw the original bytes on
   all 15 sends. All ten Viewer history entries matched.
-- Setup was inspected without running it. Installation, update, rollback,
-  physical printing and the upstream encoding check remain open. The
+- This rehearsal inspected Setup without running it. It did not test
+  installation, update, rollback, physical printing or upstream encoding. The
   [Velopack helper provenance review](DEVELOPMENT.md#windows-packaging)
   also remains open.
 
