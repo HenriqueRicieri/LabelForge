@@ -40,7 +40,7 @@ public sealed record RecoverySnapshot(
 /// </summary>
 public sealed class RecoveryStore : IDisposable
 {
-    private const string SnapshotExtension = ".recovery.json";
+    internal const string SnapshotExtension = ".recovery.json";
     private const string LockExtension = ".lock";
 
     private static readonly JsonSerializerOptions Options = new() { WriteIndented = true };

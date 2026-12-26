@@ -23,6 +23,9 @@ User-visible changes on `main` since `v0.3.0`, updated through 2026-12-26.
   version 1.
 - Recovery remembers which local inputs to protect after a restart and
   keeps the previous snapshot until the new session saves its own.
+- `--migrate-user-data` returns exit code 1 when known settings or
+  recovery snapshots remain in the legacy installation folder. It
+  reports conflicts without overwriting either file.
 
 ### Interface languages
 

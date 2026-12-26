@@ -101,6 +101,83 @@ public sealed class UserDataPathsTests : IDisposable
     }
 
     [Fact]
+    public void InstallerCheckAcceptsAFreshProfileWithoutCreatingDirectories()
+    {
+        Assert.Empty(UserDataPaths.MigrateBeforeInstall(_local));
+        Assert.False(Directory.Exists(_local));
+        Assert.Single(UserDataPaths.MigrateBeforeInstall(string.Empty));
+    }
+
+    [Fact]
+    public void InstallerCheckFlagsAConflictAndMovesOtherDataWithoutOverwriting()
+    {
+        string legacy = Directory.CreateDirectory(Path.Combine(_local, "LabelForge")).FullName;
+        string current = Directory.CreateDirectory(Path.Combine(_local, "LabelForge.UserData")).FullName;
+        string old = Path.Combine(legacy, "user-settings.json");
+        string newer = Path.Combine(current, "user-settings.json");
+        File.WriteAllText(old, "old settings");
+        File.WriteAllText(newer, "new settings");
+        File.WriteAllText(Path.Combine(legacy, "user-media.json"), "legacy media");
+        File.WriteAllText(Path.Combine(legacy, "other.json"), "unrelated");
+
+        string issue = Assert.Single(UserDataPaths.MigrateBeforeInstall(_local));
+
+        Assert.Contains("user-settings.json", issue);
+        Assert.DoesNotContain("old settings", issue);
+        Assert.Equal("old settings", File.ReadAllText(old));
+        Assert.Equal("new settings", File.ReadAllText(newer));
+        Assert.Equal("legacy media", File.ReadAllText(Path.Combine(current, "user-media.json")));
+        Assert.Equal("unrelated", File.ReadAllText(Path.Combine(legacy, "other.json")));
+        File.Move(old, Path.Combine(_local, "old-settings-backup.json"));
+        Assert.Empty(UserDataPaths.MigrateBeforeInstall(_local));
+    }
+
+    [Fact]
+    public void InstallerCheckReportsLiveAndUnreadableRecoveryUntilResolved()
+    {
+        string directory = Directory.CreateDirectory(Path.Combine(_local, "LabelForge", "recovery")).FullName;
+        string damaged = Path.Combine(directory, "damaged.recovery.json");
+        File.WriteAllText(damaged, "{broken");
+        using var live = new RecoveryStore(directory, "live");
+        Assert.Null(live.Save("active label", null));
+        string original = File.ReadAllText(live.SnapshotPath);
+
+        var issues = UserDataPaths.MigrateBeforeInstall(_local);
+
+        Assert.Equal(2, issues.Count);
+        Assert.Contains(issues, e => e.Contains("live.recovery.json", StringComparison.Ordinal));
+        Assert.Contains(issues, e => e.Contains("damaged.recovery.json", StringComparison.Ordinal));
+        Assert.Equal("{broken", File.ReadAllText(damaged));
+        Assert.Equal(original, File.ReadAllText(live.SnapshotPath));
+        live.Release();
+        File.Move(damaged, Path.Combine(_local, "damaged-backup.json"));
+        Assert.Empty(UserDataPaths.MigrateBeforeInstall(_local));
+        Assert.Equal(original, File.ReadAllText(Path.Combine(_local, "LabelForge.UserData", "recovery", "live.recovery.json")));
+        Assert.Empty(UserDataPaths.MigrateBeforeInstall(_local));
+    }
+
+    [Fact]
+    public void InstallerCheckPreservesBothRecoveryFilesWithTheSameName()
+    {
+        string legacy = Path.Combine(_local, "LabelForge", "recovery");
+        string current = Path.Combine(_local, "LabelForge.UserData", "recovery");
+        using var old = new RecoveryStore(legacy, "same");
+        using var newer = new RecoveryStore(current, "same");
+        Assert.Null(old.Save("unsaved original", null));
+        old.Release();
+        Assert.Null(newer.Save("another label", null));
+        newer.Release();
+        string first = File.ReadAllText(old.SnapshotPath);
+        string second = File.ReadAllText(newer.SnapshotPath);
+
+        string issue = Assert.Single(UserDataPaths.MigrateBeforeInstall(_local));
+
+        Assert.Contains("same.recovery.json", issue);
+        Assert.Equal(first, File.ReadAllText(old.SnapshotPath));
+        Assert.Equal(second, File.ReadAllText(newer.SnapshotPath));
+    }
+
+    [Fact]
     public void FailedMigrationPreservesOriginalAndReportsError()
     {
         string legacy = Path.Combine(_local, "LabelForge");
@@ -110,6 +187,7 @@ public sealed class UserDataPathsTests : IDisposable
         File.WriteAllText(Path.Combine(_local, "LabelForge.UserData"), "blocks target directory");
 
         Assert.Single(UserDataPaths.MigrateLegacy(_local));
+        Assert.Single(UserDataPaths.MigrateBeforeInstall(_local));
         Assert.Equal("synthetic recent files", File.ReadAllText(file));
     }
 }

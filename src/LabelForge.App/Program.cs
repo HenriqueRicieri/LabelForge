@@ -32,7 +32,7 @@ sealed class Program
 
         if (Array.Exists(args, argument => argument == "--migrate-user-data"))
         {
-            var errors = UserDataPaths.MigrateLegacy();
+            var errors = UserDataPaths.MigrateBeforeInstall();
             foreach (string error in errors)
             {
                 Console.Error.WriteLine(error);

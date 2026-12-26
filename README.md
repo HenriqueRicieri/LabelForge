@@ -17,6 +17,10 @@ Prebuilt Windows (`win-x64`) packages are published on [GitHub Releases](https:/
 - **User data location**: Settings, custom media presets, field catalogs, printer profiles, print logs, and crash recovery snapshots live in `%LocalAppData%\LabelForge.UserData`, outside the install folder, so updates and reinstalls keep your data intact.
 - **Linux and macOS**: You can build from source with the .NET 10 SDK (see [Build from source](#build-from-source)), though only Windows is currently validated and packaged.
 
+If an older installation still has settings or recovery snapshots inside
+`%LocalAppData%\LabelForge`, [back up and migrate those files](docs/DEVELOPMENT.md#windows-packaging)
+before running Setup. The stricter migration check is on `main`.
+
 ### SmartScreen and release verification
 
 Windows release binaries are currently unsigned, so Windows SmartScreen may show an "Unknown publisher" prompt on first run (click **More info** and then **Run anyway**). Every release is built on GitHub-hosted `windows-latest` runners and ships with `SHA256SUMS.txt` and GitHub Build Provenance Attestations so you can verify downloads before running them:

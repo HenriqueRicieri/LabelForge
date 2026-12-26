@@ -74,6 +74,13 @@ Cancel keeps the current label and any pending recovery offer. Recovery
 retains the previous snapshot until the new session writes its own.
 Local input paths stay in the recovery store, outside the shared `.lfl`.
 
+For installations that predate `LabelForge.UserData`, use the
+[pre-install migration check](DEVELOPMENT.md#windows-packaging) on `main`.
+An older command can report success with files still in the installation
+folder. The updated command flags conflicting settings, duplicate snapshots
+and unreadable or live recovery files. Normal startup still leaves an active
+session alone.
+
 ## Changes between the release and the reviewed commit
 
 - **Interface.** `View > Language` offers English, Brazilian Portuguese and

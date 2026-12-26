@@ -172,18 +172,25 @@ legacy JSON files and abandoned recovery snapshots without replacing newer data.
 Live recovery sessions are left alone; close all instances before upgrading.
 
 Before upgrading a build that stores data inside the installation directory,
-back up that directory's user JSON files and recovery folder. Run the corrected
-portable app once, or run its migration-only command before running Setup:
+close all instances and back up that directory's user JSON files and recovery
+folder. From a separate folder, use the migration command from a portable build
+that includes the check on `main`. Pipe the output so PowerShell waits for the
+desktop executable.
 
 ```powershell
-& '<portable-folder>/current/LabelForge.App.exe' --migrate-user-data
+& '<portable-folder>/current/LabelForge.App.exe' --migrate-user-data 2>&1 | Out-Host
 if ($LASTEXITCODE -ne 0) { throw 'Resolve the migration errors before installing.' }
 ```
 
-The command exits without opening a window. Verify that the expected user files
-are present under `LabelForge.UserData`. An incoming installer cannot retroactively
-protect data erased by an older executable; migration must precede that installer.
-Future installs/reinstalls use the separated data directory.
+The command exits without opening a window. On `main` it returns 1 if it cannot
+check or move the legacy data, or if any of `recent-files.json`,
+`user-settings.json`, `user-media.json`, `field-catalogs.json` or
+`recovery/*.recovery.json` remain in the installation folder. This includes
+live, unreadable or conflicting snapshots. A successful move of another file
+is retained. Close running instances, compare conflicting copies, and keep
+unresolved files in a safe location outside the installation folder. Rerun
+the command and verify the expected files under `LabelForge.UserData` before
+running Setup. It cannot recover data that a previous installer already erased.
 
 Run Setup and test `.lfl` opening from ordinary Explorer. A packaged development
 host can expose a different filesystem or registry view. Confirm the installed
