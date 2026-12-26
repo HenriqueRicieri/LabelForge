@@ -24,8 +24,14 @@ User-visible changes on `main` since `v0.3.0`, updated through 2026-12-25.
 - A Designer test print fills the markers with the values on the canvas, from
   the samples or the selected CSV record. Ordinary Designer prints and saved
   ZPL templates keep the markers.
-- The print panel states how many labels the job prints before you send it,
-  adding every `^PQ` in the file, and says when fields will print as markers.
+- Viewer clears the CSV when a new document opens unless you opt to reuse
+  a compatible record. Missing columns block printing. Empty cells stay
+  empty. Printing sample values requires confirmation for each send.
+- Review the record, full ZPL, byte count, destination and total across
+  all formats before sending. Editing the job or destination invalidates
+  the review. Viewer and the CLI report unresolved quantities as unknown.
+- Captures and jobs from history open read-only in Viewer. Save or resend
+  the original bytes, or choose `Edit a copy` to use them as a template.
 - Reprint sends the same bytes as the first time, even if the file changed
   since. Print history can also open what was sent in the Viewer. A date the
   printer writes itself (`^FC`) still shows the day of the reprint.

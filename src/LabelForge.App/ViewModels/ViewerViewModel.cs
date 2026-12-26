@@ -184,20 +184,22 @@ public partial class ViewerViewModel : ViewModelBase
     public void LoadCapturedJob(LabelForge.Core.Printing.CapturedPrintJob job)
     {
         ArgumentNullException.ThrowIfNull(job);
-        LoadZplRead(job.Decode());
-        DocumentName = $"capture-{job.Id}.zpl";
+        LoadPrintedJob(job.RawBytes, $"capture-{job.Id}.zpl");
     }
 
     /// <summary>Shows a job from the print history as it was sent.</summary>
     public void LoadPrintedJob(byte[] job, string documentName)
     {
-        LoadZplRead(ZplTextFile.Read(job));
+        byte[] snapshot = (byte[])job.Clone();
+        ZplTextRead read = ZplTextFile.Read(snapshot);
+        LoadDocument(read.Text, read.Recovered, snapshot);
         DocumentName = documentName;
     }
 
     public void ShutDown()
     {
         Localizer.Instance.LanguageChanged -= OnLanguageChanged;
+        NetworkPrinter.PropertyChanged -= OnPrinterChanged;
         VirtualPrinter.Dispose();
     }
 
@@ -207,6 +209,8 @@ public partial class ViewerViewModel : ViewModelBase
 
     private void OnLanguageChanged(string _)
     {
+        InvalidatePrintReview();
+        PreviewDataText = DescribeData(PrepareContent(ZplText));
         OnPropertyChanged(nameof(CsvRecordLabel));
         OnPropertyChanged(nameof(CsvToolbarButtonText));
         OnPropertyChanged(nameof(OutboundDescription));
@@ -306,12 +310,19 @@ public partial class ViewerViewModel : ViewModelBase
 
     private bool ApplyLoadedCsv(CsvTable table, string sourceName, string? path = null)
     {
+        if (IsReceivedJob)
+        {
+            StatusText = Localizer.T("Viewer.ReceivedReadOnly");
+            return false;
+        }
+
         if (table.Rows.Count == 0)
         {
             StatusText = Localizer.T("Csv.NoRows");
             return false;
         }
 
+        ReuseCsv = false;
         _csvTable = table;
         _csvPath = path;
         _csvRecordIndex = 0;
@@ -350,6 +361,7 @@ public partial class ViewerViewModel : ViewModelBase
     [RelayCommand]
     private void ClearCsv()
     {
+        ReuseCsv = false;
         _csvTable = null;
         _csvPath = null;
         _csvRecordIndex = -1;
@@ -360,6 +372,7 @@ public partial class ViewerViewModel : ViewModelBase
 
     private void NotifyCsvChanged()
     {
+        InvalidatePrintReview();
         OnPropertyChanged(nameof(HasCsvLoaded));
         OnPropertyChanged(nameof(CsvRecordLabel));
         OnPropertyChanged(nameof(CsvToolbarButtonText));
@@ -443,7 +456,7 @@ public partial class ViewerViewModel : ViewModelBase
         bool recovered = _recovered;
         try
         {
-            byte[] bytes = ZplTextFile.ToBytes(text, recovered);
+            byte[] bytes = _receivedBytes ?? ZplTextFile.ToBytes(text, recovered);
             if (path is not null)
             {
                 path = Path.GetFullPath(path);
@@ -489,44 +502,8 @@ public partial class ViewerViewModel : ViewModelBase
         }
     }
 
-    /// <summary>Substitutes template markers using the active CSV record when loaded, or
-    /// default preview samples otherwise. The preview, the exports and the printer all get
-    /// this text.</summary>
-    public string SubstituteForPreview(string zpl)
-    {
-        IReadOnlyDictionary<string, string>? csv =
-            _csvTable is not null && _csvRecordIndex >= 0 && _csvRecordIndex < _csvTable.Rows.Count
-                ? _csvTable.Rows[_csvRecordIndex].Values
-                : null;
-
-        if (csv is null)
-        {
-            return ZplTemplateFiller.Fill(zpl);
-        }
-
-        return ZplTemplateFiller.Fill(zpl, inner =>
-        {
-            if (TemplateScanner.IsFunctionCall(inner))
-            {
-                string callKey = TemplateScanner.FunctionCallKey(inner);
-                if (csv.TryGetValue(callKey, out string? callVal))
-                {
-                    return callVal;
-                }
-
-                string shortName = TemplateScanner.FunctionCallShortName(inner);
-                if (shortName.Length > 0 && csv.TryGetValue(shortName, out string? shortVal))
-                {
-                    return shortVal;
-                }
-
-                return null;
-            }
-
-            string name = LabelForge.Core.Model.MarkerSyntax.Default.NameOf(inner);
-            return csv.TryGetValue(name, out string? val) ? val : null;
-        });
-    }
+    /// <summary>Received jobs remain literal. Only editable templates use CSV or sample values.</summary>
+    public string SubstituteForPreview(string zpl) => PrepareContent(zpl).Zpl;
 
     /// <summary>Renders the currently selected label block as PNG bytes for file export.</summary>
     public Task<byte[]> RenderExportPngAsync()
@@ -554,61 +531,8 @@ public partial class ViewerViewModel : ViewModelBase
         return await Task.Run(() => LabelForge.Core.Export.PdfExporter.FromPng(png, widthMm, heightMm));
     }
 
-    /// <summary>How many labels the send button will print. It sends every label in the
-    /// editor, not only the one on show.</summary>
-    [ObservableProperty]
-    public partial string PrintTotalText { get; private set; } = string.Empty;
-
-    /// <summary>Accents that will print wrong in this job, counting the values filled in,
-    /// which the check on the editor's text cannot see.</summary>
-    [ObservableProperty]
-    public partial string PrintWarningText { get; private set; } = string.Empty;
-
-    /// <summary>Works both lines out when the print flyout opens.</summary>
-    public void RefreshPrintSummary()
-    {
-        string zpl = SubstituteForPreview(ZplText ?? string.Empty);
-        ZplJobSize size = ZplJobSize.Read(zpl);
-        PrintTotalText = size switch
-        {
-            { Formats: 0 } => Localizer.T("Viewer.PrintNothing"),
-            { Labels: null } => Localizer.T("Viewer.PrintTotalUnknown"),
-            { Labels: 1 } => Localizer.F("Print.Total", Localizer.T("Print.LabelOne")),
-            { Formats: 1 } => Localizer.F("Print.Total", Localizer.F("Print.LabelMany", size.Labels)),
-            _ => Localizer.F("Viewer.PrintTotalFormats", size.Labels, size.Formats),
-        };
-        int misread = FindEncodingIssues(zpl).Count;
-        PrintWarningText = misread == 0 ? string.Empty : Localizer.F("Viewer.EncodingMismatch", misread);
-    }
-
     private IReadOnlyList<ZplEncodingIssue> FindEncodingIssues(string zpl) =>
         ZplEncodingChecks.Find(zpl, latin1: _recovered && ZplTextFile.StaysLatin1(zpl));
-
-    /// <summary>Sends what the preview shows: the current ZPL with sample data substituted.</summary>
-    [RelayCommand]
-    private async Task PrintAsync()
-    {
-        try
-        {
-            string zpl = SubstituteForPreview(ZplText ?? string.Empty);
-            byte[] job = ZplTextFile.ToBytes(zpl, _recovered);
-            int labels = (int)Math.Min(ZplJobSize.Read(zpl).Labels ?? 0, int.MaxValue);
-            string endpoint = $"tcp:{NetworkPrinter.Host.Trim()}:{(int)NetworkPrinter.Port}";
-            string? source = _openedFilePath ?? DocumentName;
-            PrintDelivery delivery = await NetworkPrinter.SendAsync(
-                job, labels > 1 ? Localizer.F("Print.RunSummary", labels, "", "", "") : string.Empty);
-            if (delivery != PrintDelivery.NotSent)
-            {
-                _printLogs.Record("Viewer", source, endpoint, labels, job, _keepPrintLogZpl(),
-                    uncertain: delivery == PrintDelivery.Uncertain);
-            }
-        }
-        catch (Exception ex)
-        {
-            NetworkPrinter.StatusText = Localizer.F("Print.Failed", ex.Message);
-        }
-        StatusText = NetworkPrinter.StatusText;
-    }
 
     /// <param name="comparisonRenderer">Makes the renderer the compare mode measures
     /// against. Injectable for the same reason the media, catalog and recovery stores are,
@@ -639,6 +563,7 @@ public partial class ViewerViewModel : ViewModelBase
                 job.Decode().Text, $"capture-{job.Id}.zpl", DocumentSources.Empty),
             compareWithCurrent: job => _ = CompareWithZplAsync(job.Decode().Text, $"capture-{job.Id}.zpl"));
         SelectedDensity = Densities[0];
+        NetworkPrinter.PropertyChanged += OnPrinterChanged;
         Localizer.Instance.LanguageChanged += OnLanguageChanged;
         ScheduleRender();
     }
@@ -647,8 +572,18 @@ public partial class ViewerViewModel : ViewModelBase
 
     /// <summary>Replaces the editor contents (used when opening a file).</summary>
     /// <param name="recovered">The text was read as Latin-1 because it was not UTF-8.</param>
-    public void LoadZpl(string zpl, bool recovered = false)
+    public void LoadZpl(string zpl, bool recovered = false) => LoadDocument(zpl, recovered, null);
+
+    private void LoadDocument(string zpl, bool recovered, byte[]? received)
     {
+        InvalidatePrintReview();
+        if (HasCsvLoaded && (received is not null || !ReuseCsv || !CanReuseCsv(zpl)))
+        {
+            ClearCsv();
+        }
+
+        _receivedBytes = received;
+        IsReceivedJob = received is not null;
         _session++;
         _openedFilePath = null;
         _derivedFrom = DocumentSources.Empty;
@@ -660,6 +595,9 @@ public partial class ViewerViewModel : ViewModelBase
         SelectedLabelIndex = 0;
         _recovered = recovered;
         ZplText = zpl;
+        // Identical text can have a different CSV, encoding or literal interpretation.
+        ScheduleRender();
+        OnPropertyChanged(nameof(OutboundDescription));
         EncodingNote = DescribeEncoding();
         OnPropertyChanged(nameof(IsDirty));
     }
@@ -714,8 +652,11 @@ public partial class ViewerViewModel : ViewModelBase
         }
     }
 
+    partial void OnDocumentNameChanged(string? value) => InvalidatePrintReview();
+
     partial void OnZplTextChanged(string value)
     {
+        InvalidatePrintReview();
         OnPropertyChanged(nameof(IsDirty));
         OnPropertyChanged(nameof(OutboundDescription));
         ScheduleRender();
@@ -745,6 +686,7 @@ public partial class ViewerViewModel : ViewModelBase
 
     partial void OnSelectedLabelIndexChanged(int value)
     {
+        InvalidatePrintReview();
         if (!_suppressLabelRender)
         {
             ScheduleRender();
@@ -770,8 +712,10 @@ public partial class ViewerViewModel : ViewModelBase
             double heightMm = (double)HeightMm;
             int labelIndex = SelectedLabelIndex;
 
+            ViewerContent content = PrepareContent(zpl);
+            PreviewDataText = DescribeData(content);
             RenderResult result = await Task.Run(
-                () => _renderer.Render(SubstituteForPreview(zpl), widthMm, heightMm, dpmm, labelIndex),
+                () => _renderer.Render(content.Zpl, widthMm, heightMm, dpmm, labelIndex),
                 cts.Token);
 
             if (!cts.IsCancellationRequested)
@@ -1016,7 +960,10 @@ public partial class ViewerViewModel : ViewModelBase
     public string OutboundDescription =>
         Localizer.F(
             "Viewer.OutboundDescription",
-            ZplTextFile.ToBytes(ZplTemplateFiller.Fill(ZplText ?? string.Empty)).Length.ToString("N0", System.Globalization.CultureInfo.InvariantCulture));
+            ZplTextFile.ToBytes(ComparisonText).Length.ToString("N0", System.Globalization.CultureInfo.InvariantCulture));
+
+    // Online comparison never takes values from the attached CSV.
+    private string ComparisonText => IsReceivedJob ? ZplText : ZplTemplateFiller.Fill(ZplText);
 
     /// <summary>
     /// Renders the same ZPL at Labelary and reports how the two differ.
@@ -1043,7 +990,7 @@ public partial class ViewerViewModel : ViewModelBase
             string source = ZplText ?? string.Empty;
             int dpmm = SelectedDensity?.Dpmm ?? 8;
             ApplyAutoSize(source, dpmm);
-            string zpl = ZplTemplateFiller.Fill(source);
+            string zpl = ComparisonText;
             double widthMm = (double)WidthMm;
             double heightMm = (double)HeightMm;
             int labelIndex = SelectedLabelIndex;

@@ -66,26 +66,48 @@
                 </WrapPanel>
                 <Button Grid.Column="2" Content="{loc:T Print.Button}" VerticalAlignment="Center" ToolTip.Tip="{loc:T Viewer.Print.Tip}">
                     <Button.Flyout>
-                        <Flyout Placement="Bottom" Opened="OnPrintFlyoutOpened">
+                        <Flyout Placement="Bottom" Opened="OnPrintFlyoutOpened" Closed="OnPrintFlyoutClosed">
                             <ScrollViewer MaxHeight="540" HorizontalScrollBarVisibility="Disabled">
-                                <StackPanel Spacing="6" Width="260">
+                                <StackPanel Spacing="6" Width="368">
+                                    <Grid ColumnDefinitions="*,144" RowDefinitions="Auto,Auto" ColumnSpacing="8" RowSpacing="3">
+                                        <TextBlock Text="{loc:T Print.PrinterAddress}" FontSize="12" Opacity="0.8" />
+                                        <TextBlock Grid.Column="1" Text="{loc:T Print.Port}" FontSize="12" Opacity="0.8" />
+                                        <TextBox Grid.Row="1" Text="{Binding NetworkPrinter.Host}" IsEnabled="{Binding !NetworkPrinter.IsBusy}"
+                                                 PlaceholderText="192.168.0.50" />
+                                        <NumericUpDown Grid.Row="1" Grid.Column="1" Text="{Binding NetworkPrinter.PortText, Mode=TwoWay}"
+                                                       Value="{Binding NetworkPrinter.Port, Mode=OneWay}"
+                                                       IsEnabled="{Binding !NetworkPrinter.IsBusy}" Minimum="1" Maximum="65535"
+                                                       Increment="1" FormatString="0" ParsingNumberStyle="None" />
+                                    </Grid>
+                                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+                                        <CheckBox IsChecked="{Binding NetworkPrinter.CheckBeforeSending}" IsEnabled="{Binding !NetworkPrinter.IsBusy}">
+                                            <TextBlock Text="{loc:T Print.CheckBeforeSending}" TextWrapping="Wrap" FontSize="12" />
+                                        </CheckBox>
+                                        <Button Grid.Column="1" Content="{loc:T Print.CheckStatus}" Command="{Binding NetworkPrinter.CheckStatusCommand}" />
+                                    </Grid>
+                                    <TextBlock Text="{loc:T Print.CheckBeforeSending.Hint}" TextWrapping="Wrap" FontSize="12" Opacity="0.8" />
+                                    <Separator />
+                                    <Button Content="{loc:T Viewer.ReviewJob}" Command="{Binding RefreshPrintSummaryCommand}"
+                                            IsVisible="{Binding ReviewNeeded}" IsEnabled="{Binding !NetworkPrinter.IsBusy}"
+                                            HorizontalAlignment="Stretch" />
                                     <TextBlock Name="PrintTotalText" Text="{Binding PrintTotalText}" FontWeight="SemiBold" FontSize="13"
-                                               TextWrapping="Wrap" />
+                                               TextWrapping="Wrap" IsVisible="{Binding !ReviewNeeded}" />
+                                    <TextBlock Name="PrintSourceText" Text="{Binding PrintSourceText}" FontSize="12" TextWrapping="Wrap"
+                                               IsVisible="{Binding !ReviewNeeded}" />
+                                    <TextBlock Name="PrintScopeText" Text="{Binding PrintScopeText}" FontSize="12" TextWrapping="Wrap"
+                                               IsVisible="{Binding !ReviewNeeded}" />
                                     <TextBlock Name="PrintWarningText" Text="{Binding PrintWarningText}" FontSize="12"
                                                TextWrapping="Wrap" IsVisible="{Binding PrintWarningText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
-                                    <TextBlock Text="{loc:T Print.PrinterAddress}" FontSize="12" Opacity="0.8" />
-                                    <TextBox Text="{Binding NetworkPrinter.Host}" IsEnabled="{Binding !NetworkPrinter.IsBusy}" PlaceholderText="192.168.0.50" />
-                                    <TextBlock Text="{loc:T Print.Port}" FontSize="12" Opacity="0.8" />
-                                    <NumericUpDown Value="{Binding NetworkPrinter.Port}" IsEnabled="{Binding !NetworkPrinter.IsBusy}" Minimum="1" Maximum="65535"
-                                                   Increment="1" FormatString="0" />
-                                    <CheckBox IsChecked="{Binding NetworkPrinter.CheckBeforeSending}"
+                                    <Expander Header="{loc:T Viewer.ReviewZpl}" IsVisible="{Binding !ReviewNeeded}"
+                                              HorizontalAlignment="Stretch" Padding="8,4" FontSize="12">
+                                        <TextBox Text="{Binding ReviewedZpl, Mode=OneWay}" IsReadOnly="True" AcceptsReturn="True"
+                                                 FontFamily="Consolas,Menlo,Monospace" FontSize="11" MaxHeight="130"
+                                                 TextWrapping="Wrap" ScrollViewer.VerticalScrollBarVisibility="Auto" />
+                                    </Expander>
+                                    <CheckBox IsChecked="{Binding AllowSamplePrint}" IsVisible="{Binding UsesSampleData}"
                                               IsEnabled="{Binding !NetworkPrinter.IsBusy}">
-                                        <TextBlock Text="{loc:T Print.CheckBeforeSending}" TextWrapping="Wrap" FontSize="12" />
+                                        <TextBlock Text="{loc:T Viewer.AllowSamplePrint}" TextWrapping="Wrap" FontSize="12" />
                                     </CheckBox>
-                                    <TextBlock Text="{loc:T Print.CheckBeforeSending.Hint}"
-                                               FontSize="11" Opacity="0.7" TextWrapping="Wrap" />
-                                    <Button Content="{loc:T Print.CheckStatus}" Command="{Binding NetworkPrinter.CheckStatusCommand}"
-                                            HorizontalAlignment="Stretch" />
                                     <Button Content="{loc:T Print.SendToPrinter}" Command="{Binding PrintCommand}"
                                             IsEnabled="{Binding !NetworkPrinter.IsBusy}" HorizontalAlignment="Stretch" />
                                     <TextBlock Text="{Binding NetworkPrinter.StatusText}" FontSize="12" TextWrapping="Wrap"
@@ -152,8 +174,10 @@
                     <DockPanel>
                         <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="6">
                             <Button Name="FormatZplButton" Content="{loc:T Viewer.Format}" Padding="8,2" FontSize="11"
-                                    Click="OnFormatZpl"
+                                    Click="OnFormatZpl" IsVisible="{Binding !IsReceivedJob}"
                                     ToolTip.Tip="{loc:T Viewer.Format.Tip}" />
+                            <Button Name="EditReceivedCopyButton" Content="{loc:T Viewer.EditReceivedCopy}" Padding="8,2" FontSize="11"
+                                    Command="{Binding EditReceivedCopyCommand}" IsVisible="{Binding IsReceivedJob}" />
                             <Button Name="SaveZplButton" Content="{loc:T Common.Save}" Padding="8,2" FontSize="11"
                                     Click="OnSaveFile"
                                     ToolTip.Tip="{loc:T Viewer.Save.Tip}" />
@@ -163,6 +187,7 @@
                 </Border>
                 <aedit:TextEditor Grid.Row="1"
                                   Name="ZplEditor"
+                                  IsReadOnly="{Binding IsReceivedJob}"
                                   FontFamily="Consolas,Menlo,Monospace" FontSize="13"
                                   ShowLineNumbers="True"
                                   HorizontalScrollBarVisibility="Auto"
@@ -174,7 +199,11 @@
             <Grid Grid.Column="2" RowDefinitions="Auto,Auto,*">
                 <Border Grid.Row="0" Padding="8,5" Background="{DynamicResource AppToolbarBackground}"
                         BorderBrush="{DynamicResource AppSeparator}" BorderThickness="0,0,0,1">
-                    <TextBlock Text="{loc:T Viewer.Preview}" FontSize="12" FontWeight="SemiBold" />
+                    <DockPanel>
+                        <TextBlock DockPanel.Dock="Left" Text="{loc:T Viewer.Preview}" FontSize="12" FontWeight="SemiBold" Margin="0,0,10,0" />
+                        <TextBlock Text="{Binding PreviewDataText}" FontSize="12" TextTrimming="CharacterEllipsis"
+                                   ToolTip.Tip="{Binding PreviewDataText}" />
+                    </DockPanel>
                 </Border>
 
                 <!-- Preview toolbar -->
@@ -194,6 +223,7 @@
                               ToolTip.Tip="{loc:T Viewer.LabelPicker.Tip}" />
 
                     <Button Name="ViewerDataButton" Content="{Binding CsvToolbarButtonText}"
+                            IsEnabled="{Binding !IsReceivedJob}"
                             Margin="0,0,8,4"
                             ToolTip.Tip="{loc:T Viewer.DataBtn.Tip}">
                         <Button.Flyout>
@@ -208,6 +238,9 @@
                                                 IsVisible="{Binding HasCsvLoaded}" Padding="8,4" FontSize="12" />
                                     </StackPanel>
                                     <StackPanel IsVisible="{Binding HasCsvLoaded}" Spacing="6">
+                                        <CheckBox IsChecked="{Binding ReuseCsv}">
+                                            <TextBlock Text="{loc:T Viewer.ReuseCsv}" FontSize="12" TextWrapping="Wrap" />
+                                        </CheckBox>
                                         <TextBlock Text="{Binding CsvSourceName}" FontSize="11" Opacity="0.7"
                                                    TextTrimming="CharacterEllipsis" />
                                         <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="6">

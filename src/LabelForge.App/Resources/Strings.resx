@@ -1143,6 +1143,9 @@
   <data name="NetPrint.CheckingAndSending" xml:space="preserve">
     <value>Checking and sending to {0}...</value>
   </data>
+  <data name="NetPrint.InvalidPort" xml:space="preserve">
+    <value>Enter a port from 1 to 65535</value>
+  </data>
   <data name="NetPrint.EnterAddress" xml:space="preserve">
     <value>Enter the printer address first</value>
   </data>
@@ -3064,7 +3067,43 @@
     <value>Preview</value>
   </data>
   <data name="Viewer.Print.Tip" xml:space="preserve">
-    <value>Send to a network printer (sample data is substituted, matching the preview)</value>
+    <value>Review all formats, data and destination before sending to a network printer</value>
+  </data>
+  <data name="Viewer.EditReceivedCopy" xml:space="preserve">
+    <value>Edit a copy</value>
+  </data>
+  <data name="Viewer.ReceivedReadOnly" xml:space="preserve">
+    <value>Received job · read-only · original bytes</value>
+  </data>
+  <data name="Viewer.SampleData" xml:space="preserve">
+    <value>Sample values</value>
+  </data>
+  <data name="Viewer.NoTemplateData" xml:space="preserve">
+    <value>No data fields</value>
+  </data>
+  <data name="Viewer.AllowSamplePrint" xml:space="preserve">
+    <value>Print these sample values</value>
+  </data>
+  <data name="Viewer.EmptyCells" xml:space="preserve">
+    <value>Empty cells ({0})</value>
+  </data>
+  <data name="Viewer.MissingColumns" xml:space="preserve">
+    <value>Printing blocked. Missing CSV columns ({0})</value>
+  </data>
+  <data name="Viewer.ReuseCsv" xml:space="preserve">
+    <value>Keep this record for compatible templates</value>
+  </data>
+  <data name="Viewer.PrintScope" xml:space="preserve">
+    <value>All formats · previewing #{0} · {1} bytes → {2}</value>
+  </data>
+  <data name="Viewer.ReviewZpl" xml:space="preserve">
+    <value>View full ZPL</value>
+  </data>
+  <data name="Viewer.ReviewBeforeSending" xml:space="preserve">
+    <value>Review this job before sending.</value>
+  </data>
+  <data name="Viewer.ReviewJob" xml:space="preserve">
+    <value>Review job</value>
   </data>
   <data name="Viewer.PrintNothing" xml:space="preserve">
     <value>Nothing to print in this ZPL.</value>

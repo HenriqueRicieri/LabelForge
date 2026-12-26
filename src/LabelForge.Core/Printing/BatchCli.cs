@@ -95,7 +95,7 @@ public static class BatchCli
         }
 
         string finalZpl;
-        int labelCount;
+        long? labelCount;
 
         if (!string.IsNullOrEmpty(options.DataPath))
         {
@@ -177,11 +177,13 @@ public static class BatchCli
         }
 
         // A raw file states its own quantities, which --copies multiplies.
-        if (rawZpl is not null && ZplJobSize.Read(finalZpl).Labels is { } stated)
+        if (rawZpl is not null)
         {
-            labelCount = (int)Math.Min(stated, int.MaxValue);
+            labelCount = ZplJobSize.Read(finalZpl).Labels;
         }
 
+        string quantity = labelCount is { } count ? $"{count} label(s)" : "a job with unknown label count";
+        int logCount = labelCount is > 0 and <= int.MaxValue ? (int)labelCount.Value : 0;
         byte[] job = ZplTextFile.ToBytes(finalZpl, recovered);
         if (verb == "export")
         {
@@ -200,7 +202,7 @@ public static class BatchCli
 
                     await AtomicFile.WriteAllBytesAsync(output, job, cancellationToken)
                         .ConfigureAwait(false);
-                    await stdout.WriteLineAsync($"Exported {labelCount} label(s) to {options.OutputPath}.").ConfigureAwait(false);
+                    await stdout.WriteLineAsync($"Exported {quantity} to {options.OutputPath}.").ConfigureAwait(false);
                 }
                 else
                 {
@@ -225,8 +227,8 @@ public static class BatchCli
                 Func<string, int, byte[], CancellationToken, Task> sendTcp = tcpSender ??
                     ((h, p, z, ct) => RawNetworkPrinter.SendAsync(h, p, z, ct));
                 await sendTcp(host, port, job, cancellationToken).ConfigureAwait(false);
-                onPrinted?.Invoke(options.InputPath, $"tcp:{host}:{port}", labelCount, job);
-                await stdout.WriteLineAsync($"Sent {labelCount} label(s) to tcp:{host}:{port}.").ConfigureAwait(false);
+                onPrinted?.Invoke(options.InputPath, $"tcp:{host}:{port}", logCount, job);
+                await stdout.WriteLineAsync($"Sent {quantity} to tcp:{host}:{port}.").ConfigureAwait(false);
                 return CliExitCode.Ok;
             }
 
@@ -245,8 +247,8 @@ public static class BatchCli
                 return CliExitCode.PrinterError;
             }
 
-            onPrinted?.Invoke(options.InputPath, printerTarget, labelCount, job);
-            await stdout.WriteLineAsync($"Sent {labelCount} label(s) to '{printerTarget}'.").ConfigureAwait(false);
+            onPrinted?.Invoke(options.InputPath, printerTarget, logCount, job);
+            await stdout.WriteLineAsync($"Sent {quantity} to '{printerTarget}'.").ConfigureAwait(false);
             return CliExitCode.Ok;
         }
         catch (Exception ex)

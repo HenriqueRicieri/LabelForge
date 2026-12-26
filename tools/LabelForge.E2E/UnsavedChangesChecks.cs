@@ -231,11 +231,15 @@ internal static class UnsavedChangesChecks
         viewer.ZplText = edited;
         Pump(350);
         viewer.SelectedLabelIndex = 1;
+        viewer.LoadCsvText("LOT\nA\nB\n", "before-cancel.csv");
+        viewer.NextCsvRecordCommand.Execute(null);
         var capture = viewer.VirtualPrinter.Captures.First();
         capture.OpenCommand.Execute(null);
         Pump(150);
         check("unsaved: capture asks before replacing Viewer", Prompt(window) is not null, true);
         Click(Prompt(window), "CancelButton");
+        check("unsaved: cancelled capture retains the active CSV record",
+            (viewer.CsvSourceName, viewer.CsvRecordLabel), ("before-cancel.csv", "Record 2 / 2"));
         check("unsaved: cancel retains text, selected block, path and disk bytes",
             viewer.ZplText == edited && viewer.SelectedLabelIndex == 1 && viewer.OpenedFilePath == zpl
             && File.ReadAllBytes(zpl).SequenceEqual(ZplTextFile.ToBytes(TwoLabels)), true);

@@ -15,7 +15,6 @@ Completed work moves to [changes on main](STATUS.md#corrections-on-main).
 
 | Order | Change | Acceptance check |
 | --- | --- | --- |
-| 3 | Separate templates, CSV data and received jobs | Switching documents clears stale data unless reuse is explicit and compatible. Captures and history stay literal by default. Review every format before sending. Flag missing fields, distinguish samples from real data and show an unknown quantity when needed. Verify the reviewed destination, total and bytes together. |
 | 4 | Preserve values in hex-escaped fields | With `^FH_`, a literal `LOTE_41` survives filling, rendering and decoding. Cover custom indicators, accents, existing escapes and marker boundaries in Viewer, Designer test print and both CLI batch paths. |
 | 5 | Keep Viewer exports consistent | Change the record, format and dimensions during a delayed render. PNG and PDF retain the requested content and page size. Late results cannot replace a newer preview. |
 

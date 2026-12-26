@@ -68,6 +68,8 @@ public partial class ViewerView : UserControl
 
     private void OnPrintFlyoutOpened(object? sender, EventArgs e) => ViewModel?.RefreshPrintSummary();
 
+    private void OnPrintFlyoutClosed(object? sender, EventArgs e) => ViewModel?.InvalidatePrintReview();
+
     private Bitmap? CurrentImage => ViewModel?.PreviewImage;
 
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
@@ -137,7 +139,7 @@ public partial class ViewerView : UserControl
 
     private void TryShowCompletionWindow()
     {
-        if (ZplEditor.Document is null)
+        if (ZplEditor.Document is null || ZplEditor.IsReadOnly)
         {
             return;
         }
@@ -404,7 +406,7 @@ public partial class ViewerView : UserControl
 
     private void OnFormatZpl(object? sender, RoutedEventArgs e)
     {
-        if (ZplEditor.Document is null || ViewModel is not { } vm)
+        if (ZplEditor.Document is null || ZplEditor.IsReadOnly || ViewModel is not { } vm)
         {
             return;
         }

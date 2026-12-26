@@ -61,10 +61,41 @@ internal static class PrinterStatusChecks
             try
             {
                 check($"{name} checks printer status by default", statusToggle.IsChecked == true);
+                check($"{name} opens with the configured port", portInput.Text == settings.Port.ToString() && printer.Port == settings.Port);
                 check($"{name} print panel fits a 640-pixel window", scroll.Bounds.Height > 0 && content.Bounds.Height <= 540);
                 printer.Host = "";
                 Wait(send.ExecuteAsync(null));
                 check($"{name} prompts for a printer address", printer.StatusText == "Enter the printer address first");
+
+                if (tab == MainViewModel.ViewerTab)
+                {
+                    hostInput.Text = "127.0.0.1";
+                    portInput.Value = 65535;
+                    Pump();
+                    var portText = portInput.GetVisualDescendants().OfType<TextBox>().Single();
+                    var portScroll = portText.GetVisualDescendants().OfType<ScrollViewer>().First();
+                    check("Viewer shows all five digits of the destination port",
+                        portScroll.Extent.Width <= portScroll.Viewport.Width + 1 && portScroll.Viewport.Width > 0);
+                    vm.Viewer.RefreshPrintSummary();
+                    if (vm.Viewer.UsesSampleData) vm.Viewer.AllowSamplePrint = true;
+                    portText.Text = "9x";
+                    Pump();
+                    check("invalid port text invalidates the previous review", vm.Viewer.ReviewNeeded && !sendButton.IsEffectivelyEnabled);
+                    vm.Viewer.RefreshPrintSummary();
+                    if (vm.Viewer.UsesSampleData) vm.Viewer.AllowSamplePrint = true;
+                    Pump();
+                    check("invalid port text cannot reuse the last valid destination", !sendButton.IsEffectivelyEnabled);
+                    portText.Text = "";
+                    Pump();
+                    vm.Viewer.RefreshPrintSummary();
+                    if (vm.Viewer.UsesSampleData) vm.Viewer.AllowSamplePrint = true;
+                    Pump();
+                    check("an empty port cannot reuse the last valid destination",
+                        !sendButton.IsEffectivelyEnabled && vm.Viewer.PrintScopeText.Contains("Enter a port"));
+                    portText.Text = "9100";
+                    Pump();
+                    check("entering a valid port requires a fresh review", printer.Port == 9100 && vm.Viewer.ReviewNeeded);
+                }
 
                 string received = Exchange(Paused, Ready, () => send.ExecuteAsync(null));
                 check($"{name} does not send a job to a paused printer", received.Length == 0);
@@ -128,6 +159,15 @@ internal static class PrinterStatusChecks
                 hostInput.Text = "127.0.0.1";
                 portInput.Value = ((IPEndPoint)listener.LocalEndpoint).Port;
                 Pump();
+                if (tab == MainViewModel.ViewerTab)
+                {
+                    check("Viewer requires a new review after a destination change", !sendButton.IsEffectivelyEnabled);
+                    var review = controls.OfType<Button>().Single(b => b.Command == vm.Viewer.RefreshPrintSummaryCommand);
+                    review.Command!.Execute(null);
+                    if (vm.Viewer.UsesSampleData) vm.Viewer.AllowSamplePrint = true;
+                    Pump();
+                    check("Viewer enables sending the reviewed job", sendButton.IsEffectivelyEnabled);
+                }
                 using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(10));
                 var responseAllowed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
                 Task<string> receive = Task.Run(async () =>

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -15,6 +16,21 @@ public partial class NetworkPrinterViewModel : ViewModelBase
 
     [ObservableProperty]
     public partial decimal Port { get; set; } = RawNetworkPrinter.DefaultPort;
+
+    // NumericUpDown.Value retains the previous number during an invalid edit.
+    // A review must follow the visible text, including an empty port.
+    [ObservableProperty]
+    public partial string? PortText { get; set; } = RawNetworkPrinter.DefaultPort.ToString(CultureInfo.InvariantCulture);
+
+    public bool HasValidPort => Port is >= 1 and <= 65535 && Port == decimal.Truncate(Port);
+
+    partial void OnPortTextChanged(string? value) =>
+        Port = ushort.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out ushort port) ? port : 0;
+
+    partial void OnPortChanged(decimal value)
+    {
+        if (HasValidPort) PortText = value.ToString("0", CultureInfo.InvariantCulture);
+    }
 
     [ObservableProperty]
     public partial bool CheckBeforeSending { get; set; } = true;
@@ -142,12 +158,17 @@ public partial class NetworkPrinterViewModel : ViewModelBase
 
     private bool HasAddress()
     {
-        if (!string.IsNullOrWhiteSpace(Host))
+        if (string.IsNullOrWhiteSpace(Host))
         {
-            return true;
+            StatusText = Localizer.T("NetPrint.EnterAddress");
+            return false;
         }
-        StatusText = Localizer.T("NetPrint.EnterAddress");
-        return false;
+        if (!HasValidPort)
+        {
+            StatusText = Localizer.T("NetPrint.InvalidPort");
+            return false;
+        }
+        return true;
     }
 
     private static string DescribeStatus(PrinterStatus status)

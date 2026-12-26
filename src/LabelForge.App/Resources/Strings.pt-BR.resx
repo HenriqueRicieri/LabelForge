@@ -1143,6 +1143,9 @@
   <data name="NetPrint.CheckingAndSending" xml:space="preserve">
     <value>Verificando e enviando para {0}...</value>
   </data>
+  <data name="NetPrint.InvalidPort" xml:space="preserve">
+    <value>Informe uma porta de 1 a 65535</value>
+  </data>
   <data name="NetPrint.EnterAddress" xml:space="preserve">
     <value>Informe o endereço da impressora primeiro</value>
   </data>
@@ -3064,7 +3067,43 @@
     <value>Prévia</value>
   </data>
   <data name="Viewer.Print.Tip" xml:space="preserve">
-    <value>Envia para uma impressora de rede (substituindo marcadores pelos dados de exemplo, como na prévia)</value>
+    <value>Revise todos os formatos, os dados e o destino antes de enviar à impressora de rede</value>
+  </data>
+  <data name="Viewer.EditReceivedCopy" xml:space="preserve">
+    <value>Editar uma cópia</value>
+  </data>
+  <data name="Viewer.ReceivedReadOnly" xml:space="preserve">
+    <value>Trabalho recebido · somente leitura · bytes originais</value>
+  </data>
+  <data name="Viewer.SampleData" xml:space="preserve">
+    <value>Dados de exemplo</value>
+  </data>
+  <data name="Viewer.NoTemplateData" xml:space="preserve">
+    <value>Sem campos de dados</value>
+  </data>
+  <data name="Viewer.AllowSamplePrint" xml:space="preserve">
+    <value>Imprimir estes dados de exemplo</value>
+  </data>
+  <data name="Viewer.EmptyCells" xml:space="preserve">
+    <value>Células vazias ({0})</value>
+  </data>
+  <data name="Viewer.MissingColumns" xml:space="preserve">
+    <value>Impressão bloqueada. Faltam colunas no CSV ({0})</value>
+  </data>
+  <data name="Viewer.ReuseCsv" xml:space="preserve">
+    <value>Manter este registro em modelos compatíveis</value>
+  </data>
+  <data name="Viewer.PrintScope" xml:space="preserve">
+    <value>Todos os formatos · prévia nº {0} · {1} bytes → {2}</value>
+  </data>
+  <data name="Viewer.ReviewZpl" xml:space="preserve">
+    <value>Ver ZPL completo</value>
+  </data>
+  <data name="Viewer.ReviewBeforeSending" xml:space="preserve">
+    <value>Revise o trabalho antes de enviar.</value>
+  </data>
+  <data name="Viewer.ReviewJob" xml:space="preserve">
+    <value>Revisar trabalho</value>
   </data>
   <data name="Viewer.PrintNothing" xml:space="preserve">
     <value>Não há nada para imprimir neste ZPL.</value>

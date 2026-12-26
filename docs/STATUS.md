@@ -22,6 +22,12 @@ since that review are available from source. The
   requires a copy. A selected format keeps its source protected through
   Designer and Viewer. These checks require local paths and cannot lock
   out concurrent writes by other applications.
+- **Viewer printing.** A local receiver verified that previewing the second
+  format still sends both (`^PQ2` plus `^PQ5` gives seven labels), and that
+  received jobs retain their bytes. A missing column in either format
+  blocks the whole send. Changing the document, row, format or destination
+  invalidates the review. Viewer and CLI report unknown quantities when
+  they cannot resolve `^PQ`. Printer output still needs a physical check.
 
 ## Changes between the release and the reviewed commit
 

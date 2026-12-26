@@ -34,7 +34,7 @@ internal static class PrintJobChecks
         File.WriteAllBytes(legacy, legacyBytes);
         viewer.OpenFile(legacy);
         Pump(400);
-        byte[] received = Receive(viewer.NetworkPrinter, () => viewer.PrintCommand.ExecuteAsync(null));
+        byte[] received = Receive(viewer.NetworkPrinter, () => ReviewAndSend(viewer));
         check("a Latin-1 file prints its own bytes", received.SequenceEqual(legacyBytes), true);
         check("a Latin-1 file whose code page matches raises no accent alert", viewer.HasErrors, false);
         Wait(viewer.SaveFileAsync(legacy));
@@ -43,17 +43,21 @@ internal static class PrintJobChecks
         viewer.LoadZpl("^XA^PW800^LL400^FO20,20^A0N,30,30^FD##CIDADE##^FS^XZ");
         viewer.LoadCsvText("CIDADE\nSão Paulo\n");
         Pump(400);
-        received = Receive(viewer.NetworkPrinter, () => viewer.PrintCommand.ExecuteAsync(null));
+        received = Receive(viewer.NetworkPrinter, () => ReviewAndSend(viewer));
         check("an accent from a CSV is sent in the code page the printer reads",
             Encoding.UTF8.GetString(received), "^XA^PW800^LL400^FO20,20^A0N,30,30^FH_^FDS_C6o Paulo^FS^XZ");
         viewer.ClearCsvCommand.Execute(null);
 
         viewer.LoadZpl("^XA^FO20,20^A0N,30,30^FDone^FS^PQ2^XZ^XA^FO20,20^A0N,30,30^FDtwo^FS^PQ5^XZ");
         Pump(400);
-        Receive(viewer.NetworkPrinter, () => viewer.PrintCommand.ExecuteAsync(null));
+        viewer.SelectedLabelIndex = 1;
+        received = Receive(viewer.NetworkPrinter, () => ReviewAndSend(viewer));
+        check("previewing the second format still sends both", Encoding.UTF8.GetString(received), viewer.ZplText);
         check("the history counts the copies of every block", d.PrintLogs.ReadEntries()[0].Copies, 7);
         check("the viewer states the total before sending",
             FlyoutText(window, "PrintTotalText"), "Prints 7 labels, from 2 formats");
+
+        CheckViewerReview(window, viewer, d.PrintLogs, dir, check);
 
         // The designer: real jobs keep the markers, a test print fills them.
         vm.SelectedTab = MainViewModel.DesignerTab;
@@ -129,6 +133,8 @@ internal static class PrintJobChecks
         PumpUntil(() => vm.SelectedTab == MainViewModel.ViewerTab).Wait(0);
         check("viewing a job shows what was printed, not the file as it is now",
             viewer.ZplText, Encoding.UTF8.GetString(first));
+        check("history keeps the original markers and directives literal in the preview",
+            viewer.SubstituteForPreview(viewer.ZplText), Encoding.UTF8.GetString(first));
         history.Close();
 
         d.PrintLogs.Record("Designer", path, "tcp:127.0.0.1:9", 3, "^XA^FDnot kept^FS^XZ", keepZpl: false);
@@ -142,6 +148,143 @@ internal static class PrintJobChecks
             history.FindControl<Button>("ReprintButton")!.IsEnabled, false);
         history.Close();
         Pump();
+    }
+
+    private static Task ReviewAndSend(ViewerViewModel viewer)
+    {
+        viewer.RefreshPrintSummary();
+        return viewer.PrintCommand.ExecuteAsync(null);
+    }
+
+    private static void CheckViewerReview(MainWindow window, ViewerViewModel viewer, PrintLogStore log,
+        string dir, Action<string, object?, object?> check)
+    {
+        const string first = "^XA^FD##LOT##^FS^PQ2^XZ";
+        const string second = "^XA^FD##CITY##^FS^PQ5^XZ";
+        const string rows = "LOT;CITY\nA;Pillar\nB;Park\n";
+        string next = Path.Combine(dir, "next.zpl");
+        File.WriteAllText(next, second);
+        viewer.LoadZpl(first);
+        viewer.LoadCsvText(rows);
+        viewer.NextCsvRecordCommand.Execute(null);
+        viewer.OpenFile(Path.Combine(dir, "missing.zpl"));
+        check("failed open keeps the current record", viewer.SubstituteForPreview(viewer.ZplText), "^XA^FDB^FS^PQ2^XZ");
+        viewer.OpenFile(next);
+        check("opening a compatible file does not silently inherit a CSV", viewer.HasCsvLoaded, false);
+        viewer.LoadCsvText(rows);
+        viewer.OpenFromDesigner(first, 100, 50, 8, "handoff.lfl");
+        check("a Designer handoff starts with its own data context", viewer.HasCsvLoaded, false);
+
+        viewer.LoadCsvText(rows, "lots.csv");
+        viewer.NextCsvRecordCommand.Execute(null);
+        viewer.ReuseCsv = true;
+        viewer.OpenFile(next);
+        check("compatible reuse keeps the chosen record", viewer.SubstituteForPreview(second), "^XA^FDPark^FS^PQ5^XZ");
+        viewer.LoadZpl(first + "^XA^FD##OTHER##^FS^XZ");
+        check("incompatible reuse in a later format detaches the CSV and its preference",
+            (viewer.HasCsvLoaded, viewer.ReuseCsv), (false, false));
+        viewer.LoadCsvText(rows);
+        viewer.ReuseCsv = true;
+        viewer.LoadZpl("^XA^FDstatic^FS^XZ");
+        check("a job without fields cannot inherit a pinned CSV", viewer.HasCsvLoaded, false);
+        viewer.LoadZpl(first);
+        viewer.LoadCsvText(rows);
+        viewer.ReuseCsv = true;
+        byte[] capture = Encoding.UTF8.GetBytes("\uFEFF" + first);
+        viewer.LoadCapturedJob(new CapturedPrintJob("raw", DateTimeOffset.UtcNow, "test", capture.Length, capture));
+        Pump(350);
+        var view = window.GetVisualDescendants().OfType<ViewerView>().Single();
+        var editor = view.FindControl<AvaloniaEdit.TextEditor>("ZplEditor")!;
+        check("the received editor is read-only and CSV is disabled",
+            editor.IsReadOnly && !view.FindControl<Button>("ViewerDataButton")!.IsEffectivelyEnabled, true);
+        check("a capture drops the active CSV", viewer.HasCsvLoaded, false);
+        check("a capture previews marker syntax literally", viewer.SubstituteForPreview(viewer.ZplText), first);
+        check("a capture refuses implicit template mode", viewer.LoadCsvText(rows), false);
+        byte[] received = Receive(viewer.NetworkPrinter, () => ReviewAndSend(viewer));
+        check("resending a capture preserves the exact bytes including its BOM", received.SequenceEqual(capture), true);
+        string saved = Path.Combine(dir, "saved-capture.zpl");
+        Wait(viewer.SaveFileAsync(saved));
+        check("saving a capture preserves its original bytes", File.ReadAllBytes(saved).SequenceEqual(capture), true);
+        viewer.EditReceivedCopyCommand.Execute(null);
+        Pump(300);
+        check("an editable copy has no original path or stale CSV",
+            !editor.IsReadOnly && viewer.OpenedFilePath is null && !viewer.HasCsvLoaded && !viewer.IsReceivedJob, true);
+        check("an editable copy opts back into substitution", viewer.LoadCsvText(rows)
+            && viewer.SubstituteForPreview(first) == "^XA^FDA^FS^PQ2^XZ", true);
+        Wait(viewer.SaveFileAsync(saved));
+        check("editing a copy keeps the saved capture protected", File.ReadAllBytes(saved).SequenceEqual(capture), true);
+        viewer.LoadZpl(second);
+        viewer.LoadCsvText(rows);
+        viewer.LoadPrintedJob(Encoding.UTF8.GetBytes(first), "history.zpl");
+        check("history drops the active CSV", viewer.HasCsvLoaded, false);
+        check("history never substitutes samples", viewer.SubstituteForPreview(viewer.ZplText), first);
+
+        viewer.LoadZpl(first + second);
+        viewer.LoadCsvText("LOT\nA\n");
+        int before = log.ReadEntries().Count;
+        check("a missing column in the second format blocks the whole send", SendsNothing(viewer), true);
+        check("the warning names the missing column", viewer.PrintWarningText.Contains("CITY", StringComparison.Ordinal), true);
+        check("blocked work leaves the log unchanged", log.ReadEntries().Count, before);
+        check("a missing column is never filled with a sample in preview",
+            viewer.SubstituteForPreview(viewer.ZplText).Contains("123456789012", StringComparison.Ordinal), false);
+        viewer.LoadCsvText("LOT;CITY\nA;\nB;Park\n");
+        received = Receive(viewer.NetworkPrinter, () => ReviewAndSend(viewer));
+        check("an empty cell stays empty in the transmitted job", Encoding.UTF8.GetString(received),
+            "^XA^FDA^FS^PQ2^XZ^XA^FD^FS^PQ5^XZ");
+        check("the review shows source, record and empty column",
+            viewer.PrintSourceText.Contains("data.csv") && viewer.PrintSourceText.Contains("Record 1 / 2")
+            && viewer.PrintSourceText.Contains("Empty cells (CITY)"), true);
+        check("the receiver got the reviewed ZPL", viewer.ReviewedZpl, Encoding.UTF8.GetString(received));
+        check("the review and history agree on the address and byte count",
+            viewer.PrintScopeText.Contains(log.ReadEntries()[0].Printer)
+            && viewer.PrintScopeText.Contains($"{received.Length} bytes"), true);
+        check("changing the row invalidates the review", SendsNothing(viewer, () => viewer.NextCsvRecordCommand.Execute(null)), true);
+        check("changing the destination invalidates the review", SendsNothing(viewer, () =>
+        {
+            decimal port = viewer.NetworkPrinter.Port;
+            viewer.NetworkPrinter.Port = 1;
+            viewer.NetworkPrinter.Port = port;
+        }), true);
+        check("changing the ZPL invalidates the review", SendsNothing(viewer, () => viewer.ZplText += "\n"), true);
+        check("changing the selected format invalidates the review", SendsNothing(viewer, () => viewer.SelectedLabelIndex = 1), true);
+        viewer.ClearCsvCommand.Execute(null);
+        check("sample data requires an explicit choice before printing", SendsNothing(viewer), true);
+        received = Receive(viewer.NetworkPrinter, () =>
+        {
+            viewer.RefreshPrintSummary();
+            viewer.AllowSamplePrint = true;
+            return viewer.PrintCommand.ExecuteAsync(null);
+        });
+        check("confirmed sample values are sent for both formats", Encoding.UTF8.GetString(received),
+            "^XA^FD123456789012^FS^PQ2^XZ^XA^FD123456789012^FS^PQ5^XZ\n");
+        check("the sample choice lasts one send", viewer.AllowSamplePrint, false);
+        viewer.LoadZpl("^XA^FD##@Plant.City(CODE)##^FS^XZ");
+        viewer.LoadCsvText("Plant.City\nHarbor\n");
+        check("a script field accepts its supported short header",
+            viewer.SubstituteForPreview(viewer.ZplText), "^XA^FDHarbor^FS^XZ");
+        const string uncertain = "^XA^FD##LITERAL##^FS^PQ##COUNT##^XZ";
+        byte[] original = Encoding.UTF8.GetBytes(uncertain);
+        viewer.LoadPrintedJob(original, "unknown.zpl");
+        original[0] = 0;
+        received = Receive(viewer.NetworkPrinter, () => ReviewAndSend(viewer));
+        check("history takes its own copy of an unresolved job", Encoding.UTF8.GetString(received), uncertain);
+        check("an unresolved quantity stays unknown in review and history",
+            viewer.PrintTotalText.Contains("unknown", StringComparison.OrdinalIgnoreCase)
+            && log.ReadEntries()[0].CopiesDisplay == "x?", true);
+        viewer.LoadZpl(first);
+    }
+
+    private static bool SendsNothing(ViewerViewModel viewer, Action? change = null)
+    {
+        using var listener = new TcpListener(IPAddress.Loopback, 0);
+        listener.Start();
+        viewer.NetworkPrinter.Host = "127.0.0.1";
+        viewer.NetworkPrinter.Port = ((IPEndPoint)listener.LocalEndpoint).Port;
+        viewer.NetworkPrinter.CheckBeforeSending = false;
+        viewer.RefreshPrintSummary();
+        change?.Invoke();
+        Wait(viewer.PrintCommand.ExecuteAsync(null));
+        return !listener.Pending();
     }
 
     /// <summary>The buttons, check boxes and status that do not show all of their text.</summary>

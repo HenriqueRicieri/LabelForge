@@ -48,6 +48,33 @@ public sealed class BatchCliTests : IDisposable
         Assert.Equal("7891234567895", semi.Rows[0].Values["EAN"]);
     }
 
+    [Theory]
+    [InlineData("##COUNT##", 0, "unknown")]
+    [InlineData("bogus", 0, "unknown")]
+    [InlineData("5", 7, "7 label(s)")]
+    public async Task RawJob_ReportsActualQuantityOrUnknown(string quantity, int expectedLogCount, string expected)
+    {
+        string zpl = $"^XA^FDfirst^FS^PQ2^XZ^XA^FDsecond^FS^PQ{quantity}^XZ";
+        string input = WriteFile("multi.zpl", zpl);
+        string output = Path.Combine(_tempDir, "out.zpl");
+        var stdout = new StringWriter();
+        var stderr = new StringWriter();
+        int logged = -1;
+        byte[]? received = null;
+        int exit = await BatchCli.RunAsync(["print", input, "--printer", "TestQueue"], stdout, stderr,
+            windowsQueueSender: (_, bytes) => received = bytes, onPrinted: (_, _, count, _) => logged = count);
+        Assert.Equal(CliExitCode.Ok, exit);
+        Assert.Equal(Encoding.UTF8.GetBytes(zpl), received);
+        Assert.Equal(expectedLogCount, logged);
+        Assert.Contains(expected, stdout.ToString(), StringComparison.OrdinalIgnoreCase);
+
+        stdout.GetStringBuilder().Clear();
+        exit = await BatchCli.RunAsync(["export", input, "--output", output], stdout, stderr);
+        Assert.Equal(CliExitCode.Ok, exit);
+        Assert.Equal(zpl, await File.ReadAllTextAsync(output));
+        Assert.Contains(expected, stdout.ToString(), StringComparison.OrdinalIgnoreCase);
+    }
+
     [Fact]
     public async Task Print_SendsBatchToLoopbackTcpPrinter()
     {

@@ -72,6 +72,7 @@ This overview describes `main`. For differences from the published Windows build
 - Auto-discovered `##MARKER##` placeholders (or custom delimiters per label), script-macro preview samples (`##@Class.Method(...)##`), and safe preview/CSV modifiers (`@dd/MM/yyyy`, `@0,000`, `@SUBSTRING(1,10)`) that never mutate saved template markers.
 - Counters (`^SN` serialization or host-expanded print jobs), PC and printer-clock (`^FC`) date/time variables, imported field catalogs and script signature completion, and a searchable quick-insert palette in the Data tab.
 - Designer CSV record browser (UTF-8 and Windows-1252/CP1252), template CSV export, saved test-data scenarios (`Record 1 / N`, `Check all rows`), and per-label job settings (`^PQ`, `^MD`, `^PR`).
+- On `main`, Viewer shows the CSV record or sample source, destination, total, bytes and full ZPL before printing **all formats**. A missing CSV column blocks sending. Captures and history open read-only with an option to edit a copy.
 - Embedded catalog of 797 Zebra media specs plus custom presets, 203/300/600 dpi printer profiles with `~HI` firmware identification and firmware-gated warnings, UTF-8 (`^CI28`) or Legacy CP850 (`^CI0` + `^FH_`) encoding, and die-cut or continuous rolls.
 - TCP 9100 printing with status checks, Windows `RAW` queues in Designer and the CLI, label totals before sending, optional Designer `Test print` with preview values and a draft stamp, local print log with direct reprints (`File > Print Log...`), atomic `.lfl` saves, crash recovery snapshots, and rotating local crash logs (`Help > Open Logs Folder`, `Help > Copy Diagnostic Info`).
 
@@ -88,7 +89,7 @@ See [Project status](docs/STATUS.md) for verified revisions and known issues, th
 - ZPL-to-model import covers `^FB`/`^TB` text blocks, `^FR` reverse fields, `^SN` counters, `^FC` printer-clock fields, built-in fonts `0` and `A`-`H`, barcodes, shapes, and embedded graphics. Downloaded fonts and stored formats (`^DF`/`^XF`) are not yet supported; unsupported fonts fall back to font `0` with a warning, and printer-resident graphics cannot be recovered from a source file.
 - Preview samples, counters, and date/time sources work today, while per-variable operator prompts (pick lists, masks, length rules) and printer-stored formats (`^DF`/`^XF`) remain deferred.
 - Windows is the only packaged platform. Physical printer and scanner validation remains open. Offline barcode decoding checks the bitmap.
-- In Viewer, clear or reload the CSV after opening a document and verify all formats before sending. Check values containing `^FH` escape sequences and wait for a PDF export to finish before resizing. See [known issues and precautions](docs/STATUS.md#known-issues-and-precautions).
+- In `v0.10.0`, clear or reload the CSV after opening a document and verify all formats before sending. Check values containing `^FH` escape sequences and wait for a PDF export to finish before resizing. See [known issues and precautions](docs/STATUS.md#known-issues-and-precautions).
 
 ## Command-line printing and batch export
 
