@@ -44,6 +44,12 @@ Check the project files for exact package versions.
 
 ## Boundaries to preserve
 
+- Choose the lowest safe `.lfl` version on each save. Preserve the frozen
+  v1 document byte for byte. A stored `FieldHexIndicator` or an explicit
+  Code 128 `AddCheckDigit` request requires v2. A v1 Code 128 request needs
+  [review](STATUS.md#project-compatibility) before any output.
+- Keep local source paths in the recovery store, outside the shared project.
+  Persist the restored session before discarding the abandoned snapshot.
 - Core owns document/editing math without Avalonia dependencies. The canvas maps input
   to Core operations. Menus, shortcuts and context menus share commands.
 - Use CommunityToolkit observable-property/command generators and typed compiled

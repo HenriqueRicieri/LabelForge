@@ -41,7 +41,7 @@ public partial class DesignerView
             {
                 if (await ConfirmDiscardAsync())
                 {
-                    vm.OpenRecentCommand.Execute(path);
+                    await vm.OpenRecentCommand.ExecuteAsync(path);
                 }
             };
             RecentMenu.Items.Add(item);
@@ -191,7 +191,7 @@ public partial class DesignerView
     {
         if (ViewModel is { } vm && await ConfirmDiscardAsync())
         {
-            vm.RecoverDocumentCommand.Execute(null);
+            await vm.RecoverDocumentCommand.ExecuteAsync(null);
         }
     }
 
@@ -329,7 +329,7 @@ public partial class DesignerView
 
         if (files.FirstOrDefault()?.TryGetLocalPath() is { } path)
         {
-            vm.OpenLabelFile(path);
+            await vm.OpenLabelFileAsync(path);
         }
     }
 

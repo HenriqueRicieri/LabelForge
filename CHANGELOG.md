@@ -14,6 +14,15 @@ User-visible changes on `main` since `v0.3.0`, updated through 2026-12-26.
   to UTF-8 or removal of a byte order mark requires a separate file.
 - Designer and Viewer protect local input files across imports and tab
   changes. Saving or exporting one format cannot replace its original.
+- Designer asks what to print when a version 1 project has an ambiguous
+  Code 128 Mod 10 setting. Save the reviewed copy under a new name.
+  CLI and MCP also require a reviewed copy before processing that label.
+- Projects with a stored `^FH` indicator or an explicit Code 128 Mod 10
+  request use [version 2](docs/STATUS.md#project-compatibility) to prevent
+  older builds from silently changing the label. Other projects stay at
+  version 1.
+- Recovery remembers which local inputs to protect after a restart and
+  keeps the previous snapshot until the new session saves its own.
 
 ### Interface languages
 

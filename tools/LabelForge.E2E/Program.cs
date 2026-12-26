@@ -783,7 +783,12 @@ if (args.FirstOrDefault() == "snapshot" && args.Length >= 3)
 {
     if (LabelForge.Core.Io.StartupFile.FromArguments([args[1]]) is { } sf)
     {
-        vm.OpenStartupFile(sf);
+        var opened = vm.OpenStartupFileAsync(sf);
+        if (!opened.IsCompletedSuccessfully || !opened.Result)
+        {
+            Console.Error.WriteLine("The requested file could not open without user input.");
+            return 1;
+        }
     }
     var d = vm.Designer;
     var pick = d.Document.Elements.FirstOrDefault(e => e is LabelForge.Core.Model.BarcodeElement)
@@ -3809,6 +3814,9 @@ if (mode == "designer")
     Check("recovery: offer gone after recovering", !recovered.Designer.HasRecoveryOffer, true);
     Check("recovery: remnant discarded", !File.Exists(remnant), true);
 
+    recovered.Designer.AcceptDiscard();
+    recovered.Designer.ShutDown();
+
     // A session that ends properly leaves nothing, so the next start stays quiet. The label
     // still has the edit above, and ending properly with one means the user was asked and
     // chose Don't Save; ending without an answer keeps it (UnsavedChangesChecks).
@@ -3837,22 +3845,25 @@ if (mode == "designer")
     d.NewDocumentCommand.Execute(null);
     Pump(300);
 
-    vm.OpenStartupFile(new LabelForge.Core.Io.StartupFile(
+    var labelOpen = vm.OpenStartupFileAsync(new LabelForge.Core.Io.StartupFile(
         startupLabel, LabelForge.Core.Io.StartupFileKind.Label));
     Pump(600);
+    Check("startup .lfl: completes without review", labelOpen.IsCompletedSuccessfully && labelOpen.Result, true);
     Check("startup .lfl: opens on the Designer tab", tabs.SelectedIndex, 0);
     Check("startup .lfl: elements", d.Document.Elements.Count, 1);
     Check("startup .lfl: becomes a recent file", d.RecentFiles.Contains(startupLabel), true);
 
-    vm.OpenStartupFile(new LabelForge.Core.Io.StartupFile(
+    var zplOpen = vm.OpenStartupFileAsync(new LabelForge.Core.Io.StartupFile(
         FindGraphicSource(), LabelForge.Core.Io.StartupFileKind.Zpl));
     Pump(600);
+    Check("startup .zpl: opening completes", zplOpen.IsCompletedSuccessfully && zplOpen.Result, true);
     Check("startup .zpl: opens on the Viewer tab", tabs.SelectedIndex, 1);
     Check("startup .zpl: loads the file", vm.Viewer.ZplText.Contains("^XA"), true);
 
-    vm.OpenStartupFile(new LabelForge.Core.Io.StartupFile(
+    var unsupported = vm.OpenStartupFileAsync(new LabelForge.Core.Io.StartupFile(
         @"C:\nowhere\logo.png", LabelForge.Core.Io.StartupFileKind.Unsupported));
     Pump(300);
+    Check("startup .png: unsupported file is refused", unsupported.IsCompletedSuccessfully && !unsupported.Result, true);
     Check("startup .png: back on the Designer tab", tabs.SelectedIndex, 0);
     Check("startup .png: says the type is not supported", d.StatusText.Contains(".png"), true);
 

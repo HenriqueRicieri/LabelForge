@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
@@ -13,6 +14,7 @@ namespace LabelForge.App.ViewModels;
 public sealed class DocumentSources
 {
     private readonly string[] _paths;
+    internal IReadOnlyList<string> Paths => _paths;
     private DocumentSources(string[] paths) => _paths = paths;
     public static DocumentSources Empty { get; } = new([]);
 

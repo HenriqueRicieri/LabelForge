@@ -88,6 +88,44 @@ public sealed class McpServerTests : IDisposable
     }
 
     [Fact]
+    public void AutomationCannotResolveALegacyCode128FlagOrOverwriteAnOutput()
+    {
+        const string legacy = """
+            {"SchemaVersion":1,"Document":{"Elements":[
+              {"$type":"barcode","Symbology":"Code128","Data":"246810","AddCheckDigit":true}
+            ]}}
+            """;
+        string path = Path.Combine(_rootDir, "legacy.lfl");
+        string output = Path.Combine(_rootDir, "copy.lfl");
+        File.WriteAllText(path, legacy);
+        File.WriteAllText(output, "untouched");
+        var context = new AiToolContext(allowedRoots: [_rootDir]);
+        var tools = AiToolRegistry.CreateDefaultTools();
+        var export = AiToolRegistry.Find(tools, "label_to_zpl")!;
+        var save = AiToolRegistry.Find(tools, "save_label")!;
+        foreach (var result in new[]
+        {
+            export.Execute(new JsonObject { ["path"] = path }, context),
+            export.Execute(new JsonObject { ["label"] = JsonNode.Parse(legacy) }, context),
+            save.Execute(new JsonObject { ["path"] = output, ["label"] = legacy, ["exportZpl"] = true }, context),
+        })
+        {
+            Assert.True(result.IsError);
+            Assert.Contains("Mod 10", result.ToJsonString(), StringComparison.Ordinal);
+            Assert.Null(result.Payload["zpl"]);
+        }
+        Assert.Equal("untouched", File.ReadAllText(output));
+        Assert.False(File.Exists(Path.ChangeExtension(output, ".zpl")));
+        Assert.Equal(legacy, File.ReadAllText(path));
+
+        JsonNode reviewed = JsonNode.Parse(legacy)!;
+        reviewed["SchemaVersion"] = 2;
+        var accepted = export.Execute(new JsonObject { ["label"] = reviewed }, context);
+        Assert.False(accepted.IsError);
+        Assert.Contains(",N,Y^FD246810", accepted.Payload["zpl"]!.GetValue<string>(), StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void Tools_CreateEditVerifySaveAndMatchCoreOutputs()
     {
         var context = new AiToolContext(allowedRoots: [_rootDir]);

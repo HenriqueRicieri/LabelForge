@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Text.Json;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Input;
@@ -388,6 +389,141 @@ internal static class UnsavedChangesChecks
         restarted.Designer.ShutDown();
 
         CheckSourceProtection(NewShell("sources"), dir, check);
+
+        const string legacy = """
+            {"SchemaVersion":1,"Document":{"Elements":[
+              {"$type":"barcode","Id":"9cc248e3-b66c-4673-920e-d694267fc163","Symbology":"Code128","Data":"246810","AddCheckDigit":true},
+              {"$type":"barcode","Id":"8208f1ea-9926-4da5-b2e2-01623cc28dd0","Symbology":"Interleaved2of5","Data":"12345","AddCheckDigit":true}
+            ]}}
+            """;
+        string original = Path.Combine(dir, "old.lfl");
+        File.WriteAllText(original, legacy);
+        using var abandoned = new RecoveryStore(recovery, "old-label");
+        abandoned.Save(legacy, original);
+        abandoned.Release();
+        string duplicate = Path.Combine(dir, "duplicate.lfl");
+        File.Copy(original, duplicate);
+        CheckProjectReview(NewShell("review"), original, duplicate, legacy, Path.Combine(recovery, "review.recovery.json"), check);
+
+        var resumed = NewShell("review-resumed").Designer;
+        resumed.RecoverDocumentCommand.Execute(null);
+        Pump(300);
+        check("project: a reviewed copy survives another restart without a second decision",
+            resumed.HasUnsavedChanges && resumed.CurrentFilePath is null &&
+            resumed.GeneratedZpl.Contains(",N,Y^FD246810"), true);
+        check("project: restarting keeps the original protected",
+            !Finish(resumed.SaveToAsync(duplicate)) && File.ReadAllText(duplicate) == legacy, true);
+        resumed.AcceptDiscard();
+        resumed.ShutDown();
+
+        // A directory in place of this session's file simulates a failed atomic save.
+        using var previous = new RecoveryStore(recovery, "only-copy");
+        previous.Save(File.ReadAllText(Path.ChangeExtension(original, ".mod10.lfl")), null);
+        previous.Release();
+        Directory.CreateDirectory(Path.Combine(recovery, "blocked.recovery.json"));
+        var blocked = NewShell("blocked").Designer;
+        blocked.RecoverDocumentCommand.Execute(null);
+        Pump(300);
+        check("project: a failed recovery handoff keeps the readable snapshot",
+            blocked.HasUnsavedChanges && blocked.HasRecoveryOffer && File.Exists(previous.SnapshotPath), true);
+        blocked.AcceptDiscard();
+        blocked.ShutDown();
+        previous.Discard(previous.SnapshotPath);
+    }
+
+    private static void CheckProjectReview(MainViewModel vm, string path, string duplicate, string legacy,
+        string snapshotPath, Action<string, object?, object?> check)
+    {
+        var window = new MainWindow { DataContext = vm, Width = 1024, Height = 640 };
+        window.Show();
+        Pump(300);
+        var designer = vm.Designer;
+        var initial = designer.Document;
+        Window? Review() => window.OwnedWindows.OfType<Code128ReviewWindow>().FirstOrDefault(w => w.IsVisible);
+
+        check("project: non-interactive open refuses an ambiguous flag",
+            !designer.OpenLabelFile(path) && ReferenceEquals(initial, designer.Document) && Review() is null, true);
+        designer.RecoverDocumentCommand.Execute(null);
+        Pump(250);
+        check("project: recovery asks about Mod 10 before replacing anything",
+            Review() is not null && designer.HasRecoveryOffer && ReferenceEquals(initial, designer.Document), true);
+        check("project: the safe choice starts focused",
+            Review()?.FindControl<Button>("CancelButton")?.IsFocused, true);
+        Click(Review(), "CancelButton");
+        check("project: cancelling keeps the original snapshot and current label",
+            designer.HasRecoveryOffer && ReferenceEquals(initial, designer.Document), true);
+        designer.RecoverDocumentCommand.Execute(null);
+        Pump(250);
+        Click(Review(), "WithoutDigitButton");
+        check("project: release behavior changes only the Code 128 flag",
+            designer.Document.Elements.OfType<BarcodeElement>().Select(b => b.AddCheckDigit).SequenceEqual([false, true]), true);
+        check("project: reviewed recovery opens as an unsaved copy",
+            designer.CurrentFilePath is null && designer.HasUnsavedChanges && !designer.HasRecoveryOffer, true);
+        check("project: reviewed copy cannot replace its source",
+            !Finish(designer.SaveToAsync(path)) && File.ReadAllText(path) == legacy, true);
+        string copy = Path.ChangeExtension(path, ".reviewed.lfl");
+        check("project: release behavior saves a compatible copy", Finish(designer.SaveToAsync(copy))
+            && File.ReadAllText(copy).Contains("\"SchemaVersion\": 1"), true);
+        designer.OpenRecentCommand.Execute(path);
+        Pump(250);
+        check("project: recent file prompts with the saved copy still open", Review() is not null
+            && designer.CurrentFilePath == copy, true);
+        Click(Review(), "WithDigitButton");
+        check("project: keeping the digit opens an unsaved copy with the request intact",
+            designer.CurrentFilePath is null && designer.HasUnsavedChanges && designer.GeneratedZpl.Contains(",N,Y^FD246810"), true);
+        string mod10 = Path.ChangeExtension(path, ".mod10.lfl");
+        check("project: Mod 10 saves a protected copy", Finish(designer.SaveToAsync(mod10))
+            && File.ReadAllText(mod10).Contains("\"SchemaVersion\": 2") && File.ReadAllText(path) == legacy, true);
+        check("project: a reviewed file reopens without asking",
+            designer.OpenLabelFile(mod10) && Review() is null && !designer.HasUnsavedChanges, true);
+
+        var opened = vm.OpenStartupFileAsync(new StartupFile(path, StartupFileKind.Label));
+        Pump(250);
+        if (Review() is { } fromShell)
+        {
+            Press(fromShell, Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, null);
+        }
+        check("project: Escape cancels a shell open without changing the label",
+            opened.IsCompletedSuccessfully && !opened.Result && Review() is null && designer.CurrentFilePath == mod10, true);
+
+        var fromLog = vm.OpenPrintLogFileAsync(new PrintLogEntry(DateTimeOffset.UtcNow, "Designer", path, "test", 1, 1, "test"));
+        Pump(250);
+        bool prompted = Review() is not null;
+        Review()?.Close();
+        Pump(250);
+        check("project: closing the review from print history makes no choice",
+            prompted && fromLog.IsCompletedSuccessfully && fromLog.Result is null && designer.CurrentFilePath == mod10, true);
+
+        var duringEdit = designer.OpenLabelFileAsync(path);
+        Pump(250);
+        AddText(designer, "edit while reviewing");
+        Click(Review(), "WithoutDigitButton");
+        check("project: a delayed decision never replaces a newer edit",
+            duringEdit.IsCompletedSuccessfully && duringEdit.Result is null && designer.CurrentFilePath == mod10 &&
+            designer.GeneratedZpl.Contains("edit while reviewing"), true);
+
+        var again = designer.OpenLabelFileAsync(path);
+        Pump(250);
+        Click(Review(), "WithDigitButton");
+        check("project: an explicit choice is required again for the unchanged original",
+            again.IsCompletedSuccessfully && again.Result == true, true);
+
+        // A crash can interrupt the session before shutdown takes its final snapshot.
+        bool Protects(string source) => File.Exists(snapshotPath) &&
+            JsonSerializer.Deserialize<RecoverySnapshot>(File.ReadAllText(snapshotPath))?.ProtectedInputs is [var input]
+            && input == source;
+        PumpUntil(() => Protects(path), 3000);
+        check("project: the running session protects the reviewed source", Protects(path), true);
+        var second = designer.OpenLabelFileAsync(duplicate);
+        Pump(250);
+        Click(Review(), "WithDigitButton");
+        PumpUntil(() => Protects(duplicate), 3000);
+        check("project: identical documents keep the latest source after a crash",
+            second.IsCompletedSuccessfully && second.Result == true && Protects(duplicate), true);
+        designer.ShutDown();
+        window.Close();
+        Pump(200);
+        Click(Prompt(window), "DontSaveButton");
     }
 
     private static void CheckSourceProtection(MainViewModel vm, string dir, Action<string, object?, object?> check)
@@ -421,12 +557,6 @@ internal static class UnsavedChangesChecks
         Click(Prompt(window), "DontSaveButton");
         check("sources: reload reads the external version and resets the baseline",
             !viewer.IsDirty && viewer.ZplText == external && viewer.OpenedFilePath == source, true);
-
-        bool Finish(Task<bool> task)
-        {
-            PumpUntil(() => task.IsCompleted, 5000);
-            return task.IsCompletedSuccessfully && task.Result;
-        }
 
         viewer.ZplText = edited;
         File.WriteAllText(source, original);
@@ -517,6 +647,12 @@ internal static class UnsavedChangesChecks
         window.Close();
         Pump(200);
         designer.ShutDown();
+    }
+
+    private static bool Finish(Task<bool> task)
+    {
+        PumpUntil(() => task.IsCompleted, 5000);
+        return task.IsCompletedSuccessfully && task.Result;
     }
 
     private static void AddText(DesignerViewModel d, string text)

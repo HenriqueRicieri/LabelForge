@@ -64,7 +64,7 @@ public partial class DesignerViewModel : ViewModelBase
     /// generated property exists, and setting it there would try to persist what was just
     /// loaded.</summary>
     private bool _alignToLabel;
-    private string? _lastSnapshot;
+    private (string Lfl, string? Path, DocumentSources Sources)? _lastSnapshot;
 
     /// <summary>What the last drawn underlay was rendered from: the preview ZPL and the
     /// size it was drawn at. Re-rendering the same thing costs the whole engine and
@@ -353,7 +353,7 @@ public partial class DesignerViewModel : ViewModelBase
             return;
         }
 
-        _recovery.Save(SerializeDocument(), CurrentFilePath);
+        SaveRecovery(SerializeDocument());
         _recovery.Release();
     }
 

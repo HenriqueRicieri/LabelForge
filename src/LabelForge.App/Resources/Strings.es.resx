@@ -2727,6 +2727,27 @@
   <data name="SaveConflict.Source" xml:space="preserve">
     <value>Este archivo es una de las fuentes de la etiqueta actual. Elige otro archivo de salida.</value>
   </data>
+  <data name="Code128Review.Question" xml:space="preserve">
+    <value>¿Pedir a la impresora un dígito adicional Mod 10?</value>
+  </data>
+  <data name="Code128Review.Single" xml:space="preserve">
+    <value>Tu elección se aplica a un campo Code 128.</value>
+  </data>
+  <data name="Code128Review.Multiple" xml:space="preserve">
+    <value>Tu elección se aplica a los {0} campos Code 128 afectados.</value>
+  </data>
+  <data name="Code128Review.Detail" xml:space="preserve">
+    <value>La versión 0.10.0 enviaba N para esta opción. Algunas versiones de prueba enviaban Y para pedir el dígito adicional. Comprueba el ZPL original o escanea una etiqueta impresa antes de elegir.</value>
+  </data>
+  <data name="Code128Review.Copy" xml:space="preserve">
+    <value>La etiqueta se abre como copia. Guárdala con otro nombre.</value>
+  </data>
+  <data name="Code128Review.WithoutDigit" xml:space="preserve">
+    <value>Sin dígito adicional</value>
+  </data>
+  <data name="Code128Review.WithDigit" xml:space="preserve">
+    <value>Pedir Mod 10</value>
+  </data>
   <data name="SaveConflict.Title" xml:space="preserve">
     <value>No se puede reemplazar {0}</value>
   </data>

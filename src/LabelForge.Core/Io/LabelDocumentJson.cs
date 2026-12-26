@@ -11,7 +11,7 @@ namespace LabelForge.Core.Io;
 /// </summary>
 public static class LabelDocumentJson
 {
-    public const int CurrentSchemaVersion = 1;
+    public const int CurrentSchemaVersion = 2;
 
     private static readonly JsonSerializerOptions Options = new()
     {
@@ -24,7 +24,10 @@ public static class LabelDocumentJson
     public static string Serialize(LabelDocument document)
     {
         ArgumentNullException.ThrowIfNull(document);
-        return JsonSerializer.Serialize(new Envelope(CurrentSchemaVersion, document), Options);
+        // Keep v1 byte-for-byte until an older reader would silently change the job.
+        // Version 1 drops the ^FH indicator and always writes N for Code 128 Mod 10.
+        int version = document.Elements.Any(e => e?.FieldHexIndicator is not null || RequestsCode128Digit(e)) ? 2 : 1;
+        return JsonSerializer.Serialize(new Envelope(version, document), Options);
     }
 
     /// <summary>Serializes a single element (clipboard, cloning).</summary>
@@ -60,7 +63,7 @@ public static class LabelDocumentJson
     {
         ArgumentNullException.ThrowIfNull(json);
         Envelope? envelope = JsonSerializer.Deserialize<Envelope>(json, Options);
-        if (envelope?.Document is null)
+        if (envelope?.Document?.Elements is null || envelope.Document.Elements.Any(e => e is null))
         {
             throw new JsonException("The file does not contain a label document.");
         }
@@ -71,6 +74,43 @@ public static class LabelDocumentJson
                 $"The file uses schema version {envelope.SchemaVersion}; this build supports up to {CurrentSchemaVersion}.");
         }
 
+        // 0.10.0 could retain the unused Interleaved 2 of 5 flag after switching
+        // symbologies. Development builds used the same v1 bytes for an intentional
+        // ^BC request. Only a human can tell which job the label should produce.
+        if (envelope.SchemaVersion < 2 && envelope.Document.Elements.Any(RequestsCode128Digit))
+        {
+            throw new Code128ReviewRequiredException(envelope.Document);
+        }
+
         return envelope.Document;
+    }
+
+    internal static bool RequestsCode128Digit(Element? e) =>
+        e is BarcodeElement { Symbology: BarcodeSymbology.Code128, AddCheckDigit: true };
+}
+
+/// <summary>A v1 label that needs a decision before it can be used for output.</summary>
+public sealed class Code128ReviewRequiredException : JsonException
+{
+    private readonly LabelDocument _document;
+
+    internal Code128ReviewRequiredException(LabelDocument document)
+        : base("Ambiguous Code 128 Mod 10 flag in a version 1 project. Open it in Designer and save a reviewed copy.")
+    {
+        _document = document;
+        AffectedCount = document.Elements.Count(LabelDocumentJson.RequestsCode128Digit);
+    }
+
+    public int AffectedCount { get; }
+
+    public LabelDocument Resolve(bool requestDigit)
+    {
+        var copy = _document.CopyForRender();
+        foreach (var barcode in copy.Elements.OfType<BarcodeElement>().Where(LabelDocumentJson.RequestsCode128Digit))
+        {
+            barcode.AddCheckDigit = requestDigit;
+        }
+
+        return copy;
     }
 }

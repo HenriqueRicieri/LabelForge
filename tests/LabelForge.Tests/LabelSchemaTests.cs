@@ -10,6 +10,15 @@ namespace LabelForge.Tests;
 public sealed class LabelSchemaTests
 {
     [Fact]
+    public void Schema_AcceptsBothProjectVersions()
+    {
+        JsonObject version = Assert.IsType<JsonObject>(LabelSchema.Build()["properties"]?["SchemaVersion"]);
+        Assert.False(version.ContainsKey("const"));
+        Assert.Equal(1, version["minimum"]?.GetValue<int>());
+        Assert.Equal(2, version["maximum"]?.GetValue<int>());
+    }
+
+    [Fact]
     public void Schema_CoversEveryJsonDerivedTypeRegisteredOnElement()
     {
         JsonObject schema = LabelSchema.Build();

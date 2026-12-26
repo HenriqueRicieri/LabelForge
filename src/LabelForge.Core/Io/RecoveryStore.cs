@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Serialization;
 
 namespace LabelForge.Core.Io;
 
@@ -9,11 +10,13 @@ namespace LabelForge.Core.Io;
 /// been saved. That is the case worth recovering most, since there is nothing else.</param>
 /// <param name="SavedAtUtc">When the snapshot was taken, so the offer can say how much
 /// work is in it rather than asking blind.</param>
+/// <param name="ProtectedInputs">Local files that a restored copy must not replace.</param>
 public sealed record RecoverySnapshot(
     string SnapshotPath,
     string Lfl,
     string? OriginalPath,
-    DateTime SavedAtUtc);
+    DateTime SavedAtUtc,
+    IReadOnlyList<string>? ProtectedInputs = null);
 
 /// <summary>
 /// Periodic snapshots of the open document, so a crash costs the last few seconds rather
@@ -42,7 +45,11 @@ public sealed class RecoveryStore : IDisposable
 
     private static readonly JsonSerializerOptions Options = new() { WriteIndented = true };
 
-    private sealed record Envelope(string? OriginalPath, string Lfl);
+    private sealed record Envelope(
+        string? OriginalPath,
+        string Lfl,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        IReadOnlyList<string>? ProtectedInputs = null);
 
     private readonly string _directory;
     private readonly string _snapshotPath;
@@ -71,7 +78,7 @@ public sealed class RecoveryStore : IDisposable
     /// <returns>Why it could not be written, or null. The caller keeps working either
     /// way; all that is lost is the safety net, and saying so once is better than saying
     /// nothing or saying it every thirty seconds.</returns>
-    public string? Save(string lfl, string? originalPath)
+    public string? Save(string lfl, string? originalPath, IReadOnlyList<string>? protectedInputs = null)
     {
         ArgumentNullException.ThrowIfNull(lfl);
         ObjectDisposedException.ThrowIf(_disposed, this);
@@ -84,7 +91,8 @@ public sealed class RecoveryStore : IDisposable
             // needed, and an overwrite in place would have truncated it.
             AtomicFile.WriteAllText(
                 _snapshotPath,
-                JsonSerializer.Serialize(new Envelope(originalPath, lfl), Options));
+                JsonSerializer.Serialize(new Envelope(originalPath, lfl,
+                    protectedInputs is { Count: > 0 } ? protectedInputs : null), Options));
             return null;
         }
         catch (Exception ex)
@@ -261,7 +269,7 @@ public sealed class RecoveryStore : IDisposable
             return string.IsNullOrWhiteSpace(envelope?.Lfl)
                 ? null
                 : new RecoverySnapshot(
-                    path, envelope.Lfl, envelope.OriginalPath, File.GetLastWriteTimeUtc(path));
+                    path, envelope.Lfl, envelope.OriginalPath, File.GetLastWriteTimeUtc(path), envelope.ProtectedInputs);
         }
         catch (Exception)
         {

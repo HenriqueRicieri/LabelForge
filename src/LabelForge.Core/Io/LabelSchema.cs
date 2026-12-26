@@ -170,8 +170,9 @@ public static class LabelSchema
                 ["SchemaVersion"] = new JsonObject
                 {
                     ["type"] = "integer",
-                    ["const"] = LabelDocumentJson.CurrentSchemaVersion,
-                    ["description"] = "File envelope schema version (currently 1).",
+                    ["minimum"] = 1,
+                    ["maximum"] = LabelDocumentJson.CurrentSchemaVersion,
+                    ["description"] = "Use version 2 for a stored FieldHexIndicator or Code128 AddCheckDigit=true. Use version 1 otherwise.",
                 },
                 ["Document"] = new JsonObject
                 {

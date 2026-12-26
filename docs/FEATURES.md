@@ -68,5 +68,6 @@ before saving, exporting or printing.
 
 ## Safety, recovery and packaging
 
+- **Opening older projects on `main`.** If Designer asks about an extra Code 128 digit, check the original ZPL or scan a known label. The choice applies to all affected fields in the copy. Cancel leaves the current label and any recovery offer in place. See [project compatibility](STATUS.md#project-compatibility) before going back to an older version.
 - **Unsaved state, crash recovery and local logs**: Dirty-state asterisk in the window title, save prompts before destructive actions, automatic background snapshots for crash/session-shutdown recovery, and rotating local crash logs under `%LocalAppData%/LabelForge.UserData/logs` (zero label content) accessible via `Help > Open Logs Folder` and `Help > Copy Diagnostic Info`.
 - **Start screen, themes, updates and verification**: Optional startup screen with new blank label, Open, recent files and starter samples (`File > Start Screen` reopens it). Full Light and Dark themes, custom app icon, `Help > About`, silent daily startup update checks (`Help > Check for updates on startup`), automated Velopack GitHub Releases with `SHA256SUMS.txt` and GitHub Build Provenance Attestations, and release verification/code signing documentation (`SECURITY.md`, `docs/CODE-SIGNING.md`).

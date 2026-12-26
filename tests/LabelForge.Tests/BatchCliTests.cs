@@ -35,6 +35,30 @@ public sealed class BatchCliTests : IDisposable
     }
 
     [Fact]
+    public async Task AmbiguousCode128_NeverPrintsOrOverwritesAnExport()
+    {
+        string input = WriteFile("legacy.lfl", """
+            {"SchemaVersion":1,"Document":{"Elements":[
+              {"$type":"barcode","Symbology":"Code128","AddCheckDigit":true,"Data":"246810"}
+            ]}}
+            """);
+        string output = WriteFile("result.zpl", "keep");
+        var stdout = new StringWriter();
+        var stderr = new StringWriter();
+        int sent = 0;
+        int printed = await BatchCli.RunAsync(["print", input, "--printer", "TestQueue"], stdout, stderr,
+            windowsQueueSender: (_, _) => sent++);
+        int exported = await BatchCli.RunAsync(["export", input, "--output", output], stdout, stderr);
+        Assert.Equal(0, sent);
+        Assert.Equal("keep", await File.ReadAllTextAsync(output));
+        Assert.Equal(CliExitCode.BadInput, printed);
+        Assert.Equal(CliExitCode.BadInput, exported);
+        Assert.Empty(stdout.ToString());
+        Assert.Contains("Mod 10", stderr.ToString(), StringComparison.Ordinal);
+        Assert.Contains("Designer", stderr.ToString(), StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void CsvTable_ParsesCommaSemicolonAndQuotedFields()
     {
         CsvTable comma = CsvTable.Parse("ITEM,DESC\r\n001,\"Box, \"\"Large\"\"\"\r\n002,Plain\r\n");

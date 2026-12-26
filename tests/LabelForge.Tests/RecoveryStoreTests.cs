@@ -46,10 +46,27 @@ public sealed class RecoveryStoreTests : IDisposable
 
         Assert.Contains("work in progress", found.Lfl, StringComparison.Ordinal);
         Assert.Equal(@"C:\labels\pedido.lfl", found.OriginalPath);
+        Assert.Null(found.ProtectedInputs);
         Assert.Equal(
             "work in progress",
             Assert.IsType<TextElement>(
                 Assert.Single(LabelDocumentJson.Deserialize(found.Lfl).Elements)).Text);
+    }
+
+    [Fact]
+    public void LocalInputsSurviveRecoveryButAreNeverEmbeddedInTheProject()
+    {
+        string lfl = Lfl("copy");
+        string[] inputs = [Path.Combine(_directory, "source.lfl"), Path.Combine(_directory, "batch.zpl")];
+        using var previous = new RecoveryStore(_directory, "previous");
+        Assert.Null(previous.Save(lfl, null, inputs));
+        previous.Release();
+
+        using var next = new RecoveryStore(_directory, "next");
+        RecoverySnapshot saved = Assert.Single(next.FindAbandoned());
+        Assert.Null(saved.OriginalPath);
+        Assert.Equal(inputs, saved.ProtectedInputs);
+        Assert.Equal(lfl, saved.Lfl);
     }
 
     /// <summary>The case worth recovering most: a document that was never saved anywhere,

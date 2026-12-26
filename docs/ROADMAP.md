@@ -11,16 +11,20 @@ format, a stale CSV row or an incorrect batch total.
 
 The five [corrections on main](STATUS.md#corrections-on-main) passed a
 [local package rehearsal](STATUS.md#windows-package-rehearsal-on-2026-12-26).
-Test the installer and physical output on the same candidate. Keep
-`v0.10.0` precautions in place for existing installations.
+The rehearsal uncovered a [project compatibility issue](STATUS.md#project-compatibility)
+when switching versions. Use a candidate that includes the fix for both
+installer and physical checks. Keep `v0.10.0` precautions in place for
+existing installations.
 
 ## Release checks
 
 - [Windows packaging](../.github/workflows/release.yml) requires the full
   [CI matrix](../.github/workflows/ci.yml) on the candidate commit. Test a
   clean install, update from `v0.10.0`, recovery and rollback on an isolated
-  Windows profile. Record the commit, checksums, failures and remaining
-  limitations. Finish the [native helper review](DEVELOPMENT.md#windows-packaging)
+  Windows profile. Include v1 projects, a cancelled Code 128 review, a
+  recovered copy and a v2 project that the old application must refuse.
+  Record the commit, checksums, failures and remaining limitations.
+  Finish the [native helper review](DEVELOPMENT.md#windows-packaging)
   before distribution.
 - For print changes, run the candidate on a real Zebra. Check accents and code
   page carry-over, measure an 80 mm reference, scan Code 128 with and without

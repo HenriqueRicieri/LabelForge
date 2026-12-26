@@ -172,7 +172,7 @@ public partial class DesignerViewModel
     /// when it never had one, so saving asks where it goes instead of inventing a
     /// location, and with its original path when it had one.</summary>
     [RelayCommand]
-    private void RecoverDocument()
+    private async Task RecoverDocumentAsync()
     {
         if (_pendingRecovery is not { } snapshot)
         {
@@ -181,23 +181,49 @@ public partial class DesignerViewModel
 
         try
         {
-            LoadDocument(LabelDocumentJson.Deserialize(snapshot.Lfl), snapshot.OriginalPath);
+            DocumentSources sources = DocumentSources.Empty;
+            foreach (string input in snapshot.ProtectedInputs ?? [])
+            {
+                sources = sources.Including(input);
+            }
 
-            // The recovered work is in no file, whatever path it came from, so it stays
-            // modified until it is saved and closing asks about it.
-            _savedState = null;
-            IsDirty = true;
-            Notify(Localizer.T("Recovery.Recovered"));
+            if (!await RestoreDocumentAsync(snapshot, sources))
+            {
+                return;
+            }
+
+            // Transfer the work to this session before releasing its only other copy.
+            if (SaveRecovery(SerializeDocument()) is { } error)
+            {
+                Notify(Localizer.F("Status.CouldNotSave", error));
+                return;
+            }
+
+            DismissRecovery();
         }
         catch (Exception ex)
         {
-            // The snapshot is kept: an unreadable one may still be worth a second look,
-            // and Discard is right there for throwing it away on purpose.
+            // Keep unreadable snapshots available for a later build.
             Notify(Localizer.F("Recovery.ReadError", ex.Message));
-            return;
+        }
+    }
+
+    private async Task<bool> RestoreDocumentAsync(RecoverySnapshot snapshot, DocumentSources sources)
+    {
+        try
+        {
+            LoadDocument(LabelDocumentJson.Deserialize(snapshot.Lfl), snapshot.OriginalPath);
+        }
+        catch (Code128ReviewRequiredException review)
+        {
+            return await ReviewCopyAsync(review, snapshot.OriginalPath, sources) == true;
         }
 
-        DismissRecovery();
+        _importSources = sources;
+        _savedState = null;
+        IsDirty = true;
+        Notify(Localizer.T("Recovery.Recovered"));
+        return true;
     }
 
     /// <summary>Throws the snapshot away. Both answers are decisions, and only an
@@ -243,13 +269,13 @@ public partial class DesignerViewModel
                 return;
             }
 
-            if (string.Equals(lfl, _lastSnapshot, StringComparison.Ordinal))
+            // Identical copies can have different save targets and protected inputs.
+            if (_lastSnapshot == (lfl, CurrentFilePath, _importSources))
             {
                 return;
             }
 
-            _lastSnapshot = lfl;
-            _recovery.Save(lfl, CurrentFilePath);
+            SaveRecovery(lfl);
         }
         catch (Exception)
         {
@@ -264,6 +290,17 @@ public partial class DesignerViewModel
     {
         _lastSnapshot = null;
         _recovery.Clear();
+    }
+
+    private string? SaveRecovery(string lfl)
+    {
+        string? error = _recovery.Save(lfl, CurrentFilePath, _importSources.Paths);
+        if (error is null)
+        {
+            _lastSnapshot = (lfl, CurrentFilePath, _importSources);
+        }
+
+        return error;
     }
 
 
@@ -651,12 +688,83 @@ public partial class DesignerViewModel
     }
 
     [RelayCommand]
-    private void OpenRecent(string? path)
+    private async Task OpenRecentAsync(string? path)
     {
         if (!string.IsNullOrEmpty(path))
         {
-            OpenLabelFile(path);
+            await OpenLabelFileAsync(path);
         }
+    }
+
+    internal Func<string, int, Task<bool?>>? ReviewCode128 { get; set; }
+
+    private async Task<bool?> ReviewCopyAsync(Code128ReviewRequiredException review, string? path, DocumentSources sources)
+    {
+        if (ReviewCode128 is null)
+        {
+            Notify(review.Message);
+            return false;
+        }
+
+        long epoch = DocumentEpoch;
+        string before = SerializeDocument();
+        string name = path is null ? Localizer.T("Common.Untitled") : Path.GetFileName(path);
+        bool? choice = await ReviewCode128(name, review.AffectedCount);
+        if (choice is null || epoch != DocumentEpoch || before != SerializeDocument())
+        {
+            return null;
+        }
+
+        var inputs = sources.Including(path);
+        LoadDocument(review.Resolve(choice.Value), path: null);
+        _importSources = inputs;
+        _savedState = null;
+        IsDirty = true;
+        Notify(Localizer.T("Code128Review.Copy"));
+        return true;
+    }
+
+    /// <summary>Interactive opens may ask how to interpret a v1 Code 128 flag.
+    /// Returns null when the user keeps the current label.</summary>
+    public async Task<bool?> OpenLabelFileAsync(string path)
+    {
+        if (TryOpenLabelFile(path, out var review))
+        {
+            return true;
+        }
+
+        if (review is null)
+        {
+            return false;
+        }
+
+        try
+        {
+            bool? opened = await ReviewCopyAsync(review, path, DocumentSources.Empty);
+            if (opened == true)
+            {
+                RegisterRecentFile(path);
+            }
+
+            return opened;
+        }
+        catch (Exception ex)
+        {
+            Notify(Localizer.F("Status.CouldNotOpen", ex.Message));
+            return false;
+        }
+    }
+
+    /// <summary>Automation cannot make a printing decision on the user's behalf.</summary>
+    public bool OpenLabelFile(string path)
+    {
+        bool opened = TryOpenLabelFile(path, out var review);
+        if (review is not null)
+        {
+            Notify(review.Message);
+        }
+
+        return opened;
     }
 
     /// <summary>
@@ -667,9 +775,10 @@ public partial class DesignerViewModel
     /// </summary>
     /// <returns>True when the label opened. A caller that chose the path itself, rather
     /// than being handed one, wants to know.</returns>
-    public bool OpenLabelFile(string path)
+    private bool TryOpenLabelFile(string path, out Code128ReviewRequiredException? review)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
+        review = null;
 
         try
         {
@@ -677,6 +786,11 @@ public partial class DesignerViewModel
             StatusText = Localizer.F("Status.Opened", Path.GetFileName(path));
             RegisterRecentFile(path);
             return true;
+        }
+        catch (Code128ReviewRequiredException ex)
+        {
+            review = ex;
+            return false;
         }
         catch (Exception ex)
         {

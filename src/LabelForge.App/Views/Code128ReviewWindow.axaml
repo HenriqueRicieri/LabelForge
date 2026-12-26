@@ -1,0 +1,25 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:loc="using:LabelForge.App.Localization"
+        x:Class="LabelForge.App.Views.Code128ReviewWindow"
+        Title="LabelForge"
+        Width="480" SizeToContent="Height"
+        CanResize="False" CanMinimize="False" CanMaximize="False" ShowInTaskbar="False"
+        WindowStartupLocation="CenterOwner"
+        Background="{DynamicResource AppPanelBackground}">
+    <StackPanel Margin="20,18,20,16" Spacing="8">
+        <TextBlock Text="{loc:T Code128Review.Question}" FontSize="16" FontWeight="SemiBold" TextWrapping="Wrap" />
+        <TextBlock Name="FileName" TextWrapping="Wrap" />
+        <TextBlock Name="AffectedFields" TextWrapping="Wrap" />
+        <TextBlock Text="{loc:T Code128Review.Detail}" TextWrapping="Wrap" />
+        <TextBlock Text="{loc:T Code128Review.Copy}" Opacity="0.8" TextWrapping="Wrap" />
+        <WrapPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,8,0,0">
+            <Button Name="WithoutDigitButton" Content="{loc:T Code128Review.WithoutDigit}"
+                    Margin="0,4,8,0" Click="OnWithoutDigit" />
+            <Button Name="WithDigitButton" Content="{loc:T Code128Review.WithDigit}"
+                    Margin="0,4,8,0" Click="OnWithDigit" />
+            <Button Name="CancelButton" Content="{loc:T Common.Cancel}" IsCancel="True"
+                    Margin="0,4,0,0" Click="OnCancel" />
+        </WrapPanel>
+    </StackPanel>
+</Window>

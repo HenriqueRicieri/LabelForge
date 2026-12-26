@@ -25,6 +25,7 @@ public partial class MainWindow : Window
         if (_shell is not null)
         {
             _shell.ConfirmDesignerReplacement = null;
+            _shell.Designer.ReviewCode128 = null;
             _shell.Viewer.ConfirmReplacement = null;
         }
 
@@ -32,6 +33,8 @@ public partial class MainWindow : Window
         if (shell is not null)
         {
             shell.ConfirmDesignerReplacement = () => DesignerView.ConfirmSessionAsync(shell.Designer, PromptOwner);
+            shell.Designer.ReviewCode128 = (name, count) =>
+                new Code128ReviewWindow(name, count).ShowDialog<bool?>(PromptOwner);
             shell.Viewer.ConfirmReplacement = () => ViewerView.ConfirmDiscardAsync(shell.Viewer, PromptOwner);
         }
     }

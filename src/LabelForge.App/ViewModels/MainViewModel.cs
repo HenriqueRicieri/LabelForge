@@ -107,9 +107,10 @@ public partial class MainViewModel : ViewModelBase
             return null;
         }
 
-        if (!(label ? Designer.OpenLabelFile(path) : Viewer.OpenFile(path) is not null))
+        bool? opened = label ? await Designer.OpenLabelFileAsync(path) : Viewer.OpenFile(path) is not null;
+        if (opened != true)
         {
-            return false;
+            return opened;
         }
 
         SelectedTab = label ? DesignerTab : ViewerTab;
@@ -170,13 +171,13 @@ public partial class MainViewModel : ViewModelBase
     /// because they opened an unrelated file would be the worse mistake by far.
     /// </summary>
     /// <returns>True when the file was opened.</returns>
-    public bool OpenStartupFile(StartupFile file)
+    public async Task<bool> OpenStartupFileAsync(StartupFile file)
     {
         switch (file.Kind)
         {
             case StartupFileKind.Label:
                 SelectedTab = DesignerTab;
-                return Designer.OpenLabelFile(file.Path);
+                return await Designer.OpenLabelFileAsync(file.Path) == true;
 
             case StartupFileKind.Zpl:
                 SelectedTab = ViewerTab;

@@ -2727,6 +2727,27 @@
   <data name="SaveConflict.Source" xml:space="preserve">
     <value>This file is a source for the current label. Choose a separate output file.</value>
   </data>
+  <data name="Code128Review.Question" xml:space="preserve">
+    <value>Ask the printer for an extra Mod 10 digit?</value>
+  </data>
+  <data name="Code128Review.Single" xml:space="preserve">
+    <value>Your choice applies to one Code 128 field.</value>
+  </data>
+  <data name="Code128Review.Multiple" xml:space="preserve">
+    <value>Your choice applies to all {0} affected Code 128 fields.</value>
+  </data>
+  <data name="Code128Review.Detail" xml:space="preserve">
+    <value>Version 0.10.0 sent N for this setting. Some test builds sent Y to request an extra digit. Check the original ZPL or scan a printed label before choosing.</value>
+  </data>
+  <data name="Code128Review.Copy" xml:space="preserve">
+    <value>The label opens as a copy. Save it under a new name.</value>
+  </data>
+  <data name="Code128Review.WithoutDigit" xml:space="preserve">
+    <value>No extra digit</value>
+  </data>
+  <data name="Code128Review.WithDigit" xml:space="preserve">
+    <value>Request Mod 10</value>
+  </data>
   <data name="SaveConflict.Title" xml:space="preserve">
     <value>Cannot replace {0}</value>
   </data>

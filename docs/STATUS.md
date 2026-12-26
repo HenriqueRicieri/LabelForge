@@ -3,6 +3,8 @@
 As of 2026-12-26 the five [corrections on main](#corrections-on-main) are
 available from source and passed a
 [local Windows package rehearsal](#windows-package-rehearsal-on-2026-12-26).
+Later checks against `v0.10.0` led to a
+[project compatibility change](#project-compatibility) on `main`.
 The published Windows package still needs the
 [precautions below](#known-issues-and-precautions). See the
 [roadmap](ROADMAP.md#release-checks) for release checks.
@@ -42,6 +44,35 @@ The published Windows package still needs the
   70 x 30 mm. The PDF page stayed at 283 x 170 points after rounding.
   Immediate export uses the selected format's auto-size. Obsolete images
   and errors no longer replace a newer preview.
+
+## Project compatibility
+
+Keep the original `.lfl` before switching versions. Opening a file on
+`main` leaves it unchanged on disk. The saved copy uses the lowest
+version that preserves the print settings.
+
+| What the project stores | What happens on save |
+| --- | --- |
+| No field hex indicator and no Code 128 Mod 10 request | Version 1. This includes Interleaved 2 of 5 with its check digit enabled. |
+| A `^FH` indicator such as `\|`, or a Code 128 Mod 10 request | Version 2. The `v0.10.0` reader refuses it before it can drop the indicator or change the Code 128 command. |
+
+### When Designer asks about Code 128
+
+Version 1 files can contain the same flag for two different jobs. In
+`v0.10.0`, switching from Interleaved 2 of 5 to Code 128 could leave
+the flag set. That build still sent `N`. Some development builds sent
+`Y` to request an additional Mod 10 digit.
+
+Compare the last parameter in `^BCN,80,Y,N,N` or `^BCN,80,Y,N,Y`
+with the original command, or scan a known good label. Choose **No extra
+digit** for `N` or **Request Mod 10** for `Y`. The choice applies to all
+flagged Code 128 fields. Check each one before printing, especially if the
+label needs both behaviors. Save under a new name. CLI and MCP stop on
+ambiguous files until a reviewed copy is supplied.
+
+Cancel keeps the current label and any pending recovery offer. Recovery
+retains the previous snapshot until the new session writes its own.
+Local input paths stay in the recovery store, outside the shared `.lfl`.
 
 ## Changes between the release and the reviewed commit
 
@@ -85,13 +116,31 @@ For current source behavior see [corrections on main](#corrections-on-main).
 
 ## Verification
 
+### Project compatibility on 2026-12-26
+
+- Checked the published portable ZIP against its SHA-256 digest and used
+  its actual assemblies to open, save and reopen synthetic projects across
+  versions. The old build silently dropped a field hex indicator and sent
+  `N` for a requested Code 128 digit. The same build now refuses both v2
+  files. Neither original changed. A frozen v1 project stayed byte-for-byte
+  identical and an ordinary label produced the same ZPL in both versions.
+- A Release build passed 1,787 tests and 115 checks for unsaved work.
+  Coverage includes cancelling the review, opening a protected copy,
+  recovering after a second interruption, switching between identical
+  labels with different sources and failing to write a replacement snapshot.
+  Checked the review dialog in English, Brazilian Portuguese and Spanish
+  on Windows, including a 1024 x 640 window.
+- Tested migration and recovery in temporary directories. This checks
+  project behavior separately from the installer and Windows shell.
+
 ### Windows package rehearsal on 2026-12-26
 
 The unsigned local build `0.10.1-qa.ee92717` came from a clean checkout of
 [`ee92717`](https://github.com/HenriqueRicieri/LabelForge/commit/ee92717df467ab76c9592c692407f77489f8c9c7).
 [All 12 CI jobs](https://github.com/HenriqueRicieri/LabelForge/actions/runs/51955418435)
-passed on that commit. This rehearsal preceded the change that makes
-[packaging](../.github/workflows/release.yml) depend on the full CI matrix.
+passed on that commit. This rehearsal predates the project compatibility
+fix and the change that makes [packaging](../.github/workflows/release.yml)
+depend on the full CI matrix.
 It produced no GitHub Release.
 
 - Both archives matched the same 267 application and runtime files from

@@ -42,8 +42,11 @@ public partial class App : Application
             // somewhere to show.
             if (StartupFile.FromArguments(desktop.Args) is { } file)
             {
-                main.OpenStartupFile(file);
-                window.Opened += (_, _) => _ = main.Designer.CheckForUpdatesSilentlyAsync();
+                window.Opened += async (_, _) =>
+                {
+                    _ = main.Designer.CheckForUpdatesSilentlyAsync();
+                    await main.OpenStartupFileAsync(file);
+                };
             }
             else
             {

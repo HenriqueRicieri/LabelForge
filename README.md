@@ -84,6 +84,8 @@ See [Feature reference](docs/FEATURES.md) for gestures, shortcuts, encoding deta
 
 The [Windows release v0.10.0](https://github.com/HenriqueRicieri/LabelForge/releases/tag/v0.10.0) has an English UI. On `main`, choose English, Brazilian Portuguese or Spanish under `View > Language`.
 
+Keep the original `.lfl` when switching versions. On `main`, Designer asks about ambiguous Code 128 check digits and opens a copy. Projects that store a `^FH` indicator or request Code 128 Mod 10 use [file version 2](docs/STATUS.md#project-compatibility), which `v0.10.0` cannot open.
+
 See [Project status](docs/STATUS.md) for verified revisions and known issues, the [roadmap](docs/ROADMAP.md) for priorities, and the [documentation index](docs/README.md) for guides and historical records.
 
 ## Current limits

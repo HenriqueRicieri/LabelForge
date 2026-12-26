@@ -377,7 +377,7 @@ public partial class DesignerView
             case StartChoiceKind.Recent when choice.Path is { } path:
                 if (await ConfirmDiscardAsync(owner))
                 {
-                    vm.OpenRecentCommand.Execute(path);
+                    await vm.OpenRecentCommand.ExecuteAsync(path);
                 }
 
                 break;
