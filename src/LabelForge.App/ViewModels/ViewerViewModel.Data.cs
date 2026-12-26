@@ -42,9 +42,10 @@ public partial class ViewerViewModel
     private bool CanReuseCsv(string zpl) =>
         CurrentRow is { } row && FillTemplate(zpl, row) is { UsesFields: true, Missing.Length: 0 };
 
-    private ViewerContent PrepareContent(string zpl) => IsReceivedJob
-        ? new(zpl, false, false, "", "")
-        : FillTemplate(zpl, CurrentRow);
+    private ViewerContent PrepareContent(string zpl) => PrepareContent(zpl, IsReceivedJob, CurrentRow);
+
+    private static ViewerContent PrepareContent(string zpl, bool received, IReadOnlyDictionary<string, string>? row) =>
+        received ? new(zpl, false, false, "", "") : FillTemplate(zpl, row);
 
     // Use the same resolver for every format and every field, including script calls.
     // A missing column must never silently fall back to example data.

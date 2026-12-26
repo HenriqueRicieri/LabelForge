@@ -26,6 +26,9 @@ public sealed class DocumentSources
         return new DocumentSources([.. _paths, Path.GetFullPath(path)]);
     }
 
+    internal DocumentSources IncludingInputsOf(DocumentSources other) =>
+        other._paths.Aggregate(this, (sources, path) => sources.Including(path));
+
     internal void CheckDestination(string path)
     {
         if (_paths.Any(source => FileIdentity.SameFile(path, source)))

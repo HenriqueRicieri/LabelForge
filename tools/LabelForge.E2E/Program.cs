@@ -8,6 +8,7 @@ using Avalonia.VisualTree;
 using LabelForge.App.Controls;
 using LabelForge.App.ViewModels;
 using LabelForge.App.Views;
+using LabelForge.Core.Rendering;
 
 // The end-to-end harness. It drives the real windows through Avalonia's headless platform
 // and prints one line per check, each carrying the value it found beside the value expected,
@@ -89,6 +90,11 @@ MainViewModel CreateShell() => new MainViewModel(
     printLogStore: new LabelForge.Core.Printing.PrintLogStore(Path.Combine(scratchRoot, "e2e-print-log.jsonl")),
     aiBridgePipePrefix: aiBridgePrefix,
     aiSecretStore: new LabelForge.Core.Settings.InMemoryAiSecretStore());
+ViewerViewModel CreateViewer(Func<IZplRenderer> comparison, IZplRenderer? offline = null) => new(
+    comparison,
+    new LabelForge.Core.Printing.VirtualPrinterStore(Path.Combine(scratchRoot, "viewer-captures")),
+    new LabelForge.Core.Printing.PrintLogStore(Path.Combine(scratchRoot, "viewer-print-log.jsonl")),
+    offlineRenderer: offline);
 var vm = CreateShell();
 var window = new MainWindow { DataContext = vm };
 window.Show();
@@ -444,16 +450,17 @@ if (args.FirstOrDefault() == "viewer-compare")
     Check("outbound description explains sample values",
         viewer.OutboundDescription.Contains("sample values", StringComparison.OrdinalIgnoreCase), true);
 
-    var slow = new ViewerViewModel(() => new DelayedComparisonRenderer());
+    var slow = CreateViewer(() => new DelayedComparisonRenderer());
     slow.LoadZpl("^XA^FO0,0^GB20,20,1^FS^XZ");
     slow.CompareCommand.Execute(null);
     slow.ZplText = "^XA^FO10,10^GB20,20,1^FS^XZ";
     Pump(1500);
     Check("edit during compare discards the stale response", slow.HasComparison, false);
     Check("stale response has no comparison image", slow.ComparisonImage is null, true);
+    slow.ShutDown();
 
     var recording = new DelayedComparisonRenderer(delayMs: 0);
-    var shrinking = new ViewerViewModel(() => recording);
+    var shrinking = CreateViewer(() => recording);
     shrinking.LoadZpl("^XA^FO0,0^GB20,20,1^FS^XZ"
         + "^XA^FO10,10^GB20,20,1^FS^XZ"
         + "^XA^FO20,20^GB20,20,1^FS^XZ");
@@ -468,6 +475,7 @@ if (args.FirstOrDefault() == "viewer-compare")
         recording.LastLabelIndex, 1);
 
     Check("shrinking label comparison cleans up", shrinking.HasComparison, true);
+    shrinking.ShutDown();
 
     // Offline two-label comparison check (I14).
     viewer.LoadZpl("^XA^PW800^LL480^FO40,40^A0N,30,30^FDLOT: ##LOTE##^FS^XZ");
@@ -625,6 +633,17 @@ if (args.FirstOrDefault() == "viewer-size")
         Check("opening a captured job loads its exact ZPL", viewer.ZplText, capturedZpl);
     }
     viewer.VirtualPrinter.Stop();
+
+    var controlled = new ViewerRenderChecks.ControlledRenderer();
+    var rendering = CreateViewer(() => new BinaryKitsRenderer(), controlled);
+    try
+    {
+        ViewerRenderChecks.Run(rendering, controlled, (name, held) => Check(name, held, true), Pump);
+    }
+    finally
+    {
+        rendering.ShutDown();
+    }
 
     Console.WriteLine($"{graded} viewer size checks graded, {disagreed.Count} disagreed");
     vm.Designer.ShutDown();

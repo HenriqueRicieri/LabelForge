@@ -1,13 +1,14 @@
 # Project status
 
-The 2026-12-25 review compared the revisions below. Corrections on `main`
-since that review are available from source. The
-[roadmap](ROADMAP.md) lists open work and acceptance checks.
+As of 2026-12-26 the five [corrections on main](#corrections-on-main) are
+available from source. The published Windows package still needs the
+[precautions below](#known-issues-and-precautions). See the
+[roadmap](ROADMAP.md#release-checks) for release checks.
 
 | Revision | What to expect |
 | --- | --- |
 | [Published Windows release v0.10.0](https://github.com/HenriqueRicieri/LabelForge/releases/tag/v0.10.0) ([`64ea96a`](https://github.com/HenriqueRicieri/LabelForge/commit/64ea96a2fbb4c261418a08620566ee29792ff7b8)) | English UI, visual label design, offline ZPL preview and comparison, CSV batches, Windows installer and portable package with the MCP server. |
-| [Reviewed main at `20ad488`](https://github.com/HenriqueRicieri/LabelForge/compare/v0.10.0...20ad488) | 19 commits after the tag. The changes below are available from source. The published installer predates them. |
+| [Reviewed main at `20ad488`](https://github.com/HenriqueRicieri/LabelForge/compare/v0.10.0...20ad488) | 19 commits after the tag. [Changes before the review](#changes-between-the-release-and-the-reviewed-commit) are available from source. |
 
 ## Corrections on main
 
@@ -34,6 +35,11 @@ since that review are available from source. The
   the bytes from Viewer and Designer test print with both `^FH_` and
   `^FH|`. CSV values are plain text. Only complete hex escapes in the
   original template are instructions.
+- **Viewer exports.** A delayed export kept the selected record, format
+  and 800 x 480 image at 8 dots/mm after a change from 100 x 60 to
+  70 x 30 mm. The PDF page stayed at 283 x 170 points after rounding.
+  Immediate export uses the selected format's auto-size. Obsolete images
+  and errors no longer replace a newer preview.
 
 ## Changes between the release and the reviewed commit
 
@@ -45,7 +51,7 @@ since that review are available from source. The
 - **Documents.** Both editors check for unsaved work on close and replacement.
   Designer shows the preview file and record, detaches CSV on a label change
   unless pinned, and keeps the initial record and dimensions during PNG/PDF
-  export. These data and export guarantees apply to Designer.
+  export. Viewer gained the corresponding fixes after this review.
 - **Import.** For labels without `^CI`, import assumes code page 850 and
   switches to UTF-8 for text outside that page. It keeps `^FH` indicators
   on marker fields unless they conflict with the GS1 Data Matrix escape.
@@ -62,21 +68,34 @@ See the [feature reference](FEATURES.md) for workflows and the
 
 ## Known issues and precautions
 
-The following issues were reproduced with synthetic data in builds from both
-the tag and the reviewed source. These checks used disposable files and a
-local TCP receiver. They did not test the distributed installer or a printer.
-For fixes after `20ad488` see [corrections on main](#corrections-on-main).
+This table applies to `v0.10.0` and the source at `20ad488`. Both builds
+reproduced these issues with disposable data and a local TCP receiver.
+For current source behavior see [corrections on main](#corrections-on-main).
 
 | Surface | Observed behavior | Precaution |
 | --- | --- | --- |
 | CLI export | Using an input as `--output` can replace a project, ZPL template or CSV and report success. | Use a new output path distinct from **all** inputs. Keep originals separately. |
 | Viewer save | A save can overwrite a newer external edit. | Use Save As and compare copies when another application edits the same file. Export a selected format to a separate file. |
-| Viewer print | A different document can inherit a CSV row. A missing field can receive a sample value, including in another format. Captured text that resembles a marker can be filled. | Clear or reload the CSV and check every format and field before sending. On the reviewed `main`, use direct Reprint for stored bytes. Opening history in Viewer and choosing Print processes the text again. |
-| Template filling | In a `^FH_` field, the literal value `LOTE_41` can be read back as `LOTEA`. Viewer and raw ZPL batches reproduced this. The equivalent `.lfl` batch kept the value. | Check decoded values against the original data, especially when the escape indicator precedes two hex digits. Do this for Designer test prints on `main` too. |
+| Viewer print | A different document can inherit a CSV row. A missing field can receive a sample value, including in another format. Captured text that resembles a marker can be filled. | Clear or reload the CSV and check every format and field before sending. At `20ad488`, use direct Reprint for stored bytes. Opening history in Viewer and choosing Print processes the text again. |
+| Template filling | In a `^FH_` field, the literal value `LOTE_41` can be read back as `LOTEA`. Viewer and raw ZPL batches reproduced this. The equivalent `.lfl` batch kept the value. | Check decoded values against the original data, especially when the escape indicator precedes two hex digits. At `20ad488`, check Designer test prints too. |
 | CLI quantities | An unresolved variable in `^PQ` can be reported as one label. | Resolve copy counts before relying on a total. |
 | Viewer PDF | Changing dimensions during export can combine the original raster with the new page size. | Wait for completion before editing and check the PDF page size. |
 
 ## Verification
+
+### Corrections on 2026-12-26
+
+- On Windows, the Release build passed with warnings treated as errors.
+  All 1,772 tests and 13 focused headless runs passed. The runs included
+  42 Viewer size and export checks, 70 print job checks and 94 checks for
+  unsaved changes and file protection. The suites overlap.
+- With a simulated file picker open, changing documents left the requested
+  PNG and PDF unchanged. Both documents' ZPL and CSV inputs stayed intact.
+  Cancelling produced no export.
+- These are source checks. Installation, update, rollback and physical
+  output remain on the [release checklist](ROADMAP.md#release-checks).
+
+### Review on 2026-12-25
 
 - [CI for the reviewed commit](https://github.com/HenriqueRicieri/LabelForge/actions/runs/50953599443)
   passed all 12 jobs. The [workflow](../.github/workflows/ci.yml) combines a

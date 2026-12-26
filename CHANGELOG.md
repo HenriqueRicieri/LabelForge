@@ -1,6 +1,6 @@
 # Changelog
 
-User-visible changes on `main` since `v0.3.0`, updated through 2026-12-25.
+User-visible changes on `main` since `v0.3.0`, updated through 2026-12-26.
 
 ## Unreleased
 
@@ -72,6 +72,14 @@ User-visible changes on `main` since `v0.3.0`, updated through 2026-12-25.
 - Opening or saving through a storage provider clears the previous local
   save path. Local ZPL saves and capture exports replace the destination
   only after the new file has been written.
+
+### Viewer exports and preview
+
+- PNG and PDF keep the selected format, record, size and density from the
+  start of the export. Auto-size applies immediately, even if the preview
+  is still loading. Resizing during export no longer changes the PDF page.
+- A late image or error from an earlier edit cannot replace the current
+  preview or its status.
 
 ### Designer UI
 

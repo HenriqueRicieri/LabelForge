@@ -1,6 +1,6 @@
 # Roadmap
 
-Updated 2026-12-25. This is the public work order. See [Project status](STATUS.md)
+Updated 2026-12-26. This is the public work order. See [Project status](STATUS.md)
 for tested behavior and workarounds, and the [changelog](../CHANGELOG.md) for history.
 
 The first priority is to protect the original file and the data that reaches a
@@ -9,13 +9,9 @@ format, a stale CSV row or an incorrect batch total.
 
 ## Now
 
-Each fix starts with a failing regression using disposable files or a local
-receiver. Check the resulting file or bytes at the destination.
-Completed work moves to [changes on main](STATUS.md#corrections-on-main).
-
-| Order | Change | Acceptance check |
-| --- | --- | --- |
-| 5 | Keep Viewer exports consistent | Change the record, format and dimensions during a delayed render. PNG and PDF retain the requested content and page size. Late results cannot replace a newer preview. |
+The five [corrections on main](STATUS.md#corrections-on-main) are ready for
+candidate testing. Verify the Windows package and physical output on the
+same revision. Keep `v0.10.0` precautions in place for existing installations.
 
 ## Release checks
 
@@ -30,7 +26,8 @@ Completed work moves to [changes on main](STATUS.md#corrections-on-main).
   an accented upstream job locally. Prefilled jobs do not exercise substitution.
 - If hardware delays the print changes, consider a small file-protection patch
   based on the published tag. Run the relevant package checks on that patch
-  and carry the fix into `main`. Keep the physical checks open for print changes.
+  and check that its behavior matches `main`. Keep the physical checks open
+  for print changes.
 
 ## Next
 

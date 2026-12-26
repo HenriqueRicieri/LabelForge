@@ -595,7 +595,11 @@ public partial class ViewerView : UserControl
         }
     }
 
-    private async void OnExportViewerPng(object? sender, RoutedEventArgs e)
+    private async void OnExportViewerPng(object? sender, RoutedEventArgs e) => await ExportViewerAsync(pdf: false);
+
+    private async void OnExportViewerPdf(object? sender, RoutedEventArgs e) => await ExportViewerAsync(pdf: true);
+
+    private async Task ExportViewerAsync(bool pdf)
     {
         TopLevel? top = TopLevel.GetTopLevel(this);
         if (top is null || ViewModel is not { } vm)
@@ -603,89 +607,46 @@ public partial class ViewerView : UserControl
             return;
         }
 
-        string suggested = string.IsNullOrWhiteSpace(vm.DocumentName)
-            ? "label.png"
-            : System.IO.Path.ChangeExtension(vm.DocumentName, ".png");
-
-        IStorageFile? file = await top.StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
-        {
-            Title = Localizer.T("Picker.ExportViewerPng"),
-            SuggestedFileName = suggested,
-            DefaultExtension = "png",
-            FileTypeChoices =
-            [
-                new FilePickerFileType(Localizer.T("Picker.PngImage")) { Patterns = ["*.png"] },
-            ],
-        });
-
-        if (file is null)
-        {
-            return;
-        }
-
         try
         {
+            // Capture before even the file picker can yield to another document or record.
+            var request = vm.CaptureRenderRequest();
             DocumentSources sources = vm.Sources;
-            byte[] png = await vm.RenderExportPngAsync();
-            if (png.Length == 0)
+            string extension = pdf ? "pdf" : "png";
+            string suggested = string.IsNullOrWhiteSpace(vm.DocumentName)
+                ? $"label.{extension}"
+                : System.IO.Path.ChangeExtension(vm.DocumentName, extension);
+
+            IStorageFile? file = await top.StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
+            {
+                Title = pdf ? Localizer.T("Picker.ExportViewerPdf") : Localizer.T("Picker.ExportViewerPng"),
+                SuggestedFileName = suggested,
+                DefaultExtension = extension,
+                FileTypeChoices =
+                [
+                    new FilePickerFileType(pdf ? Localizer.T("Picker.PdfDoc") : Localizer.T("Picker.PngImage"))
+                    {
+                        Patterns = [$"*.{extension}"],
+                    },
+                ],
+            });
+            if (file is null) return;
+
+            byte[] bytes = await vm.RenderExportAsync(request, pdf);
+            if (bytes.Length == 0)
             {
                 vm.StatusText = Localizer.T("Viewer.NothingToExport");
                 return;
             }
 
-            await sources.WriteExportAsync(file, png);
+            await sources.IncludingInputsOf(vm.Sources).WriteExportAsync(file, bytes);
             vm.StatusText = Localizer.F("Status.Exported", file.Name);
         }
         catch (Exception ex)
         {
-            vm.StatusText = Localizer.F("Viewer.ExportPngError", ex.Message);
-        }
-    }
-
-    private async void OnExportViewerPdf(object? sender, RoutedEventArgs e)
-    {
-        TopLevel? top = TopLevel.GetTopLevel(this);
-        if (top is null || ViewModel is not { } vm)
-        {
-            return;
-        }
-
-        string suggested = string.IsNullOrWhiteSpace(vm.DocumentName)
-            ? "label.pdf"
-            : System.IO.Path.ChangeExtension(vm.DocumentName, ".pdf");
-
-        IStorageFile? file = await top.StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
-        {
-            Title = Localizer.T("Picker.ExportViewerPdf"),
-            SuggestedFileName = suggested,
-            DefaultExtension = "pdf",
-            FileTypeChoices =
-            [
-                new FilePickerFileType(Localizer.T("Picker.PdfDoc")) { Patterns = ["*.pdf"] },
-            ],
-        });
-
-        if (file is null)
-        {
-            return;
-        }
-
-        try
-        {
-            DocumentSources sources = vm.Sources;
-            byte[] pdf = await vm.RenderExportPdfAsync();
-            if (pdf.Length == 0)
-            {
-                vm.StatusText = Localizer.T("Viewer.NothingToExport");
-                return;
-            }
-
-            await sources.WriteExportAsync(file, pdf);
-            vm.StatusText = Localizer.F("Status.Exported", file.Name);
-        }
-        catch (Exception ex)
-        {
-            vm.StatusText = Localizer.F("Viewer.ExportPdfError", ex.Message);
+            vm.StatusText = pdf
+                ? Localizer.F("Viewer.ExportPdfError", ex.Message)
+                : Localizer.F("Viewer.ExportPngError", ex.Message);
         }
     }
 

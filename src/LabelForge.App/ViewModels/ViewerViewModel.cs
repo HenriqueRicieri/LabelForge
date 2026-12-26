@@ -37,7 +37,7 @@ public sealed record ViewerDiagnosticItem(
 /// </summary>
 public partial class ViewerViewModel : ViewModelBase
 {
-    private readonly IZplRenderer _renderer = new BinaryKitsRenderer();
+    private readonly IZplRenderer _renderer;
     private CancellationTokenSource? _renderCts;
     private bool _suppressSizeRender;
     private bool _suppressLabelRender;
@@ -198,6 +198,7 @@ public partial class ViewerViewModel : ViewModelBase
 
     public void ShutDown()
     {
+        _renderCts?.Cancel();
         Localizer.Instance.LanguageChanged -= OnLanguageChanged;
         NetworkPrinter.PropertyChanged -= OnPrinterChanged;
         VirtualPrinter.Dispose();
@@ -505,31 +506,38 @@ public partial class ViewerViewModel : ViewModelBase
     /// <summary>Received jobs remain literal. Only editable templates use CSV or sample values.</summary>
     public string SubstituteForPreview(string zpl) => PrepareContent(zpl).Zpl;
 
-    /// <summary>Renders the currently selected label block as PNG bytes for file export.</summary>
-    public Task<byte[]> RenderExportPngAsync()
+    internal sealed record RenderRequest(
+        string Source, bool Received, IReadOnlyDictionary<string, string>? Row,
+        double WidthMm, double HeightMm, int Dpmm, int LabelIndex);
+
+    // CSV records are read-only. A change of record or document replaces the
+    // selection, so the worker can use this row without accessing the UI.
+    internal RenderRequest CaptureRenderRequest()
     {
-        string zpl = SubstituteForPreview(ZplText ?? string.Empty);
+        string zpl = ZplText ?? string.Empty;
         int dpmm = SelectedDensity?.Dpmm ?? 8;
-        double widthMm = (double)WidthMm;
-        double heightMm = (double)HeightMm;
-        int labelIndex = SelectedLabelIndex;
-
-        return Task.Run(() => _renderer.Render(zpl, widthMm, heightMm, dpmm, labelIndex).Png);
+        // An export can start before the debounced preview updates the dimensions.
+        ApplyAutoSize(zpl, dpmm);
+        return new(zpl, IsReceivedJob, CurrentRow, (double)WidthMm, (double)HeightMm, dpmm, SelectedLabelIndex);
     }
 
-    /// <summary>Renders the currently selected label block as an exact-physical-size PDF.</summary>
-    public async Task<byte[]> RenderExportPdfAsync()
+    private (ViewerContent Content, RenderResult Result) Render(RenderRequest request)
     {
-        byte[] png = await RenderExportPngAsync();
-        if (png.Length == 0)
-        {
-            return [];
-        }
-
-        double widthMm = (double)WidthMm;
-        double heightMm = (double)HeightMm;
-        return await Task.Run(() => LabelForge.Core.Export.PdfExporter.FromPng(png, widthMm, heightMm));
+        ViewerContent content = PrepareContent(request.Source, request.Received, request.Row);
+        return (content, _renderer.Render(content.Zpl, request.WidthMm, request.HeightMm,
+            request.Dpmm, request.LabelIndex));
     }
+
+    public Task<byte[]> RenderExportPngAsync() => RenderExportAsync(CaptureRenderRequest(), pdf: false);
+    public Task<byte[]> RenderExportPdfAsync() => RenderExportAsync(CaptureRenderRequest(), pdf: true);
+
+    internal Task<byte[]> RenderExportAsync(RenderRequest request, bool pdf) => Task.Run(() =>
+    {
+        byte[] png = Render(request).Result.Png;
+        return pdf && png.Length > 0
+            ? Core.Export.PdfExporter.FromPng(png, request.WidthMm, request.HeightMm)
+            : png;
+    });
 
     private IReadOnlyList<ZplEncodingIssue> FindEncodingIssues(string zpl) =>
         ZplEncodingChecks.Find(zpl, latin1: _recovered && ZplTextFile.StaysLatin1(zpl));
@@ -544,8 +552,10 @@ public partial class ViewerViewModel : ViewModelBase
         LabelForge.Core.Printing.VirtualPrinterStore? virtualPrinterStore = null,
         LabelForge.Core.Printing.PrintLogStore? printLogStore = null,
         Func<bool>? keepPrintLogZpl = null,
-        Func<IReadOnlyList<FieldSuggestionItem>>? fieldCompletions = null)
+        Func<IReadOnlyList<FieldSuggestionItem>>? fieldCompletions = null,
+        IZplRenderer? offlineRenderer = null)
     {
+        _renderer = offlineRenderer ?? new BinaryKitsRenderer();
         _comparisonRenderer = comparisonRenderer ?? (() => new LabelaryRenderer());
         _printLogs = printLogStore ?? new LabelForge.Core.Printing.PrintLogStore();
         _keepPrintLogZpl = keepPrintLogZpl ?? (() => false);
@@ -697,29 +707,19 @@ public partial class ViewerViewModel : ViewModelBase
     {
         InvalidateComparison();
         _renderCts?.Cancel();
-        var cts = new CancellationTokenSource();
+        using var cts = new CancellationTokenSource();
         _renderCts = cts;
 
         try
         {
             await Task.Delay(200, cts.Token);
-
-            string zpl = ZplText ?? string.Empty;
-            int dpmm = SelectedDensity?.Dpmm ?? 8;
-            ApplyAutoSize(zpl, dpmm);
-
-            double widthMm = (double)WidthMm;
-            double heightMm = (double)HeightMm;
-            int labelIndex = SelectedLabelIndex;
-
-            ViewerContent content = PrepareContent(zpl);
-            PreviewDataText = DescribeData(content);
-            RenderResult result = await Task.Run(
-                () => _renderer.Render(content.Zpl, widthMm, heightMm, dpmm, labelIndex),
-                cts.Token);
+            cts.Token.ThrowIfCancellationRequested();
+            RenderRequest request = CaptureRenderRequest();
+            var (content, result) = await Task.Run(() => Render(request), cts.Token);
 
             if (!cts.IsCancellationRequested)
             {
+                PreviewDataText = DescribeData(content);
                 Apply(result);
             }
         }
@@ -729,7 +729,11 @@ public partial class ViewerViewModel : ViewModelBase
         }
         catch (Exception ex)
         {
-            StatusText = ex.Message;
+            if (!cts.IsCancellationRequested) StatusText = ex.Message;
+        }
+        finally
+        {
+            if (_renderCts == cts) _renderCts = null;
         }
     }
 
