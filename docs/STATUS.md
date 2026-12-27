@@ -15,6 +15,12 @@ The published Windows package still needs the
 
 ## Corrections on main
 
+- **Interrupted jobs.** A transport failure after writing starts now
+  records uncertain delivery, including unchecked TCP, RAW queues and
+  reprints. CLI returns `5`. Check the printer before retrying. A failure
+  before writing returns `4`. An accepted job is not proof of physical
+  output. Loopback and simulated spooler checks cover the failure paths.
+  The duplicate-send guard covers one process and one destination name.
 - **CSV batches.** Supply the result of each `##@Class.Method(ARG)##` call
   under `@Class.Method(ARG)` or `Class.Method`. The full key takes precedence.
   Empty cells are valid. Missing columns block the whole batch in the CLI

@@ -7,6 +7,7 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <InternalsVisibleTo Include="LabelForge.Tests" />
     <ProjectReference Include="..\LabelForge.ZplEngine\LabelForge.ZplEngine.csproj" />
   </ItemGroup>
 

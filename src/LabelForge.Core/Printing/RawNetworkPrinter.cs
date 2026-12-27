@@ -22,6 +22,7 @@ public static class RawNetworkPrinter
     {
         Validate(host, port);
         ArgumentNullException.ThrowIfNull(job);
+        using var attempt = new PrintAttempt($"tcp:{host.Trim()}:{port}");
         using TcpClient client = await ConnectAsync(host, port, cancellationToken, connectTimeout).ConfigureAwait(false);
         await WriteJobAsync(client.GetStream(), job, cancellationToken).ConfigureAwait(false);
     }
@@ -57,6 +58,7 @@ public static class RawNetworkPrinter
     {
         Validate(host, port);
         ArgumentNullException.ThrowIfNull(job);
+        using var attempt = new PrintAttempt($"tcp:{host.Trim()}:{port}");
         TcpClient client;
         try
         {
@@ -129,11 +131,19 @@ public static class RawNetworkPrinter
         }
     }
 
-    private static async Task WriteJobAsync(NetworkStream stream, byte[] job, CancellationToken cancellationToken)
+    internal static async Task WriteJobAsync(Stream stream, byte[] job, CancellationToken cancellationToken)
     {
         // Only connection/status queries have deadlines: large jobs must not time out mid-transfer.
-        await stream.WriteAsync(job, cancellationToken).ConfigureAwait(false);
-        await stream.FlushAsync(cancellationToken).ConfigureAwait(false);
+        cancellationToken.ThrowIfCancellationRequested();
+        try
+        {
+            await stream.WriteAsync(job, cancellationToken).ConfigureAwait(false);
+            await stream.FlushAsync(cancellationToken).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (IsNetworkError(ex) || ex is OperationCanceledException)
+        {
+            throw new UncertainPrintException(ex);
+        }
     }
 
     private static async Task<PrinterStatus> ReadStatusAsync(

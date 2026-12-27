@@ -456,7 +456,15 @@ public partial class DesignerViewModel
             throw new PlatformNotSupportedException(Localizer.T("Print.WindowsOnly"));
         }
 
-        await SendToWindowsPrinterAsync(entry.Printer, job);
+        try
+        {
+            await SendToWindowsPrinterAsync(entry.Printer, job);
+        }
+        catch (Core.Printing.UncertainPrintException ex)
+        {
+            LogDelivery(Core.Printing.PrintDelivery.Uncertain, "Reprint", entry.DocumentPath, entry.Printer, entry.Copies, job);
+            return Localizer.F("NetPrint.Uncertain", entry.Printer, ex.Message);
+        }
         LogDelivery(Core.Printing.PrintDelivery.Sent, "Reprint", entry.DocumentPath, entry.Printer, entry.Copies, job);
         return Localizer.F("Print.ReprintedTo", entry.Printer);
     }
@@ -523,10 +531,11 @@ public partial class DesignerViewModel
         try
         {
             string source = PrintSource;
+            string? path = CurrentFilePath;
             string endpoint = $"tcp:{NetworkPrinter.Host.Trim()}:{(int)NetworkPrinter.Port}";
             (PrintJobResult job, byte[] bytes) = BuildOutgoingJob();
             Core.Printing.PrintDelivery delivery = await NetworkPrinter.SendAsync(bytes, DescribeRun(job));
-            LogDelivery(delivery, source, CurrentFilePath, endpoint, job.Labels, bytes);
+            LogDelivery(delivery, source, path, endpoint, job.Labels, bytes);
         }
         catch (Exception ex)
         {
@@ -573,9 +582,19 @@ public partial class DesignerViewModel
             string source = PrintSource;
             string? path = CurrentFilePath;
             (PrintJobResult job, byte[] bytes) = BuildOutgoingJob();
-            await SendToWindowsPrinterAsync(name, bytes);
+            string summary = DescribeRun(job);
+            try
+            {
+                await SendToWindowsPrinterAsync(name, bytes);
+            }
+            catch (Core.Printing.UncertainPrintException ex)
+            {
+                LogDelivery(Core.Printing.PrintDelivery.Uncertain, source, path, name, job.Labels, bytes);
+                StatusText = Localizer.F("NetPrint.Uncertain", name, ex.Message);
+                return;
+            }
             LogDelivery(Core.Printing.PrintDelivery.Sent, source, path, name, job.Labels, bytes);
-            StatusText = Localizer.F("Print.SentTo", name, DescribeRun(job));
+            StatusText = Localizer.F("Print.SentTo", name, summary);
         }
         catch (Exception ex)
         {

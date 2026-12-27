@@ -16,6 +16,7 @@ public static class CliExitCode
     public const int BadInput = 2;
     public const int BadData = 3;
     public const int PrinterError = 4;
+    public const int DeliveryUncertain = 5;
 }
 
 /// <summary>
@@ -37,7 +38,8 @@ public static class BatchCli
         Func<string, int, byte[], CancellationToken, Task>? tcpSender = null,
         Action<string, byte[]>? windowsQueueSender = null,
         Action<string, string, int, byte[]>? onPrinted = null,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        Action<string, string, int, byte[]>? onUncertain = null)
     {
         ArgumentNullException.ThrowIfNull(args);
         ArgumentNullException.ThrowIfNull(stdout);
@@ -218,21 +220,18 @@ public static class BatchCli
             }
         }
 
-        // verb == "print"
         string printerTarget = options.Printer!;
+        bool tcp = TryParseTcpTarget(printerTarget, out string host, out int port);
+        string destination = tcp ? $"tcp:{host}:{port}" : printerTarget;
         try
         {
-            if (TryParseTcpTarget(printerTarget, out string host, out int port))
+            cancellationToken.ThrowIfCancellationRequested();
+            if (tcp)
             {
-                Func<string, int, byte[], CancellationToken, Task> sendTcp = tcpSender ??
-                    ((h, p, z, ct) => RawNetworkPrinter.SendAsync(h, p, z, ct));
-                await sendTcp(host, port, job, cancellationToken).ConfigureAwait(false);
-                onPrinted?.Invoke(options.InputPath, $"tcp:{host}:{port}", logCount, job);
-                await stdout.WriteLineAsync($"Sent {quantity} to tcp:{host}:{port}.").ConfigureAwait(false);
-                return CliExitCode.Ok;
+                await (tcpSender is null ? RawNetworkPrinter.SendAsync(host, port, job, cancellationToken)
+                    : tcpSender(host, port, job, cancellationToken)).ConfigureAwait(false);
             }
-
-            if (windowsQueueSender is not null)
+            else if (windowsQueueSender is not null)
             {
                 windowsQueueSender(printerTarget, job);
             }
@@ -246,15 +245,35 @@ public static class BatchCli
                     .ConfigureAwait(false);
                 return CliExitCode.PrinterError;
             }
-
-            onPrinted?.Invoke(options.InputPath, printerTarget, logCount, job);
-            await stdout.WriteLineAsync($"Sent {quantity} to '{printerTarget}'.").ConfigureAwait(false);
-            return CliExitCode.Ok;
+        }
+        catch (UncertainPrintException ex)
+        {
+            Record(onUncertain);
+            await stderr.WriteLineAsync($"Delivery to '{destination}' is uncertain. Check the printer before retrying. {ex.Message}")
+                .ConfigureAwait(false);
+            return CliExitCode.DeliveryUncertain;
         }
         catch (Exception ex)
         {
             await stderr.WriteLineAsync($"Print failed for '{printerTarget}': {ex.Message}").ConfigureAwait(false);
             return CliExitCode.PrinterError;
+        }
+
+        Record(onPrinted);
+        await stdout.WriteLineAsync($"Sent {quantity} to {(tcp ? destination : $"'{destination}'")}.").ConfigureAwait(false);
+        return CliExitCode.Ok;
+
+        void Record(Action<string, string, int, byte[]>? callback)
+        {
+            try
+            {
+                callback?.Invoke(options.InputPath, destination, logCount, job);
+            }
+            catch (Exception ex)
+            {
+                // A local logging failure must not tell the caller to resend an accepted job.
+                stderr.WriteLine($"Could not save print history: {ex.Message}");
+            }
         }
     }
 
@@ -385,7 +404,8 @@ public static class BatchCli
         writer.WriteLine("  LabelForge.App export <file.lfl|file.zpl> [--data values.csv] [--copies n] [--output out.zpl]");
         writer.WriteLine("  Choose an --output distinct from all inputs, or omit it to write ZPL to stdout.");
         writer.WriteLine();
-        writer.WriteLine("Exit codes: 0 ok, 1 bad arguments, 2 bad input, 3 bad CSV/data, 4 printer error.");
+        writer.WriteLine("Exit codes: 0 ok, 1 bad arguments, 2 bad input, 3 bad CSV/data, 4 not sent, 5 delivery uncertain.");
+        writer.WriteLine("For code 5 check the printer before retrying. Some labels may have printed.");
     }
 
     private sealed record CliOptions(

@@ -118,7 +118,11 @@ LabelForge.App.exe print label.lfl --printer "ZDesigner ZD421" --data rows.csv
 LabelForge.App.exe export label.lfl --data rows.csv --output batch.zpl
 ```
 
-Exit codes: `0` ok, `1` bad arguments, `2` bad input file, `3` CSV or data validation error (nothing sent), `4` printer unreachable or send error.
+Exit codes on `main` are `0` success, `1` bad arguments, `2` bad input file,
+`3` CSV or data validation error, `4` printer error before sending and `5`
+uncertain delivery. **Check the printer before retrying code 5.** Part or
+all of the job may already have printed. The published `v0.10.0` uses `4`
+for both printer failures. A successful write confirms transport only.
 
 ## Offline MCP server and AI assistant
 

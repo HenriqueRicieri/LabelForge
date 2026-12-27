@@ -19,6 +19,69 @@ public sealed class BatchCliTests : IDisposable
         Directory.CreateDirectory(_tempDir);
     }
 
+    private sealed class InterruptedWrite : MemoryStream
+    {
+        public override ValueTask WriteAsync(ReadOnlyMemory<byte> buffer, CancellationToken cancellationToken = default)
+        {
+            Write(buffer.Span[..6]);
+            return ValueTask.FromException(new IOException("Connection reset during write"));
+        }
+    }
+
+    [Fact]
+    public async Task ResetAfterReceivingAPrefixRequiresCheckingThePrinterBeforeRetry()
+    {
+        const string target = "tcp:127.0.0.1:9100";
+        string path = Path.Combine(_tempDir, "one.zpl");
+        File.WriteAllText(path, "^XA^FDitem^FS^PQ2^XZ");
+        using var stream = new InterruptedWrite();
+        using var error = new StringWriter();
+        using var output = new StringWriter();
+        int successes = 0;
+        var log = new PrintLogStore(Path.Combine(_tempDir, "print-log.jsonl"));
+        int result = await BatchCli.RunAsync(["print", path, "--printer", target], output, error,
+            tcpSender: (_, _, job, ct) => RawNetworkPrinter.WriteJobAsync(stream, job, ct),
+            onPrinted: (_, _, _, _) => successes++,
+            onUncertain: (file, printer, copies, job) =>
+                log.Record("CLI", file, printer, copies, job, keepZpl: true, uncertain: true));
+
+        Assert.Equal("^XA^FD"u8.ToArray(), stream.ToArray());
+        Assert.Equal(5, result);
+        Assert.Contains("before retrying", error.ToString());
+        Assert.Equal(0, successes);
+        Assert.Empty(output.ToString());
+        PrintLogEntry entry = Assert.Single(log.ReadEntries());
+        Assert.True(entry.Uncertain);
+        Assert.Equal((path, target, 2), (entry.DocumentPath, entry.Printer, entry.Copies));
+        Assert.Equal(File.ReadAllBytes(path), log.ReadJob(entry));
+    }
+
+    [Fact]
+    public async Task UncertainQueueDoesNotCallSuccessHandler()
+    {
+        string path = Path.Combine(_tempDir, "one.zpl");
+        File.WriteAllText(path, "^XA^FDitem^FS^XZ");
+        int successes = 0, uncertain = 0;
+        int result = await BatchCli.RunAsync(["print", path, "--printer", "local"], new StringWriter(), new StringWriter(),
+            windowsQueueSender: (_, _) => throw new UncertainPrintException(new IOException("Partial write")),
+            onPrinted: (_, _, _, _) => successes++, onUncertain: (_, _, _, _) => uncertain++);
+        Assert.Equal((5, 0, 1), (result, successes, uncertain));
+    }
+
+    [Fact]
+    public async Task FailedHistoryWriteDoesNotTurnAnAcceptedJobIntoAPrinterFailure()
+    {
+        string path = Path.Combine(_tempDir, "one.zpl");
+        File.WriteAllText(path, "^XA^FDok^FS^XZ");
+        using var error = new StringWriter();
+        int sent = 0;
+        int exit = await BatchCli.RunAsync(["print", path, "--printer", "local"], new StringWriter(), error,
+            windowsQueueSender: (_, _) => sent++, onPrinted: (_, _, _, _) => throw new IOException("disk full"));
+        Assert.Equal(1, sent);
+        Assert.Equal(CliExitCode.Ok, exit);
+        Assert.Contains("history", error.ToString());
+    }
+
     public void Dispose()
     {
         try

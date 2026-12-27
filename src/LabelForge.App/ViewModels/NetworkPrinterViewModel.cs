@@ -11,6 +11,13 @@ namespace LabelForge.App.ViewModels;
 
 public partial class NetworkPrinterViewModel : ViewModelBase
 {
+    private readonly Func<string, int, byte[], Task> _sendUnchecked;
+
+    public NetworkPrinterViewModel() : this((host, port, job) => RawNetworkPrinter.SendAsync(host, port, job)) { }
+
+    public NetworkPrinterViewModel(Func<string, int, byte[], Task> sendUnchecked) =>
+        _sendUnchecked = sendUnchecked;
+
     [ObservableProperty]
     public partial string Host { get; set; } = string.Empty;
 
@@ -127,7 +134,7 @@ public partial class NetworkPrinterViewModel : ViewModelBase
         {
             if (!checkStatus)
             {
-                await RawNetworkPrinter.SendAsync(host, port, job);
+                await _sendUnchecked(host, port, job);
                 StatusText = Localizer.F("NetPrint.SentUnchecked", endpoint, jobSummary);
                 return PrintDelivery.Sent;
             }
@@ -144,6 +151,11 @@ public partial class NetworkPrinterViewModel : ViewModelBase
                     : Localizer.F("NetPrint.SentAfterUnknown", endpoint, jobSummary, result.Error)
             };
             return result.Delivery;
+        }
+        catch (UncertainPrintException ex)
+        {
+            StatusText = Localizer.F("NetPrint.Uncertain", endpoint, ex.Message);
+            return PrintDelivery.Uncertain;
         }
         catch (Exception ex)
         {

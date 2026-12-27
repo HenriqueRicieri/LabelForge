@@ -24,7 +24,9 @@ sealed class Program
                     Console.Out,
                     Console.Error,
                     onPrinted: (docPath, printer, copies, job) =>
-                        logStore.Record("CLI", docPath, printer, copies, job, keepZpl))
+                        logStore.Record("CLI", docPath, printer, copies, job, keepZpl),
+                    onUncertain: (docPath, printer, copies, job) =>
+                        logStore.Record("CLI", docPath, printer, copies, job, keepZpl, uncertain: true))
                 .GetAwaiter()
                 .GetResult();
             return;

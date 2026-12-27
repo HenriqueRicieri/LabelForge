@@ -39,6 +39,12 @@ User-visible changes on `main` since `v0.3.0`, updated through 2026-12-27.
 
 ### Printing
 
+- An interrupted TCP write or incomplete Windows RAW job now reports
+  uncertain delivery in the app and history. CLI exits with `5` in this
+  case. Check the printer before retrying.
+- A second send to the same address or queue is blocked while the first
+  is running in the same process. Changing the history selection keeps
+  the reprint button disabled until the current attempt finishes.
 - CSV batches now require a column for each script call. In `--data` jobs,
   a missing result stops both print and export before any output. Designer
   row checks and MCP `fill_from_csv` report the same missing column. Template

@@ -52,6 +52,7 @@ public static class WindowsRawPrinter
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(printerName);
         ArgumentNullException.ThrowIfNull(job);
+        using var attempt = new PrintAttempt("queue:" + printerName.Trim());
 
         if (!OpenPrinterW(printerName, out IntPtr printer, IntPtr.Zero))
         {
@@ -66,31 +67,22 @@ public static class WindowsRawPrinter
                 throw new Win32Exception(Marshal.GetLastWin32Error());
             }
 
-            try
-            {
-                if (!StartPagePrinter(printer))
-                {
-                    throw new Win32Exception(Marshal.GetLastWin32Error());
-                }
-
-                if (!WritePrinter(printer, job, (uint)job.Length, out uint written) ||
-                    written != job.Length)
-                {
-                    throw new Win32Exception(
-                        Marshal.GetLastWin32Error(), "The spooler did not accept the whole document");
-                }
-
-                EndPagePrinter(printer);
-            }
-            finally
-            {
-                EndDocPrinter(printer);
-            }
+            new Document(printer).Send(job);
         }
         finally
         {
             ClosePrinter(printer);
         }
+    }
+
+    private sealed class Document(IntPtr printer) : RawSpoolDocument
+    {
+        protected override bool StartPage() => StartPagePrinter(printer);
+        protected override bool Write(byte[] job, out uint written) =>
+            WritePrinter(printer, job, (uint)job.Length, out written);
+        protected override bool EndPage() => EndPagePrinter(printer);
+        protected override bool EndDocument() => EndDocPrinter(printer);
+        protected override bool Abort() => AbortPrinter(printer);
     }
 
     [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
@@ -125,6 +117,9 @@ public static class WindowsRawPrinter
 
     [DllImport("winspool.drv", SetLastError = true)]
     private static extern bool EndDocPrinter(IntPtr printer);
+
+    [DllImport("winspool.drv", SetLastError = true)]
+    private static extern bool AbortPrinter(IntPtr printer);
 
     [DllImport("winspool.drv", SetLastError = true)]
     private static extern bool StartPagePrinter(IntPtr printer);

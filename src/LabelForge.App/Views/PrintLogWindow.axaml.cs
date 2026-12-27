@@ -13,6 +13,7 @@ namespace LabelForge.App.Views;
 public partial class PrintLogWindow : Window
 {
     private readonly DesignerViewModel? _designer;
+    private bool _reprinting;
 
     public PrintLogWindow()
         : this(null)
@@ -53,14 +54,14 @@ public partial class PrintLogWindow : Window
         PrintLogEntry? entry = SelectedEntry;
         bool kept = entry is not null && _designer?.PrintLogs.HasJob(entry) == true;
         ViewButton.IsEnabled = kept;
-        ReprintButton.IsEnabled = kept;
+        ReprintButton.IsEnabled = kept && !_reprinting;
         OpenButton.IsEnabled = entry is not null && File.Exists(entry.DocumentPath);
     }
 
     private void OnSelectionChanged(object? sender, SelectionChangedEventArgs e)
     {
         UpdateButtons();
-        if (SelectedEntry is not { } entry || _designer is null)
+        if (_reprinting || SelectedEntry is not { } entry || _designer is null)
         {
             return;
         }
@@ -124,12 +125,13 @@ public partial class PrintLogWindow : Window
 
     private async void OnReprintClick(object? sender, RoutedEventArgs e)
     {
-        if (SelectedEntry is not { } entry || _designer is null)
+        if (_reprinting || SelectedEntry is not { } entry || _designer is null)
         {
             return;
         }
 
-        ReprintButton.IsEnabled = false;
+        _reprinting = true;
+        UpdateButtons();
         StatusLabel.Text = Localizer.F("PrintLog.Reprinting", entry.Printer);
         try
         {
@@ -140,6 +142,10 @@ public partial class PrintLogWindow : Window
         catch (Exception ex)
         {
             StatusLabel.Text = Localizer.F("PrintLog.ReprintFailed", ex.Message);
+        }
+        finally
+        {
+            _reprinting = false;
             UpdateButtons();
         }
     }

@@ -12,6 +12,28 @@ namespace LabelForge.Tests;
 public sealed class RawNetworkPrinterTests
 {
     [Fact]
+    public async Task BusyTargetDoesNotQueueASecondJobAndIsReleasedAfterFailure()
+    {
+        using var listener = new TcpListener(IPAddress.Loopback, 0);
+        listener.Start();
+        int port = ((IPEndPoint)listener.LocalEndpoint).Port;
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+        Task<NetworkPrintResult> first = RawNetworkPrinter.SendWithStatusAsync("127.0.0.1", port, "^XA^XZ", timeout.Token);
+        using (TcpClient client = await listener.AcceptTcpClientAsync(timeout.Token))
+        {
+            await client.GetStream().ReadExactlyAsync(new byte[3], timeout.Token);
+            await Assert.ThrowsAsync<IOException>(() => RawNetworkPrinter.SendAsync("127.0.0.1", port, "^XA^XZ", timeout.Token));
+            Assert.False(listener.Pending());
+        }
+        Assert.Equal(PrintDelivery.NotSent, (await first).Delivery);
+        await RawNetworkPrinter.SendAsync("127.0.0.1", port, "^XA^XZ", timeout.Token);
+        using TcpClient next = await listener.AcceptTcpClientAsync(timeout.Token);
+        byte[] job = new byte[6];
+        await next.GetStream().ReadExactlyAsync(job, timeout.Token);
+        Assert.Equal("^XA^XZ"u8.ToArray(), job);
+    }
+
+    [Fact]
     public async Task SendAsync_DeliversUtf8ZplBytes_ToTheSocket()
     {
         using var listener = new TcpListener(IPAddress.Loopback, 0);

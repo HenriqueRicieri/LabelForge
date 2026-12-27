@@ -42,7 +42,8 @@ including [project compatibility](STATUS.md#project-compatibility) and
 
 1. **Shorten the Viewer print workflow.** Reuse Windows RAW queue support
    alongside TCP. Keep target, data, quantity and Send visible at 1024 x 640.
-   Test a missing queue, cancellation and failure without a duplicate send.
+  Test a missing queue, cancellation and uncertain delivery without a
+  duplicate send. Reuse the [delivery rules](STATUS.md#corrections-on-main).
 2. **Test assisted troubleshooting with one technician.** Compare time to a
    verified correction with and without MCP. Require review, undo and explicit
    human control of printing before expanding the workflow.

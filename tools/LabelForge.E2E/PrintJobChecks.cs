@@ -109,6 +109,8 @@ internal static class PrintJobChecks
         check("a reprint is logged with the same digest and count",
             (again.Source, again.Sha256, again.Copies), ("Reprint", entry.Sha256, entry.Copies));
 
+        CheckInterruptedPrints(d, history, entries, entry, check);
+
         entries.SelectedItem = entries.Items.OfType<PrintLogEntry>().Single(e => e.TimestampUtc == entry.TimestampUtc);
         (double wide, double tall) = (history.Width, history.Height);
         foreach (string language in new[] { "pt-BR", "es", "en" })
@@ -311,6 +313,46 @@ internal static class PrintJobChecks
             viewer.PrintTotalText.Contains("unknown", StringComparison.OrdinalIgnoreCase)
             && log.ReadEntries()[0].CopiesDisplay == "x?", true);
         viewer.LoadZpl(first);
+    }
+
+    private static void CheckInterruptedPrints(DesignerViewModel designer, PrintLogWindow history,
+        ListBox entries, PrintLogEntry original, Action<string, object?, object?> check)
+    {
+        using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(15));
+        var uncheckedPrinter = new NetworkPrinterViewModel((_, _, _) =>
+            Task.FromException(new UncertainPrintException(new IOException("Connection reset during write"))))
+        {
+            Host = "127.0.0.1",
+            CheckBeforeSending = false,
+        };
+        Task<PrintDelivery> interrupted = uncheckedPrinter.SendAsync("^XA^XZ"u8.ToArray());
+        Wait(interrupted);
+        check("an interrupted unchecked send may have printed", interrupted.Result, PrintDelivery.Uncertain);
+        check("the operator is warned before retrying", uncheckedPrinter.StatusText.Contains("before resending"), true);
+
+        // Hold the first ~HS query open while a different history entry is selected.
+        using var reprint = new TcpListener(IPAddress.Loopback, int.Parse(original.Printer.Split(':')[^1]));
+        reprint.Start();
+        designer.NetworkPrinter.CheckBeforeSending = true;
+        entries.SelectedItem = entries.Items.OfType<PrintLogEntry>().Single(e => e.TimestampUtc == original.TimestampUtc);
+        Click(history, "ReprintButton");
+        Task<TcpClient> first = reprint.AcceptTcpClientAsync(deadline.Token).AsTask();
+        Wait(first);
+        using (TcpClient client = first.Result)
+        {
+            Wait(client.GetStream().ReadExactlyAsync(new byte[3], deadline.Token).AsTask());
+            entries.SelectedItem = entries.Items.OfType<PrintLogEntry>().First(e => e.TimestampUtc != original.TimestampUtc);
+            check("a selection change cannot enable a second reprint",
+                history.FindControl<Button>("ReprintButton")!.IsEnabled, false);
+            Task<string> duplicate = designer.ReprintLogEntryAsync(original);
+            Pump(80);
+            check("reprint rejects an overlapping call before opening another socket",
+                duplicate.IsCompletedSuccessfully && !reprint.Pending(), true);
+            if (reprint.Pending()) reprint.AcceptTcpClient().Dispose();
+            Wait(duplicate);
+        }
+        PumpUntil(() => !history.FindControl<TextBlock>("StatusLabel")!.Text!.StartsWith("Reprinting", StringComparison.Ordinal));
+        designer.NetworkPrinter.CheckBeforeSending = false;
     }
 
     private static bool SendsNothing(ViewerViewModel viewer, Action? change = null)
