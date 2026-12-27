@@ -1,4 +1,5 @@
-using System.Globalization;
+using System.Buffers;
+using System.Runtime.InteropServices;
 using LabelForge.Core.Checks;
 using LabelForge.Core.Imaging;
 using LabelForge.Core.Model;
@@ -67,6 +68,7 @@ public static class PhotoLabelComparison
     public const long MaxDecodedPixels = 64_000_000L;
 
     private const byte InkThreshold = 128;
+    private const int MaxBarcodeScanLongSide = 1600;
 
     private static readonly BarcodeFormat[] SupportedPhotoFormats =
     [
@@ -78,15 +80,6 @@ public static class PhotoLabelComparison
         BarcodeFormat.QR_CODE,
         BarcodeFormat.DATA_MATRIX,
         BarcodeFormat.PDF_417,
-    ];
-
-    private static readonly BarcodeFormat[] Supported1DFormats =
-    [
-        BarcodeFormat.CODE_128,
-        BarcodeFormat.CODE_39,
-        BarcodeFormat.EAN_13,
-        BarcodeFormat.UPC_A,
-        BarcodeFormat.ITF,
     ];
 
     private static readonly BarcodeFormat[] Supported2DFormats =
@@ -111,10 +104,38 @@ public static class PhotoLabelComparison
             previewZpl, inner => VariableValues.ForPreview(document, inner, now));
 
         IZplRenderer engine = renderer ?? new BinaryKitsRenderer();
-        RenderResult render = engine.Render(previewZpl, document.WidthMm, document.HeightMm, document.Dpmm);
-        if (render.Png.Length == 0)
+        RenderResult render = engine.Render(
+            previewZpl, document.WidthMm, document.HeightMm, document.Dpmm, output: RenderOutput.Pixels);
+        if (!render.HasImage)
         {
             throw new InvalidOperationException("Candidate label rendered empty; cannot compare with photo.");
+        }
+
+        if (render.Pixels is { Length: > 0 } pixels &&
+            render.PixelWidth > 0 &&
+            render.PixelHeight > 0 &&
+            render.Stride >= render.PixelWidth * 4 &&
+            (long)render.Stride * render.PixelHeight <= pixels.Length)
+        {
+            PhotoCompareOptions opts = ValidateOptions(document.Dpmm, photoBytes, options);
+            var info = new SKImageInfo(
+                render.PixelWidth, render.PixelHeight, SKColorType.Bgra8888, SKAlphaType.Premul);
+            GCHandle handle = GCHandle.Alloc(pixels, GCHandleType.Pinned);
+            try
+            {
+                using var renderBmp = new SKBitmap();
+                if (!renderBmp.InstallPixels(info, handle.AddrOfPinnedObject(), render.Stride))
+                {
+                    throw new InvalidOperationException("Could not wrap rendered pixels for comparison.");
+                }
+
+                renderBmp.SetImmutable();
+                return CompareCore(renderBmp, document.Dpmm, photoBytes, opts);
+            }
+            finally
+            {
+                handle.Free();
+            }
         }
 
         return Compare(render.Png, document.Dpmm, photoBytes, options);
@@ -127,6 +148,17 @@ public static class PhotoLabelComparison
         PhotoCompareOptions? options = null)
     {
         ArgumentNullException.ThrowIfNull(renderPng);
+        PhotoCompareOptions opts = ValidateOptions(dpmm, photoBytes, options);
+
+        using SKBitmap renderBmp = ImageRasterizer.DecodeUpright(renderPng, MaxDecodedPixels)
+            ?? throw new ArgumentException("Rendered label PNG could not be decoded.", nameof(renderPng));
+        renderBmp.SetImmutable();
+
+        return CompareCore(renderBmp, dpmm, photoBytes, opts);
+    }
+
+    private static PhotoCompareOptions ValidateOptions(int dpmm, byte[] photoBytes, PhotoCompareOptions? options)
+    {
         ArgumentNullException.ThrowIfNull(photoBytes);
         if (dpmm <= 0)
         {
@@ -159,16 +191,25 @@ public static class PhotoLabelComparison
             throw new ArgumentException("rotateDegrees must be a finite angle in [-360, 360].", nameof(options));
         }
 
-        using SKBitmap renderBmp = ImageRasterizer.DecodeUpright(renderPng, MaxDecodedPixels)
-            ?? throw new ArgumentException("Rendered label PNG could not be decoded.", nameof(renderPng));
+        return opts;
+    }
 
+    private static PhotoComparisonResult CompareCore(
+        SKBitmap renderBmp,
+        int dpmm,
+        byte[] photoBytes,
+        PhotoCompareOptions opts)
+    {
         using SKBitmap uprightPhoto = ImageRasterizer.DecodeUpright(photoBytes, MaxDecodedPixels)
             ?? throw new ArgumentException(
                 "Reference photo could not be decoded or exceeds the 64 MP pixel cap.", nameof(photoBytes));
+        uprightPhoto.SetImmutable();
 
-        using SKBitmap croppedPhoto = opts.Crop is { } crop
+        using SKBitmap? ownedCropped = opts.Crop is { } crop
             ? CropNormalized(uprightPhoto, crop)
-            : uprightPhoto.Copy();
+            : null;
+        ownedCropped?.SetImmutable();
+        SKBitmap croppedPhoto = ownedCropped ?? uprightPhoto;
 
         double appliedRotation = 0;
         if (opts.RotateDegrees is { } explicitDeg)
@@ -180,29 +221,36 @@ public static class PhotoLabelComparison
             appliedRotation = EstimateDeskewDegrees(croppedPhoto);
         }
 
-        using SKBitmap deskewedPhoto = Math.Abs(appliedRotation) >= 0.05
+        using SKBitmap? ownedDeskewed = Math.Abs(appliedRotation) >= 0.05
             ? RotateAroundCenter(croppedPhoto, appliedRotation)
-            : croppedPhoto.Copy();
+            : null;
+        ownedDeskewed?.SetImmutable();
+        SKBitmap deskewedPhoto = ownedDeskewed ?? croppedPhoto;
 
         using SKBitmap scaledPhoto = ScaleToTarget(deskewedPhoto, renderBmp.Width, renderBmp.Height);
+        scaledPhoto.SetImmutable();
 
+        byte[] scaledPhotoGray = ExtractLuma(scaledPhoto);
         bool[] photoInkMask = opts.FixedThreshold is { } fixedThreshold
-            ? ThresholdFixed(scaledPhoto, fixedThreshold)
-            : ThresholdAdaptiveSauvola(scaledPhoto);
+            ? ThresholdFixed(scaledPhotoGray, fixedThreshold)
+            : ThresholdAdaptiveSauvola(scaledPhotoGray, renderBmp.Width, renderBmp.Height);
 
         DespeckleIsolatedPixels(photoInkMask, renderBmp.Width, renderBmp.Height);
 
         byte[] thresholdedPng = EncodeMaskPng(photoInkMask, renderBmp.Width, renderBmp.Height);
-        RenderDifference diff = RenderComparison.Compare(renderPng, thresholdedPng);
+        RenderDifference diff = RenderComparison.CompareWithMask(
+            renderBmp, photoInkMask, renderBmp.Width, renderBmp.Height);
         double edgeDiffMm = diff.EdgeDifferenceDots / (double)dpmm;
 
-        (int sharedInk, double iou) = ComputeInkOverlap(renderBmp, photoInkMask);
+        int sharedInk = (diff.LeftInk + diff.RightInk - diff.DisagreeingPixels) / 2;
+        int unionInk = diff.LeftInk + diff.RightInk - sharedInk;
+        double iou = unionInk > 0 ? sharedInk / (double)unionInk : 1.0;
 
         byte[] sideBySidePng = BuildSideBySidePng(scaledPhoto, renderBmp);
-        byte[] overlay50Png = BuildOverlay50Png(scaledPhoto, renderBmp);
+        byte[] overlay50Png = BuildOverlay50Png(scaledPhotoGray, renderBmp);
 
         IReadOnlyList<PhotoDecodedBarcode> barcodes = opts.DecodePhotoBarcodes
-            ? DecodeBarcodesFromPhoto(deskewedPhoto, scaledPhoto, photoInkMask)
+            ? DecodeBarcodesFromPhoto(deskewedPhoto, scaledPhotoGray, renderBmp.Width, renderBmp.Height, photoInkMask)
             : [];
 
         string thresholdMode = opts.FixedThreshold is { } t
@@ -257,7 +305,8 @@ public static class PhotoLabelComparison
         int h = Math.Max(16, (int)Math.Round(source.Height * scale));
 
         using SKBitmap small = ScaleToTarget(source, w, h);
-        bool[] mask = ThresholdAdaptiveSauvola(small);
+        byte[] smallGray = ExtractLuma(small);
+        bool[] mask = ThresholdAdaptiveSauvola(smallGray, w, h);
         DespeckleIsolatedPixels(mask, w, h);
 
         float cx = w * 0.5f;
@@ -411,38 +460,78 @@ public static class PhotoLabelComparison
 
     private static byte[] ExtractLuma(SKBitmap bitmap)
     {
-        int w = bitmap.Width;
-        int h = bitmap.Height;
-        byte[] gray = new byte[w * h];
-        ReadOnlySpan<byte> px = bitmap.GetPixelSpan();
-        bool isBgra = bitmap.ColorType == SKColorType.Bgra8888;
-
-        for (int i = 0; i < gray.Length; i++)
+        SKBitmap? converted = null;
+        try
         {
-            int p = i * 4;
-            byte b = isBgra ? px[p] : px[p + 2];
-            byte g = px[p + 1];
-            byte r = isBgra ? px[p + 2] : px[p];
-            byte a = px[p + 3];
+            SKBitmap src = EnsureSupportedFormat(bitmap, out converted);
+            int w = src.Width;
+            int h = src.Height;
+            int rowBytes = src.RowBytes;
+            byte[] gray = new byte[w * h];
+            ReadOnlySpan<byte> px = src.GetPixelSpan();
 
-            if (a < 255)
+            if (src.ColorType == SKColorType.Gray8)
             {
-                // Composite premultiplied pixel onto white stock.
-                int invA = 255 - a;
-                r = (byte)Math.Clamp(r + invA, 0, 255);
-                g = (byte)Math.Clamp(g + invA, 0, 255);
-                b = (byte)Math.Clamp(b + invA, 0, 255);
+                for (int y = 0; y < h; y++)
+                {
+                    px.Slice(y * rowBytes, w).CopyTo(gray.AsSpan(y * w, w));
+                }
+
+                return gray;
             }
 
-            gray[i] = (byte)((r * 299 + g * 587 + b * 114) / 1000);
-        }
+            bool isBgra = src.ColorType == SKColorType.Bgra8888;
+            bool isOpaque = src.AlphaType == SKAlphaType.Opaque;
+            bool isUnpremul = src.AlphaType == SKAlphaType.Unpremul;
+            int byteWidth = w * 4;
 
-        return gray;
+            for (int y = 0; y < h; y++)
+            {
+                ReadOnlySpan<byte> row = px.Slice(y * rowBytes, byteWidth);
+                int dstRow = y * w;
+                for (int x = 0; x < w; x++)
+                {
+                    int p = x * 4;
+                    byte b = isBgra ? row[p] : row[p + 2];
+                    byte g = row[p + 1];
+                    byte r = isBgra ? row[p + 2] : row[p];
+
+                    if (!isOpaque)
+                    {
+                        byte a = row[p + 3];
+                        if (a < 255)
+                        {
+                            // Composite onto white stock.
+                            int invA = 255 - a;
+                            if (isUnpremul)
+                            {
+                                r = (byte)((r * a + 255 * invA) / 255);
+                                g = (byte)((g * a + 255 * invA) / 255);
+                                b = (byte)((b * a + 255 * invA) / 255);
+                            }
+                            else
+                            {
+                                r = (byte)Math.Clamp(r + invA, 0, 255);
+                                g = (byte)Math.Clamp(g + invA, 0, 255);
+                                b = (byte)Math.Clamp(b + invA, 0, 255);
+                            }
+                        }
+                    }
+
+                    gray[dstRow + x] = (byte)((r * 299 + g * 587 + b * 114) / 1000);
+                }
+            }
+
+            return gray;
+        }
+        finally
+        {
+            converted?.Dispose();
+        }
     }
 
-    private static bool[] ThresholdFixed(SKBitmap bitmap, byte threshold)
+    private static bool[] ThresholdFixed(byte[] gray, byte threshold)
     {
-        byte[] gray = ExtractLuma(bitmap);
         bool[] mask = new bool[gray.Length];
         for (int i = 0; i < gray.Length; i++)
         {
@@ -457,73 +546,82 @@ public static class PhotoLabelComparison
     /// uneven shadows across blank paper stay clean while dark text, lines, and barcodes
     /// remain crisp.
     /// </summary>
-    private static bool[] ThresholdAdaptiveSauvola(SKBitmap bitmap)
+    private static bool[] ThresholdAdaptiveSauvola(byte[] gray, int w, int h)
     {
-        int w = bitmap.Width;
-        int h = bitmap.Height;
-        byte[] gray = ExtractLuma(bitmap);
-
         int stride = w + 1;
-        long[] integral = new long[stride * (h + 1)];
-        long[] integralSq = new long[stride * (h + 1)];
-
-        long totalSum = 0;
-        for (int y = 0; y < h; y++)
+        int totalCells = stride * (h + 1);
+        long[] integral = ArrayPool<long>.Shared.Rent(totalCells);
+        long[] integralSq = ArrayPool<long>.Shared.Rent(totalCells);
+        try
         {
-            long rowSum = 0;
-            long rowSumSq = 0;
-            int rowBase = y * w;
-            int prevIntRow = y * stride;
-            int curIntRow = (y + 1) * stride;
-            for (int x = 0; x < w; x++)
+            Array.Clear(integral, 0, stride);
+            Array.Clear(integralSq, 0, stride);
+
+            long totalSum = 0;
+            for (int y = 0; y < h; y++)
             {
-                long v = gray[rowBase + x];
-                rowSum += v;
-                rowSumSq += v * v;
-                integral[curIntRow + x + 1] = integral[prevIntRow + x + 1] + rowSum;
-                integralSq[curIntRow + x + 1] = integralSq[prevIntRow + x + 1] + rowSumSq;
+                long rowSum = 0;
+                long rowSumSq = 0;
+                int rowBase = y * w;
+                int prevIntRow = y * stride;
+                int curIntRow = (y + 1) * stride;
+                integral[curIntRow] = 0;
+                integralSq[curIntRow] = 0;
+                for (int x = 0; x < w; x++)
+                {
+                    long v = gray[rowBase + x];
+                    rowSum += v;
+                    rowSumSq += v * v;
+                    integral[curIntRow + x + 1] = integral[prevIntRow + x + 1] + rowSum;
+                    integralSq[curIntRow + x + 1] = integralSq[prevIntRow + x + 1] + rowSumSq;
+                }
+
+                totalSum += rowSum;
             }
 
-            totalSum += rowSum;
-        }
+            double globalMean = totalSum / (double)Math.Max(1, w * h);
+            double darkFloor = Math.Min(globalMean * 0.35, 55.0);
+            int radius = Math.Clamp(Math.Min(w, h) / 14, 12, 40);
+            const double k = 0.20;
+            const double minLocalContrast = 14.0;
 
-        double globalMean = totalSum / (double)Math.Max(1, w * h);
-        double darkFloor = Math.Min(globalMean * 0.35, 55.0);
-        int radius = Math.Clamp(Math.Min(w, h) / 14, 12, 40);
-        const double k = 0.20;
-        const double minLocalContrast = 14.0;
-
-        bool[] mask = new bool[w * h];
-        for (int y = 0; y < h; y++)
-        {
-            int y0 = Math.Max(0, y - radius);
-            int y1 = Math.Min(h - 1, y + radius);
-            int r0 = y0 * stride;
-            int r1 = (y1 + 1) * stride;
-            int rowBase = y * w;
-
-            for (int x = 0; x < w; x++)
+            bool[] mask = new bool[w * h];
+            for (int y = 0; y < h; y++)
             {
-                int x0 = Math.Max(0, x - radius);
-                int x1 = Math.Min(w - 1, x + radius);
+                int y0 = Math.Max(0, y - radius);
+                int y1 = Math.Min(h - 1, y + radius);
+                int r0 = y0 * stride;
+                int r1 = (y1 + 1) * stride;
+                int rowBase = y * w;
 
-                int count = (x1 - x0 + 1) * (y1 - y0 + 1);
-                long sum = integral[r1 + x1 + 1] - integral[r0 + x1 + 1]
-                         - integral[r1 + x0] + integral[r0 + x0];
-                long sumSq = integralSq[r1 + x1 + 1] - integralSq[r0 + x1 + 1]
-                           - integralSq[r1 + x0] + integralSq[r0 + x0];
+                for (int x = 0; x < w; x++)
+                {
+                    int x0 = Math.Max(0, x - radius);
+                    int x1 = Math.Min(w - 1, x + radius);
 
-                double mean = sum / (double)count;
-                double variance = Math.Max(0.0, (sumSq / (double)count) - (mean * mean));
-                double std = Math.Sqrt(variance);
-                double sauvola = mean * (1.0 + k * (std / 128.0 - 1.0));
+                    int count = (x1 - x0 + 1) * (y1 - y0 + 1);
+                    long sum = integral[r1 + x1 + 1] - integral[r0 + x1 + 1]
+                             - integral[r1 + x0] + integral[r0 + x0];
+                    long sumSq = integralSq[r1 + x1 + 1] - integralSq[r0 + x1 + 1]
+                               - integralSq[r1 + x0] + integralSq[r0 + x0];
 
-                byte val = gray[rowBase + x];
-                mask[rowBase + x] = (val < sauvola && (mean - val) >= minLocalContrast) || val < darkFloor;
+                    double mean = sum / (double)count;
+                    double variance = Math.Max(0.0, (sumSq / (double)count) - (mean * mean));
+                    double std = Math.Sqrt(variance);
+                    double sauvola = mean * (1.0 + k * (std / 128.0 - 1.0));
+
+                    byte val = gray[rowBase + x];
+                    mask[rowBase + x] = (val < sauvola && (mean - val) >= minLocalContrast) || val < darkFloor;
+                }
             }
-        }
 
-        return mask;
+            return mask;
+        }
+        finally
+        {
+            ArrayPool<long>.Shared.Return(integral);
+            ArrayPool<long>.Shared.Return(integralSq);
+        }
     }
 
     private static void DespeckleIsolatedPixels(bool[] mask, int w, int h)
@@ -555,53 +653,47 @@ public static class PhotoLabelComparison
 
     private static byte[] EncodeMaskPng(bool[] mask, int width, int height)
     {
-        using var bmp = new SKBitmap(new SKImageInfo(width, height, SKColorType.Bgra8888, SKAlphaType.Opaque));
+        using var bmp = new SKBitmap(new SKImageInfo(width, height, SKColorType.Gray8, SKAlphaType.Opaque));
         Span<byte> px = bmp.GetPixelSpan();
-        for (int i = 0; i < mask.Length; i++)
+        int rowBytes = bmp.RowBytes;
+        for (int y = 0; y < height; y++)
         {
-            byte c = mask[i] ? (byte)0 : (byte)255;
-            int p = i * 4;
-            px[p] = c;
-            px[p + 1] = c;
-            px[p + 2] = c;
-            px[p + 3] = 255;
-        }
-
-        using SKImage img = SKImage.FromBitmap(bmp);
-        using SKData data = img.Encode(SKEncodedImageFormat.Png, 100);
-        return data.ToArray();
-    }
-
-    private static (int SharedInk, double IoU) ComputeInkOverlap(SKBitmap renderBmp, bool[] photoInkMask)
-    {
-        int w = renderBmp.Width;
-        int h = renderBmp.Height;
-        ReadOnlySpan<byte> px = renderBmp.GetPixelSpan();
-        bool isBgra = renderBmp.ColorType == SKColorType.Bgra8888;
-
-        int shared = 0;
-        int union = 0;
-        for (int i = 0; i < photoInkMask.Length; i++)
-        {
-            int p = i * 4;
-            byte a = px[p + 3];
-            byte r = isBgra ? px[p + 2] : px[p];
-            bool renderInk = a >= InkThreshold && r < InkThreshold;
-            bool photoInk = photoInkMask[i];
-
-            if (renderInk && photoInk)
+            Span<byte> dstRow = px.Slice(y * rowBytes, width);
+            int srcBase = y * width;
+            for (int x = 0; x < width; x++)
             {
-                shared++;
-                union++;
-            }
-            else if (renderInk || photoInk)
-            {
-                union++;
+                dstRow[x] = mask[srcBase + x] ? (byte)0 : (byte)255;
             }
         }
 
-        double iou = union > 0 ? shared / (double)union : 1.0;
-        return (shared, iou);
+        bmp.SetImmutable();
+        using SKImage? img = SKImage.FromBitmap(bmp);
+        if (img is not null)
+        {
+            using SKData? data = img.Encode(SKEncodedImageFormat.Png, 100);
+            if (data is not null)
+            {
+                return data.ToArray();
+            }
+        }
+
+        using var fallback = new SKBitmap(new SKImageInfo(width, height, SKColorType.Bgra8888, SKAlphaType.Opaque));
+        Span<byte> fbPx = fallback.GetPixelSpan();
+        int fbRowBytes = fallback.RowBytes;
+        for (int y = 0; y < height; y++)
+        {
+            Span<uint> dstRow = MemoryMarshal.Cast<byte, uint>(fbPx.Slice(y * fbRowBytes, width * 4));
+            int srcBase = y * width;
+            for (int x = 0; x < width; x++)
+            {
+                dstRow[x] = mask[srcBase + x] ? 0xFF000000u : 0xFFFFFFFFu;
+            }
+        }
+
+        fallback.SetImmutable();
+        using SKImage fbImg = SKImage.FromBitmap(fallback);
+        using SKData fbData = fbImg.Encode(SKEncodedImageFormat.Png, 100);
+        return fbData.ToArray();
     }
 
     private static byte[] BuildSideBySidePng(SKBitmap scaledPhoto, SKBitmap renderBmp)
@@ -643,87 +735,180 @@ public static class PhotoLabelComparison
     /// so photo-only ink appears neutral dark gray, render-only ink appears blue, and aligned
     /// overlap appears deep navy.
     /// </summary>
-    private static byte[] BuildOverlay50Png(SKBitmap scaledPhoto, SKBitmap renderBmp)
+    private static byte[] BuildOverlay50Png(byte[] photoGray, SKBitmap renderBmp)
     {
-        int w = renderBmp.Width;
-        int h = renderBmp.Height;
-        byte[] photoGray = ExtractLuma(scaledPhoto);
-        ReadOnlySpan<byte> renderPx = renderBmp.GetPixelSpan();
-        bool renderBgra = renderBmp.ColorType == SKColorType.Bgra8888;
-
-        using var overlay = new SKBitmap(new SKImageInfo(w, h, SKColorType.Bgra8888, SKAlphaType.Opaque));
-        Span<byte> dst = overlay.GetPixelSpan();
-
-        for (int i = 0; i < photoGray.Length; i++)
+        SKBitmap? converted = null;
+        try
         {
-            byte pg = photoGray[i];
-            int p = i * 4;
-            byte a = renderPx[p + 3];
-            byte rr = renderBgra ? renderPx[p + 2] : renderPx[p];
-            bool renderInk = a >= InkThreshold && rr < InkThreshold;
+            SKBitmap src = EnsureSupportedFormat(renderBmp, out converted);
+            int w = src.Width;
+            int h = src.Height;
+            ReadOnlySpan<byte> renderPx = src.GetPixelSpan();
+            int renderRowBytes = src.RowBytes;
+            bool isGray = src.ColorType == SKColorType.Gray8;
+            bool isBgra = src.ColorType == SKColorType.Bgra8888;
+            bool isOpaque = src.AlphaType == SKAlphaType.Opaque || isGray;
+            bool isPremul = src.AlphaType == SKAlphaType.Premul;
+            int srcBpp = isGray ? 1 : 4;
+            int redOffset = isBgra ? 2 : 0;
 
-            // Render layer: vivid blue (#1D4ED8) for ink, white (#FFFFFF) for stock.
-            byte cr = renderInk ? (byte)0x1D : (byte)0xFF;
-            byte cg = renderInk ? (byte)0x4E : (byte)0xFF;
-            byte cb = renderInk ? (byte)0xD8 : (byte)0xFF;
+            using var overlay = new SKBitmap(new SKImageInfo(w, h, SKColorType.Bgra8888, SKAlphaType.Opaque));
+            Span<byte> dst = overlay.GetPixelSpan();
+            int dstRowBytes = overlay.RowBytes;
 
-            // 50% blend (BGRA output).
-            dst[p] = (byte)((pg + cb) / 2);
-            dst[p + 1] = (byte)((pg + cg) / 2);
-            dst[p + 2] = (byte)((pg + cr) / 2);
-            dst[p + 3] = 255;
+            for (int y = 0; y < h; y++)
+            {
+                ReadOnlySpan<byte> srcRow = renderPx.Slice(y * renderRowBytes, w * srcBpp);
+                Span<byte> dstRow = dst.Slice(y * dstRowBytes, w * 4);
+                int grayRow = y * w;
+
+                for (int x = 0; x < w; x++)
+                {
+                    byte pg = photoGray[grayRow + x];
+                    bool renderInk;
+                    if (isGray)
+                    {
+                        renderInk = srcRow[x] < InkThreshold;
+                    }
+                    else
+                    {
+                        int sp = x * 4;
+                        byte r = srcRow[sp + redOffset];
+                        if (isOpaque)
+                        {
+                            renderInk = r < InkThreshold;
+                        }
+                        else
+                        {
+                            uint a = srcRow[sp + 3];
+                            if (a < InkThreshold)
+                            {
+                                renderInk = false;
+                            }
+                            else
+                            {
+                                if (isPremul && a < 255)
+                                {
+                                    r = Unpremultiply(r, a);
+                                }
+
+                                renderInk = r < InkThreshold;
+                            }
+                        }
+                    }
+
+                    // Render layer: vivid blue (#1D4ED8) for ink, white (#FFFFFF) for stock.
+                    byte cr = renderInk ? (byte)0x1D : (byte)0xFF;
+                    byte cg = renderInk ? (byte)0x4E : (byte)0xFF;
+                    byte cb = renderInk ? (byte)0xD8 : (byte)0xFF;
+
+                    // 50% blend (BGRA output).
+                    int dp = x * 4;
+                    dstRow[dp] = (byte)((pg + cb) / 2);
+                    dstRow[dp + 1] = (byte)((pg + cg) / 2);
+                    dstRow[dp + 2] = (byte)((pg + cr) / 2);
+                    dstRow[dp + 3] = 255;
+                }
+            }
+
+            overlay.SetImmutable();
+            using SKImage img = SKImage.FromBitmap(overlay);
+            using SKData encoded = img.Encode(SKEncodedImageFormat.Png, 100);
+            return encoded.ToArray();
         }
-
-        using SKImage img = SKImage.FromBitmap(overlay);
-        using SKData encoded = img.Encode(SKEncodedImageFormat.Png, 100);
-        return encoded.ToArray();
+        finally
+        {
+            converted?.Dispose();
+        }
     }
 
     private static IReadOnlyList<PhotoDecodedBarcode> DecodeBarcodesFromPhoto(
         SKBitmap deskewedPhoto,
-        SKBitmap scaledPhoto,
+        byte[] scaledPhotoGray,
+        int scaledWidth,
+        int scaledHeight,
         bool[] thresholdedMask)
     {
         var found = new List<PhotoDecodedBarcode>();
         var seen = new HashSet<string>(StringComparer.Ordinal);
 
-        TryDecodeAll(deskewedPhoto, SupportedPhotoFormats, found, seen);
+        bool sameSize = deskewedPhoto.Width == scaledWidth && deskewedPhoto.Height == scaledHeight;
+        byte[] scanGray;
+        int scanWidth;
+        int scanHeight;
+
+        if (sameSize)
+        {
+            scanGray = scaledPhotoGray;
+            scanWidth = scaledWidth;
+            scanHeight = scaledHeight;
+        }
+        else
+        {
+            int longSide = Math.Max(deskewedPhoto.Width, deskewedPhoto.Height);
+            if (longSide > MaxBarcodeScanLongSide)
+            {
+                double scale = MaxBarcodeScanLongSide / (double)longSide;
+                scanWidth = Math.Max(1, (int)Math.Round(deskewedPhoto.Width * scale));
+                scanHeight = Math.Max(1, (int)Math.Round(deskewedPhoto.Height * scale));
+                using SKBitmap downscaled = ScaleToTarget(deskewedPhoto, scanWidth, scanHeight);
+                scanGray = ExtractLuma(downscaled);
+            }
+            else
+            {
+                scanWidth = deskewedPhoto.Width;
+                scanHeight = deskewedPhoto.Height;
+                scanGray = ExtractLuma(deskewedPhoto);
+            }
+        }
+
+        TryDecodeAll(
+            new Gray8LuminanceSource(scanGray, scanWidth, scanHeight),
+            SupportedPhotoFormats,
+            found,
+            seen,
+            isBinaryMask: false);
 
         // Always also scan the Sauvola-thresholded mask because uneven lighting and blur
         // often obscure 1D barcodes in the raw photo while 2D codes already decoded.
-        using var maskBmp = new SKBitmap(new SKImageInfo(scaledPhoto.Width, scaledPhoto.Height, SKColorType.Bgra8888, SKAlphaType.Opaque));
-        Span<byte> px = maskBmp.GetPixelSpan();
+        byte[] maskGray = new byte[thresholdedMask.Length];
         for (int i = 0; i < thresholdedMask.Length; i++)
         {
-            byte c = thresholdedMask[i] ? (byte)0 : (byte)255;
-            int p = i * 4;
-            px[p] = c;
-            px[p + 1] = c;
-            px[p + 2] = c;
-            px[p + 3] = 255;
+            maskGray[i] = thresholdedMask[i] ? (byte)0 : (byte)255;
         }
 
-        TryDecodeAll(maskBmp, SupportedPhotoFormats, found, seen);
-        TryDecodeAll(maskBmp, Supported1DFormats, found, seen);
+        TryDecodeAll(
+            new Gray8LuminanceSource(maskGray, scaledWidth, scaledHeight),
+            SupportedPhotoFormats,
+            found,
+            seen,
+            isBinaryMask: true);
 
         // Full-label multi-barcode scans can miss isolated 2D symbols (especially Data Matrix,
         // whose WhiteRectangleDetector seeds from the image center and gets pulled onto nearby
         // text or divider rules). Extract coarse ink connected components and scan each
         // isolated candidate region with a clean white margin.
-        ScanInkComponentRegions(deskewedPhoto, maskBmp, thresholdedMask, found, seen);
+        ScanInkComponentRegions(
+            sameSize ? scaledPhotoGray : null,
+            maskGray,
+            scaledWidth,
+            scaledHeight,
+            thresholdedMask,
+            found,
+            seen);
 
         return found;
     }
 
     private static void ScanInkComponentRegions(
-        SKBitmap deskewedPhoto,
-        SKBitmap maskBmp,
+        byte[]? alignedPhotoGray,
+        byte[] maskGray,
+        int w,
+        int h,
         bool[] thresholdedMask,
         List<PhotoDecodedBarcode> found,
         HashSet<string> seen)
     {
-        int w = maskBmp.Width;
-        int h = maskBmp.Height;
         if (w < 40 || h < 40)
         {
             return;
@@ -805,45 +990,62 @@ public static class PhotoLabelComparison
         for (int i = 0; i < limit; i++)
         {
             SKRectI box = boxes[i];
-            using SKBitmap maskRoi = CropWithWhiteBorder(maskBmp, box, pad);
-            TryDecodeAll(maskRoi, SupportedPhotoFormats, found, seen);
+            int roiW = box.Width + pad * 2;
+            int roiH = box.Height + pad * 2;
+            byte[] maskRoi = CropGrayWithWhiteBorder(maskGray, w, box, pad);
+            TryDecodeAll(
+                new Gray8LuminanceSource(maskRoi, roiW, roiH),
+                SupportedPhotoFormats,
+                found,
+                seen,
+                isBinaryMask: true);
 
             // Also scan the corresponding grayscale crop when sizes match (helps blurred 2D grids).
-            if (deskewedPhoto.Width == w && deskewedPhoto.Height == h)
+            if (alignedPhotoGray is not null)
             {
-                using SKBitmap photoRoi = CropWithWhiteBorder(deskewedPhoto, box, pad);
-                TryDecodeAll(photoRoi, Supported2DFormats, found, seen);
+                byte[] photoRoi = CropGrayWithWhiteBorder(alignedPhotoGray, w, box, pad);
+                TryDecodeAll(
+                    new Gray8LuminanceSource(photoRoi, roiW, roiH),
+                    Supported2DFormats,
+                    found,
+                    seen,
+                    isBinaryMask: false);
             }
         }
     }
 
-    private static SKBitmap CropWithWhiteBorder(SKBitmap source, SKRectI rect, int border)
+    private static byte[] CropGrayWithWhiteBorder(byte[] source, int srcWidth, SKRectI rect, int border)
     {
-        var dest = new SKBitmap(new SKImageInfo(
-            rect.Width + border * 2,
-            rect.Height + border * 2,
-            SKColorType.Bgra8888,
-            SKAlphaType.Opaque));
-        using var canvas = new SKCanvas(dest);
-        canvas.Clear(SKColors.White);
-        canvas.DrawBitmap(source, rect, new SKRect(border, border, border + rect.Width, border + rect.Height));
-        canvas.Flush();
-        return dest;
+        int dstW = rect.Width + border * 2;
+        int dstH = rect.Height + border * 2;
+        byte[] dst = new byte[dstW * dstH];
+        Array.Fill(dst, (byte)255);
+
+        for (int y = 0; y < rect.Height; y++)
+        {
+            Buffer.BlockCopy(
+                source,
+                (rect.Top + y) * srcWidth + rect.Left,
+                dst,
+                (border + y) * dstW + border,
+                rect.Width);
+        }
+
+        return dst;
     }
 
     private static void TryDecodeAll(
-        SKBitmap bitmap,
+        LuminanceSource source,
         BarcodeFormat[] formats,
         List<PhotoDecodedBarcode> found,
-        HashSet<string> seen)
+        HashSet<string> seen,
+        bool isBinaryMask)
     {
-        if (bitmap.Width <= 0 || bitmap.Height <= 0)
+        if (source.Width <= 0 || source.Height <= 0)
         {
             return;
         }
 
-        byte[] rgb = ExtractRgb(bitmap);
-        var source = new RGBLuminanceSource(rgb, bitmap.Width, bitmap.Height);
         var hints = new Dictionary<DecodeHintType, object>
         {
             [DecodeHintType.TRY_HARDER] = true,
@@ -852,7 +1054,11 @@ public static class PhotoLabelComparison
         };
 
         var multi = new GenericMultipleBarcodeReader(new MultiFormatReader());
-        foreach (Binarizer binarizer in new Binarizer[] { new HybridBinarizer(source), new GlobalHistogramBinarizer(source) })
+        Binarizer[] binarizers = isBinaryMask
+            ? [new GlobalHistogramBinarizer(source)]
+            : [new HybridBinarizer(source), new GlobalHistogramBinarizer(source)];
+
+        foreach (Binarizer binarizer in binarizers)
         {
             try
             {
@@ -884,23 +1090,45 @@ public static class PhotoLabelComparison
         }
     }
 
-    private static byte[] ExtractRgb(SKBitmap bitmap)
+    private static byte Unpremultiply(byte c, uint a)
     {
-        int w = bitmap.Width;
-        int h = bitmap.Height;
-        byte[] rgb = new byte[w * h * 3];
-        ReadOnlySpan<byte> px = bitmap.GetPixelSpan();
-        bool isBgra = bitmap.ColorType == SKColorType.Bgra8888;
-
-        int dst = 0;
-        for (int i = 0; i < w * h; i++)
+        if (a == 0)
         {
-            int p = i * 4;
-            rgb[dst++] = isBgra ? px[p + 2] : px[p];
-            rgb[dst++] = px[p + 1];
-            rgb[dst++] = isBgra ? px[p] : px[p + 2];
+            return 0;
         }
 
-        return rgb;
+        if (c >= a)
+        {
+            return 255;
+        }
+
+        // Matches Skia's 24-bit fixed-point unpremultiply scale used by SKBitmap.GetPixel.
+        ulong scale = ((255UL << 24) + (a >> 1)) / a;
+        return (byte)((c * scale + 0x800000UL) >> 24);
+    }
+
+    private static SKBitmap EnsureSupportedFormat(SKBitmap source, out SKBitmap? converted)
+    {
+        if (source.ColorType is SKColorType.Bgra8888 or SKColorType.Rgba8888 or SKColorType.Gray8)
+        {
+            converted = null;
+            return source;
+        }
+
+        var targetInfo = new SKImageInfo(
+            source.Width, source.Height, SKColorType.Bgra8888, SKAlphaType.Unpremul);
+        var target = new SKBitmap(targetInfo);
+        using SKPixmap? srcPixmap = source.PeekPixels();
+        using SKPixmap? dstPixmap = target.PeekPixels();
+        if (srcPixmap is null || dstPixmap is null || !srcPixmap.ReadPixels(dstPixmap))
+        {
+            using var canvas = new SKCanvas(target);
+            canvas.Clear(SKColors.Transparent);
+            canvas.DrawBitmap(source, 0, 0);
+            canvas.Flush();
+        }
+
+        converted = target;
+        return target;
     }
 }

@@ -73,7 +73,8 @@ public static class ZplChecks
             effectiveWidthMm,
             effectiveHeightMm,
             dpmm,
-            Math.Max(import.SelectedIndex, 0));
+            Math.Max(import.SelectedIndex, 0),
+            RenderOutput.Pixels);
 
         foreach (string error in rendered.Errors)
         {

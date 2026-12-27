@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using SkiaSharp;
 
 namespace LabelForge.Core.Export;
@@ -34,6 +35,72 @@ public static class PdfExporter
             throw new ArgumentException("The image bytes are not a decodable bitmap.", nameof(png));
         }
 
+        return FromBitmap(bitmap, widthMm, heightMm, cornerRadiusMm);
+    }
+
+    /// <summary>Exports raw premultiplied BGRA8888 pixels directly into a single-page PDF
+    /// sized to the label's exact physical dimensions.</summary>
+    public static byte[] FromPixels(
+        byte[] bgraPixels,
+        int width,
+        int height,
+        int stride,
+        double widthMm,
+        double heightMm,
+        double cornerRadiusMm = 0)
+    {
+        ArgumentNullException.ThrowIfNull(bgraPixels);
+        if (bgraPixels.Length == 0)
+        {
+            throw new ArgumentException("There is no rendered image to export.", nameof(bgraPixels));
+        }
+
+        if (width <= 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(width), "Width must be positive.");
+        }
+
+        if (height <= 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(height), "Height must be positive.");
+        }
+
+        if (stride < width * 4)
+        {
+            throw new ArgumentOutOfRangeException(nameof(stride), "Stride must be at least width * 4 bytes.");
+        }
+
+        if ((long)stride * height > bgraPixels.Length)
+        {
+            throw new ArgumentException("Pixel buffer is smaller than stride * height.", nameof(bgraPixels));
+        }
+
+        if (widthMm <= 0 || heightMm <= 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(widthMm), "Label size must be positive.");
+        }
+
+        var info = new SKImageInfo(width, height, SKColorType.Bgra8888, SKAlphaType.Premul);
+        GCHandle handle = GCHandle.Alloc(bgraPixels, GCHandleType.Pinned);
+        try
+        {
+            using var bitmap = new SKBitmap();
+            if (!bitmap.InstallPixels(info, handle.AddrOfPinnedObject(), stride))
+            {
+                throw new ArgumentException("Could not wrap pixel buffer as a bitmap.", nameof(bgraPixels));
+            }
+
+            bitmap.SetImmutable();
+            return FromBitmap(bitmap, widthMm, heightMm, cornerRadiusMm);
+        }
+        finally
+        {
+            handle.Free();
+        }
+    }
+
+    private static byte[] FromBitmap(SKBitmap bitmap, double widthMm, double heightMm, double cornerRadiusMm)
+    {
         float widthPt = (float)(widthMm * PointsPerMm);
         float heightPt = (float)(heightMm * PointsPerMm);
 

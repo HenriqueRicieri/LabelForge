@@ -147,6 +147,143 @@ public sealed class PhotoLabelComparisonTests : IDisposable
     }
 
     [Fact]
+    public void Compare_12MpPhotoAt300Dpi_AlignsAndDecodesBarcodes()
+    {
+        var doc = new LabelDocument { WidthMm = 100, HeightMm = 75, Dpmm = 12 }; // 1200 x 900 dots (4:3)
+        doc.Elements.Add(new TextElement
+        {
+            Name = "Title",
+            Text = "12MP CHECK LABEL",
+            FontHeightDots = 48,
+            X = 60,
+            Y = 50,
+        });
+        doc.Elements.Add(new BoxElement
+        {
+            Name = "Rule",
+            X = 60,
+            Y = 120,
+            WidthDots = 1080,
+            HeightDots = 6,
+            ThicknessDots = 6,
+        });
+        doc.Elements.Add(new BarcodeElement
+        {
+            Name = "EAN",
+            Symbology = BarcodeSymbology.Ean13,
+            Data = "789123456789",
+            HeightDots = 160,
+            ModuleWidthDots = 4,
+            PrintInterpretationLine = true,
+            X = 80,
+            Y = 200,
+        });
+        doc.Elements.Add(new QrCodeElement
+        {
+            Name = "QR",
+            Data = "https://id.gs1.org/01/07891234567895",
+            Magnification = 6,
+            X = 760,
+            Y = 200,
+        });
+        doc.Elements.Add(new DataMatrixElement
+        {
+            Name = "DM",
+            Data = "DM-12MP-99",
+            ModuleSizeDots = 8,
+            X = 760,
+            Y = 560,
+        });
+
+        byte[] cleanRender = RenderLabel(doc);
+        using SKBitmap? src = SKBitmap.Decode(cleanRender);
+        Assert.NotNull(src);
+
+        using var photo12MpBmp = new SKBitmap(4000, 3000, SKColorType.Bgra8888, SKAlphaType.Opaque);
+        using (var canvas = new SKCanvas(photo12MpBmp))
+        using (SKImage img = SKImage.FromBitmap(src))
+        {
+            canvas.Clear(SKColors.White);
+            canvas.DrawImage(img, new SKRect(0, 0, 4000, 3000), new SKSamplingOptions(SKFilterMode.Linear, SKMipmapMode.Linear));
+            canvas.Flush();
+        }
+
+        photo12MpBmp.SetImmutable();
+        using SKImage photoImg = SKImage.FromBitmap(photo12MpBmp);
+        using SKData jpeg = photoImg.Encode(SKEncodedImageFormat.Jpeg, 90);
+        byte[] photoBytes = jpeg.ToArray();
+
+        PhotoComparisonResult result = PhotoLabelComparison.Compare(doc, photoBytes);
+
+        Assert.True(result.RenderDifference.Comparable);
+        Assert.True(result.EdgeDifferenceMm <= 1.0, $"Expected edge diff <= 1.0 mm, got {result.EdgeDifferenceMm:F2} mm");
+        Assert.True(result.IntersectionOverUnion > 0.90, $"Expected IoU > 0.90, got {result.IntersectionOverUnion:F3}");
+        Assert.NotEmpty(result.SideBySidePng);
+        Assert.NotEmpty(result.Overlay50Png);
+        Assert.NotEmpty(result.ThresholdedPhotoPng);
+        Assert.Contains(result.PhotoBarcodes, b => b.Payload == "7891234567895");
+    }
+
+    [Fact]
+    public void Compare_PixelPathMatchesPngPathExactly()
+    {
+        LabelDocument doc = BuildRetailLabel();
+        byte[] renderPng = RenderLabel(doc);
+
+        PhotoComparisonResult fromDoc = PhotoLabelComparison.Compare(doc, renderPng);
+        PhotoComparisonResult fromPng = PhotoLabelComparison.Compare(renderPng, doc.Dpmm, renderPng);
+
+        Assert.Equal(fromPng.RenderDifference, fromDoc.RenderDifference);
+        Assert.Equal(fromPng.IntersectionOverUnion, fromDoc.IntersectionOverUnion);
+        Assert.Equal(fromPng.SharedInkPixels, fromDoc.SharedInkPixels);
+        Assert.Equal(fromPng.AppliedRotationDegrees, fromDoc.AppliedRotationDegrees);
+        Assert.Equal(fromPng.PhotoBarcodes, fromDoc.PhotoBarcodes);
+        Assert.True(PixelsEqual(fromPng.ThresholdedPhotoPng, fromDoc.ThresholdedPhotoPng));
+        Assert.True(PixelsEqual(fromPng.Overlay50Png, fromDoc.Overlay50Png));
+    }
+
+    [Fact]
+    public void Compare_FixedThresholdWithoutDeskewOrBarcodes()
+    {
+        LabelDocument doc = BuildRetailLabel();
+        byte[] renderPng = RenderLabel(doc);
+
+        PhotoComparisonResult result = PhotoLabelComparison.Compare(
+            renderPng,
+            doc.Dpmm,
+            renderPng,
+            new PhotoCompareOptions(AutoDeskew: false, FixedThreshold: 128, DecodePhotoBarcodes: false));
+
+        Assert.Equal("fixed(128)", result.ThresholdMode);
+        Assert.Equal(0.0, result.AppliedRotationDegrees);
+        Assert.Empty(result.PhotoBarcodes);
+        Assert.True(result.IntersectionOverUnion > 0.95);
+    }
+
+    private static bool PixelsEqual(byte[] pngA, byte[] pngB)
+    {
+        using SKBitmap? a = SKBitmap.Decode(pngA);
+        using SKBitmap? b = SKBitmap.Decode(pngB);
+        if (a is null || b is null || a.Width != b.Width || a.Height != b.Height)
+        {
+            return false;
+        }
+
+        for (int y = 0; y < a.Height; y++)
+        {
+            for (int x = 0; x < a.Width; x++)
+            {
+                if (a.GetPixel(x, y) != b.GetPixel(x, y))
+                {
+                    return false;
+                }
+            }
+        }
+
+        return true;
+    }
+
+    [Fact]
     public void CompareWithImageTool_ViaMcp_ReturnsSideBySideAndOverlayImagesAndEnforcesRoot()
     {
         LabelDocument doc = BuildRetailLabel();
