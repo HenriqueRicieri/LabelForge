@@ -184,7 +184,7 @@ public sealed class PrintLogStore
     public bool HasJob(PrintLogEntry entry)
     {
         ArgumentNullException.ThrowIfNull(entry);
-        return !string.IsNullOrEmpty(entry.Zpl) || File.Exists(JobPath(entry.Sha256));
+        return ReadJob(entry) is not null;
     }
 
     /// <summary>The bytes that were sent for <paramref name="entry"/>, or null when they are
@@ -254,8 +254,9 @@ public sealed class PrintLogStore
             }
 
             Directory.CreateDirectory(JobsDirectory);
-            AtomicFile.WriteAllBytes(JobPath(sha256), zipped.ToArray());
-            File.SetLastWriteTimeUtc(JobPath(sha256), DateTime.UtcNow);
+            string currentPath = JobPath(sha256);
+            AtomicFile.WriteAllBytes(currentPath, zipped.ToArray());
+            File.SetLastWriteTimeUtc(currentPath, DateTime.UtcNow);
 
             FileInfo[] kept = KeptFiles();
             long total = kept.Sum(f => f.Length);
@@ -264,6 +265,11 @@ public sealed class PrintLogStore
                 if (total <= _maxKeptBytes)
                 {
                     break;
+                }
+
+                if (string.Equals(oldest.FullName, currentPath, StringComparison.OrdinalIgnoreCase))
+                {
+                    continue;
                 }
 
                 total -= oldest.Length;

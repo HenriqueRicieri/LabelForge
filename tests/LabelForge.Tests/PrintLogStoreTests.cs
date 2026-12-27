@@ -94,4 +94,32 @@ public sealed class PrintLogStoreTests : IDisposable
         Assert.Equal(ZplTextFile.ToBytes(payload), store.ReadJob(entries[0]));
         Assert.Single(Directory.GetFiles(store.JobsDirectory));
     }
+
+    [Fact]
+    public void KeepsTheNewestJobEvenWhenItExceedsTheKeptBytesCap()
+    {
+        string logPath = Path.Combine(_tempDir, "print-log.jsonl");
+        var store = new PrintLogStore(logPath, maxKeptBytes: 1);
+        string payload = "^XA^FO20,20^A0N,30,30^FDkeep me^FS^XZ";
+
+        PrintLogEntry entry = store.Record("Designer", "doc.lfl", "FakeQueue", 1, payload, keepZpl: true);
+
+        Assert.True(store.HasJob(entry));
+        Assert.Equal(ZplTextFile.ToBytes(payload), store.ReadJob(entry));
+    }
+
+    [Fact]
+    public void CorruptedStoredJobIsNotReportedAsAvailableForReprint()
+    {
+        string logPath = Path.Combine(_tempDir, "print-log.jsonl");
+        var store = new PrintLogStore(logPath);
+        string payload = "^XA^FDIntegrity^FS^XZ";
+        PrintLogEntry entry = store.Record("Designer", "doc.lfl", "FakeQueue", 1, payload, keepZpl: true);
+        Assert.True(store.HasJob(entry));
+
+        string jobFile = Assert.Single(Directory.GetFiles(store.JobsDirectory));
+        File.WriteAllBytes(jobFile, [1, 2, 3]);
+
+        Assert.False(store.HasJob(entry));
+    }
 }
