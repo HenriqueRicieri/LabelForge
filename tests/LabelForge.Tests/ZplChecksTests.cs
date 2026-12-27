@@ -1,11 +1,25 @@
 using System.Linq;
 using LabelForge.Core.Checks;
+using LabelForge.Core.Rendering;
 using Xunit;
 
 namespace LabelForge.Tests;
 
 public class ZplChecksTests
 {
+    private sealed class RecordingRenderer : IZplRenderer
+    {
+        public RenderOutput? RequestedOutput { get; private set; }
+
+        public RenderResult Render(
+            string zpl, double widthMm, double heightMm, int dpmm,
+            int labelIndex = 0, RenderOutput output = RenderOutput.Png)
+        {
+            RequestedOutput = output;
+            return new RenderResult(
+                [], 800, 480, ["^ZZ"], ["Synthetic render error"], 3, [], 0, 0, 0);
+        }
+    }
     [Fact]
     public void CleanZplProducesNoErrorsOrWarnings()
     {
@@ -53,5 +67,19 @@ public class ZplChecksTests
 
         Assert.True(result.MeasuredSize);
         Assert.Contains(result.Findings, f => f.Code == FindingCodes.ZplMeasuredSize && f.Severity == FindingSeverity.Info);
+    }
+
+    [Fact]
+    public void RequestsPixelOutputAndPreservesDiagnostics()
+    {
+        const string zpl = "^XA\n^PW800\n^LL480\n^FO40,40^A0N,30,30^FDPixel check^FS\n^XZ";
+        var spy = new RecordingRenderer();
+
+        ZplCheckResult result = ZplChecks.Run(zpl, dpmm: 8, renderer: spy);
+
+        Assert.Equal(RenderOutput.Pixels, spy.RequestedOutput);
+        Assert.Equal(3, result.LabelCount);
+        Assert.Contains(result.Findings, f => f.Code == FindingCodes.ZplRenderError && f.Message == "Synthetic render error");
+        Assert.Contains(result.Findings, f => f.Code == FindingCodes.ZplCommandUnsupported && f.Message.Contains("^ZZ"));
     }
 }

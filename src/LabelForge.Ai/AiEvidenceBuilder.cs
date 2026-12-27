@@ -129,23 +129,30 @@ public static class AiEvidenceBuilder
             return ([], 0, 0, 1);
         }
 
-        using var data = SKData.CreateCopy(png);
-        using SKCodec? codec = SKCodec.Create(data);
+        using var stream = new MemoryStream(png, writable: false);
+        using SKCodec? codec = SKCodec.Create(stream);
         if (codec is null)
         {
             return (png, 0, 0, 1);
+        }
+
+        int width = codec.Info.Width;
+        int height = codec.Info.Height;
+        if (width <= 0 || height <= 0)
+        {
+            return (png, 0, 0, 1);
+        }
+
+        int longSide = Math.Max(width, height);
+        if (longSide <= maxLongSide)
+        {
+            return (png, width, height, 1);
         }
 
         using SKBitmap? bmp = SKBitmap.Decode(codec);
         if (bmp is null)
         {
             return (png, 0, 0, 1);
-        }
-
-        int longSide = Math.Max(bmp.Width, bmp.Height);
-        if (longSide <= maxLongSide)
-        {
-            return (png, bmp.Width, bmp.Height, 1);
         }
 
         int scale = (int)Math.Ceiling(longSide / (double)maxLongSide);
@@ -161,6 +168,7 @@ public static class AiEvidenceBuilder
             canvas.Flush();
         }
 
+        scaled.SetImmutable();
         using SKImage img = SKImage.FromBitmap(scaled);
         using SKData encoded = img.Encode(SKEncodedImageFormat.Png, 100);
         return (encoded.ToArray(), targetW, targetH, scale);
@@ -191,8 +199,8 @@ public static class AiEvidenceBuilder
 
     private static byte[] DrawElementOutlines(byte[] png, LabelDocument document)
     {
-        using var data = SKData.CreateCopy(png);
-        using SKCodec? codec = SKCodec.Create(data);
+        using var stream = new MemoryStream(png, writable: false);
+        using SKCodec? codec = SKCodec.Create(stream);
         if (codec is null)
         {
             return png;

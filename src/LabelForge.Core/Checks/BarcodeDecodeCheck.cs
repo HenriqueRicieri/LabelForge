@@ -31,6 +31,110 @@ public sealed record BarcodeDecodeReport(
 }
 
 /// <summary>
+/// Zero-copy 8-bit grayscale luminance source backed directly by a managed byte array.
+/// Supports zero-copy cropping and counter-clockwise rotation for ZXing decoders.
+/// </summary>
+internal sealed class Gray8LuminanceSource : LuminanceSource
+{
+    private readonly byte[] _data;
+    private readonly int _dataWidth;
+    private readonly int _left;
+    private readonly int _top;
+
+    public Gray8LuminanceSource(byte[] luminances, int width, int height)
+        : this(luminances, width, 0, 0, width, height)
+    {
+    }
+
+    private Gray8LuminanceSource(byte[] luminances, int dataWidth, int left, int top, int width, int height)
+        : base(width, height)
+    {
+        ArgumentNullException.ThrowIfNull(luminances);
+        int dataHeight = dataWidth > 0 ? luminances.Length / dataWidth : 0;
+        if (left < 0 || top < 0 || width < 0 || height < 0 ||
+            left + width > dataWidth || top + height > dataHeight)
+        {
+            throw new ArgumentException("Crop rectangle exceeds luminance buffer bounds.");
+        }
+
+        _data = luminances;
+        _dataWidth = dataWidth;
+        _left = left;
+        _top = top;
+    }
+
+    public override byte[] Matrix
+    {
+        get
+        {
+            int w = Width;
+            int h = Height;
+            int area = w * h;
+            if (_left == 0 && _top == 0 && w == _dataWidth && area == _data.Length)
+            {
+                return _data;
+            }
+
+            byte[] matrix = new byte[area];
+            int srcOffset = _top * _dataWidth + _left;
+            if (w == _dataWidth)
+            {
+                Buffer.BlockCopy(_data, srcOffset, matrix, 0, area);
+                return matrix;
+            }
+
+            for (int y = 0; y < h; y++)
+            {
+                Buffer.BlockCopy(_data, srcOffset + y * _dataWidth, matrix, y * w, w);
+            }
+
+            return matrix;
+        }
+    }
+
+    public override byte[] getRow(int y, byte[] row)
+    {
+        if (y < 0 || y >= Height)
+        {
+            throw new ArgumentOutOfRangeException(nameof(y));
+        }
+
+        int w = Width;
+        if (row is null || row.Length < w)
+        {
+            row = new byte[w];
+        }
+
+        Buffer.BlockCopy(_data, (_top + y) * _dataWidth + _left, row, 0, w);
+        return row;
+    }
+
+    public override bool CropSupported => true;
+
+    public override LuminanceSource crop(int left, int top, int width, int height) =>
+        new Gray8LuminanceSource(_data, _dataWidth, _left + left, _top + top, width, height);
+
+    public override bool RotateSupported => true;
+
+    public override LuminanceSource rotateCounterClockwise()
+    {
+        int w = Width;
+        int h = Height;
+        byte[] rotated = new byte[w * h];
+        for (int y = 0; y < h; y++)
+        {
+            int srcRow = (_top + y) * _dataWidth + _left;
+            for (int x = 0; x < w; x++)
+            {
+                rotated[(w - 1 - x) * h + y] = _data[srcRow + x];
+            }
+        }
+
+        return new Gray8LuminanceSource(rotated, h, w);
+    }
+}
+
+/// <summary>
 /// Offline bitmap barcode decoder powered by ZXing.Net and SkiaSharp.
 ///
 /// Renders the label offline, crops each barcode or 2D symbol from the rendered bitmap
@@ -45,6 +149,28 @@ public static class BarcodeDecodeCheck
     /// <summary>Disclaimer explaining the scope of digital bitmap verification.</summary>
     public const string ScopeNote =
         "Digital decode confirms bitmap readability and payload structure, not thermal print contrast or ANSI grade.";
+
+    private readonly record struct PixelSource(
+        byte[]? RawBytes,
+        SKBitmap? Bitmap,
+        int Width,
+        int Height,
+        int Stride,
+        SKColorType ColorType,
+        SKAlphaType AlphaType)
+    {
+        public ReadOnlySpan<byte> Span => RawBytes is not null ? RawBytes : Bitmap!.GetPixelSpan();
+    }
+
+    private readonly record struct DecodeWorkItem(
+        Element Element,
+        string Name,
+        string Symbology,
+        string RawData,
+        string Expected,
+        SKRectI Crop,
+        IList<BarcodeFormat> Formats,
+        bool IsGs1Code128);
 
     public static BarcodeDecodeReport Run(
         LabelDocument document,
@@ -68,60 +194,102 @@ public static class BarcodeDecodeCheck
         zpl = substitutor.Substitute(zpl, inner => ResolveMarker(document, inner, sampleValues, now));
 
         IZplRenderer engine = renderer ?? new BinaryKitsRenderer();
-        RenderResult render = engine.Render(zpl, document.WidthMm, document.HeightMm, document.Dpmm);
+        RenderResult render = engine.Render(
+            zpl, document.WidthMm, document.HeightMm, document.Dpmm, output: RenderOutput.Pixels);
 
-        var items = new List<BarcodeDecodeItem>(targets.Length);
-        var findings = new List<LabelFinding>();
-
-        using SKBitmap? fullBitmap = render.Png.Length > 0 ? DecodeBitmap(render.Png) : null;
-        if (fullBitmap is null)
+        SKBitmap? fallbackBitmap = null;
+        SKBitmap? convertedBitmap = null;
+        try
         {
-            foreach (Element target in targets)
+            PixelSource? source = TryBuildPixelSource(render, out fallbackBitmap, out convertedBitmap);
+            if (source is not { } pixelSource)
             {
+                var failedItems = new List<BarcodeDecodeItem>(targets.Length);
+                var failedFindings = new List<LabelFinding>(targets.Length);
+                foreach (Element target in targets)
+                {
+                    string name = LabelChecks.ElementDisplayName(target);
+                    string sym = SymbologyName(target);
+                    string msg = $"Barcode '{name}' ({sym}) could not be decoded because the label did not render.";
+                    failedItems.Add(new BarcodeDecodeItem(target.Id, name, sym, string.Empty, null, null, false, false, msg));
+                    failedFindings.Add(new LabelFinding(FindingCodes.BarcodeDecodeFailed, FindingSeverity.Warning, [target.Id], msg));
+                }
+
+                return new BarcodeDecodeReport(failedItems, failedFindings, $"0 / {targets.Length} barcodes decoded.");
+            }
+
+            // ElementBoundsCalculator holds mutable state, so compute every work item on this thread first.
+            var boundsCalc = new ElementBoundsCalculator();
+            var work = new DecodeWorkItem[targets.Length];
+            for (int i = 0; i < targets.Length; i++)
+            {
+                Element target = targets[i];
                 string name = LabelChecks.ElementDisplayName(target);
                 string sym = SymbologyName(target);
-                string msg = $"Barcode '{name}' ({sym}) could not be decoded because the label did not render.";
-                items.Add(new BarcodeDecodeItem(target.Id, name, sym, string.Empty, null, null, false, false, msg));
-                findings.Add(new LabelFinding(FindingCodes.BarcodeDecodeFailed, FindingSeverity.Warning, [target.Id], msg));
+                string rawData = ResolveData(target, document, substitutor, sampleValues, now);
+                string expected = ExpectedDecodedPayload(target, rawData, document.Markers);
+                DotRect bounds = boundsCalc.GetBounds(target);
+                int pad = CropPaddingDots(target);
+                SKRectI crop = ComputeCropRect(bounds, pad, pixelSource.Width, pixelSource.Height);
+                work[i] = new DecodeWorkItem(
+                    target, name, sym, rawData, expected, crop,
+                    ExpectedFormats(target), IsGs1Code128(target, rawData));
             }
 
-            return new BarcodeDecodeReport(items, findings, $"0 / {targets.Length} barcodes decoded.");
-        }
-
-        var boundsCalc = new ElementBoundsCalculator();
-        int passed = 0;
-
-        foreach (Element target in targets)
-        {
-            BarcodeDecodeItem item = VerifyElement(target, document, fullBitmap, boundsCalc, substitutor, sampleValues, now);
-            items.Add(item);
-            if (item.Succeeded && item.PayloadMatches)
+            var results = new BarcodeDecodeItem[targets.Length];
+            if (targets.Length > 2)
             {
-                passed++;
-            }
-            else if (!item.Succeeded)
-            {
-                findings.Add(new LabelFinding(
-                    FindingCodes.BarcodeDecodeFailed,
-                    FindingSeverity.Warning,
-                    [target.Id],
-                    item.Message));
+                Parallel.For(0, targets.Length, i => results[i] = VerifyWorkItem(work[i], pixelSource));
             }
             else
             {
-                findings.Add(new LabelFinding(
-                    FindingCodes.BarcodeDecodeMismatch,
-                    FindingSeverity.Warning,
-                    [target.Id],
-                    item.Message));
+                for (int i = 0; i < targets.Length; i++)
+                {
+                    results[i] = VerifyWorkItem(work[i], pixelSource);
+                }
             }
+
+            var items = new List<BarcodeDecodeItem>(targets.Length);
+            var findings = new List<LabelFinding>();
+            int passed = 0;
+
+            for (int i = 0; i < results.Length; i++)
+            {
+                BarcodeDecodeItem item = results[i];
+                items.Add(item);
+                if (item.Succeeded && item.PayloadMatches)
+                {
+                    passed++;
+                }
+                else if (!item.Succeeded)
+                {
+                    findings.Add(new LabelFinding(
+                        FindingCodes.BarcodeDecodeFailed,
+                        FindingSeverity.Warning,
+                        [item.ElementId],
+                        item.Message));
+                }
+                else
+                {
+                    findings.Add(new LabelFinding(
+                        FindingCodes.BarcodeDecodeMismatch,
+                        FindingSeverity.Warning,
+                        [item.ElementId],
+                        item.Message));
+                }
+            }
+
+            string summary = passed == targets.Length
+                ? $"{passed} / {targets.Length} barcode(s) decoded cleanly."
+                : $"{passed} / {targets.Length} barcode(s) decoded; {targets.Length - passed} need attention.";
+
+            return new BarcodeDecodeReport(items, findings, summary);
         }
-
-        string summary = passed == targets.Length
-            ? $"{passed} / {targets.Length} barcode(s) decoded cleanly."
-            : $"{passed} / {targets.Length} barcode(s) decoded; {targets.Length - passed} need attention.";
-
-        return new BarcodeDecodeReport(items, findings, summary);
+        finally
+        {
+            convertedBitmap?.Dispose();
+            fallbackBitmap?.Dispose();
+        }
     }
 
     /// <summary>Replaces ASCII Group Separator (0x1D) with &lt;GS&gt; so GS1 payloads stay
@@ -132,71 +300,208 @@ public static class BarcodeDecodeCheck
         return payload.Replace("\u001D", "<GS>", StringComparison.Ordinal);
     }
 
-    private static BarcodeDecodeItem VerifyElement(
-        Element element,
-        LabelDocument document,
-        SKBitmap fullBitmap,
-        ElementBoundsCalculator boundsCalc,
-        TemplateSubstitutor substitutor,
-        IReadOnlyDictionary<string, string>? sampleValues,
-        DateTime now)
+    private static PixelSource? TryBuildPixelSource(
+        RenderResult render, out SKBitmap? fallbackBitmap, out SKBitmap? convertedBitmap)
     {
-        string name = LabelChecks.ElementDisplayName(element);
-        string sym = SymbologyName(element);
-        string rawData = ResolveData(element, document, substitutor, sampleValues, now);
-        string expected = ExpectedDecodedPayload(element, rawData, document.Markers);
+        fallbackBitmap = null;
+        convertedBitmap = null;
 
-        DotRect bounds = boundsCalc.GetBounds(element);
-        int pad = CropPaddingDots(element);
-        SKRectI crop = ComputeCropRect(bounds, pad, fullBitmap.Width, fullBitmap.Height);
-
-        if (crop.Width <= 0 || crop.Height <= 0)
+        if (render.Pixels is { Length: > 0 } pixels &&
+            render.PixelWidth > 0 &&
+            render.PixelHeight > 0 &&
+            render.Stride >= render.PixelWidth * 4 &&
+            (long)render.Stride * render.PixelHeight <= pixels.Length)
         {
-            string msg = $"'{name}' ({sym}) is outside the rendered label bitmap and could not be decoded.";
-            return new BarcodeDecodeItem(element.Id, name, sym, expected, null, null, false, false, msg);
+            return new PixelSource(
+                pixels, null, render.PixelWidth, render.PixelHeight, render.Stride,
+                SKColorType.Bgra8888, SKAlphaType.Premul);
+        }
+
+        if (render.Png.Length > 0)
+        {
+            fallbackBitmap = DecodeBitmap(render.Png);
+            if (fallbackBitmap is not null)
+            {
+                SKBitmap readable = fallbackBitmap;
+                if (readable.ColorType is not (SKColorType.Bgra8888 or SKColorType.Rgba8888 or SKColorType.Gray8))
+                {
+                    var info = new SKImageInfo(
+                        readable.Width, readable.Height, SKColorType.Bgra8888, SKAlphaType.Premul);
+                    convertedBitmap = new SKBitmap(info);
+                    using SKPixmap? srcPx = readable.PeekPixels();
+                    using SKPixmap? dstPx = convertedBitmap.PeekPixels();
+                    if (srcPx is null || dstPx is null || !srcPx.ReadPixels(dstPx))
+                    {
+                        using var canvas = new SKCanvas(convertedBitmap);
+                        canvas.Clear(SKColors.White);
+                        canvas.DrawBitmap(readable, 0, 0);
+                        canvas.Flush();
+                    }
+
+                    readable = convertedBitmap;
+                }
+
+                readable.SetImmutable();
+                return new PixelSource(
+                    null, readable, readable.Width, readable.Height, readable.RowBytes,
+                    readable.ColorType, readable.AlphaType);
+            }
+        }
+
+        return null;
+    }
+
+    private static BarcodeDecodeItem VerifyWorkItem(DecodeWorkItem work, PixelSource source)
+    {
+        if (work.Crop.Width <= 0 || work.Crop.Height <= 0)
+        {
+            string msg = $"'{work.Name}' ({work.Symbology}) is outside the rendered label bitmap and could not be decoded.";
+            return new BarcodeDecodeItem(work.Element.Id, work.Name, work.Symbology, work.Expected, null, null, false, false, msg);
         }
 
         // Crop directly from the rendered label without adding fake white margins so
         // label-edge clipping and crowding remain visible to the decoder.
-        using SKBitmap cropped = CropBitmap(fullBitmap, crop);
-        using SKBitmap upright = NormalizeOrientation(cropped, element.Orientation);
+        (byte[] uprightLuma, int uprightW, int uprightH) = ExtractCropLuminance(
+            source, work.Crop, work.Element.Orientation);
 
-        Result? decoded = DecodeRegion(upright, ExpectedFormats(element), isGs1Code128: IsGs1Code128(element, rawData));
-        if (decoded is null && element.Orientation != Orientation.Normal)
+        Result? decoded = DecodeRegion(uprightLuma, uprightW, uprightH, work.Formats, work.IsGs1Code128);
+        if (decoded is null && work.Element.Orientation != Orientation.Normal)
         {
             // Fallback on unrotated crop in case the 2D decoder prefers the native bitmap.
-            decoded = DecodeRegion(cropped, ExpectedFormats(element), isGs1Code128: IsGs1Code128(element, rawData));
+            (byte[] rawLuma, int rawW, int rawH) = ExtractCropLuminance(source, work.Crop, Orientation.Normal);
+            decoded = DecodeRegion(rawLuma, rawW, rawH, work.Formats, work.IsGs1Code128);
         }
 
         if (decoded is null)
         {
-            string msg = $"'{name}' ({sym}) failed offline bitmap decode (check clipping, overlap, quiet zone, or module size).";
-            return new BarcodeDecodeItem(element.Id, name, sym, expected, null, null, false, false, msg);
+            string msg = $"'{work.Name}' ({work.Symbology}) failed offline bitmap decode (check clipping, overlap, quiet zone, or module size).";
+            return new BarcodeDecodeItem(work.Element.Id, work.Name, work.Symbology, work.Expected, null, null, false, false, msg);
         }
 
         string actual = decoded.Text ?? string.Empty;
-        bool matches = PayloadsMatch(element, rawData, expected, actual);
+        bool matches = PayloadsMatch(work.Element, work.RawData, work.Expected, actual);
         string prettyActual = FormatDecodedPayload(actual);
-        string prettyExpected = FormatDecodedPayload(expected);
+        string prettyExpected = FormatDecodedPayload(work.Expected);
 
         if (!matches)
         {
-            string msg = $"'{name}' ({sym}) decoded as \"{prettyActual}\" instead of expected \"{prettyExpected}\".";
+            string msg = $"'{work.Name}' ({work.Symbology}) decoded as \"{prettyActual}\" instead of expected \"{prettyExpected}\".";
             return new BarcodeDecodeItem(
-                element.Id, name, sym, expected, actual, decoded.BarcodeFormat.ToString(), true, false, msg);
+                work.Element.Id, work.Name, work.Symbology, work.Expected, actual,
+                decoded.BarcodeFormat.ToString(), true, false, msg);
         }
 
         return new BarcodeDecodeItem(
-            element.Id,
-            name,
-            sym,
-            expected,
+            work.Element.Id,
+            work.Name,
+            work.Symbology,
+            work.Expected,
             actual,
             decoded.BarcodeFormat.ToString(),
             true,
             true,
-            $"'{name}' ({sym}): {prettyActual}");
+            $"'{work.Name}' ({work.Symbology}): {prettyActual}");
     }
+
+    private static (byte[] Luminances, int Width, int Height) ExtractCropLuminance(
+        PixelSource source, SKRectI crop, Orientation orientation)
+    {
+        int cw = crop.Width;
+        int ch = crop.Height;
+        bool swap = orientation is Orientation.Rotated90 or Orientation.Rotated270;
+        int dw = swap ? ch : cw;
+        int dh = swap ? cw : ch;
+
+        byte[] dst = new byte[dw * dh];
+        ReadOnlySpan<byte> src = source.Span;
+        int stride = source.Stride;
+        int left = crop.Left;
+        int top = crop.Top;
+        SKColorType colorType = source.ColorType;
+        bool isOpaque = source.AlphaType == SKAlphaType.Opaque || colorType == SKColorType.Gray8;
+        bool isUnpremul = source.AlphaType == SKAlphaType.Unpremul;
+
+        if (colorType == SKColorType.Gray8)
+        {
+            if (orientation == Orientation.Normal)
+            {
+                for (int sy = 0; sy < ch; sy++)
+                {
+                    ReadOnlySpan<byte> row = src.Slice((top + sy) * stride + left, cw);
+                    row.CopyTo(dst.AsSpan(sy * dw, cw));
+                }
+            }
+            else
+            {
+                for (int sy = 0; sy < ch; sy++)
+                {
+                    ReadOnlySpan<byte> row = src.Slice((top + sy) * stride + left, cw);
+                    for (int sx = 0; sx < cw; sx++)
+                    {
+                        dst[OrientedIndex(sx, sy, cw, ch, dw, orientation)] = row[sx];
+                    }
+                }
+            }
+
+            return (dst, dw, dh);
+        }
+
+        bool isBgra = colorType == SKColorType.Bgra8888;
+        int byteLeft = left * 4;
+        int byteWidth = cw * 4;
+
+        for (int sy = 0; sy < ch; sy++)
+        {
+            ReadOnlySpan<byte> row = src.Slice((top + sy) * stride + byteLeft, byteWidth);
+            int rowBase = sy * dw;
+            for (int sx = 0; sx < cw; sx++)
+            {
+                int p = sx * 4;
+                byte b = isBgra ? row[p] : row[p + 2];
+                byte g = row[p + 1];
+                byte r = isBgra ? row[p + 2] : row[p];
+
+                if (!isOpaque)
+                {
+                    byte a = row[p + 3];
+                    if (a < 255)
+                    {
+                        int invA = 255 - a;
+                        if (isUnpremul)
+                        {
+                            r = (byte)((r * a + 255 * invA) / 255);
+                            g = (byte)((g * a + 255 * invA) / 255);
+                            b = (byte)((b * a + 255 * invA) / 255);
+                        }
+                        else
+                        {
+                            r = (byte)Math.Min(255, r + invA);
+                            g = (byte)Math.Min(255, g + invA);
+                            b = (byte)Math.Min(255, b + invA);
+                        }
+                    }
+                }
+
+                byte lum = (byte)((r * 19562 + g * 38550 + b * 7424) >> 16);
+                int dstIdx = orientation == Orientation.Normal
+                    ? rowBase + sx
+                    : OrientedIndex(sx, sy, cw, ch, dw, orientation);
+                dst[dstIdx] = lum;
+            }
+        }
+
+        return (dst, dw, dh);
+    }
+
+    private static int OrientedIndex(int sx, int sy, int cw, int ch, int dw, Orientation orientation) =>
+        orientation switch
+        {
+            // Rotate counter-clockwise by the element's clockwise ZPL rotation so 1D/PDF417 decoders read horizontally.
+            Orientation.Rotated90 => (cw - 1 - sx) * dw + sy,
+            Orientation.Rotated180 => (ch - 1 - sy) * dw + (cw - 1 - sx),
+            Orientation.Rotated270 => sx * dw + (ch - 1 - sy),
+            _ => sy * dw + sx,
+        };
 
     private static bool PayloadsMatch(Element element, string rawData, string expected, string actual)
     {
@@ -323,30 +628,50 @@ public static class BarcodeDecodeCheck
         return sb.ToString();
     }
 
-    private static Result? DecodeRegion(SKBitmap bitmap, IList<BarcodeFormat> formats, bool isGs1Code128)
+    private static Result? DecodeRegion(
+        byte[] luminances, int width, int height, IList<BarcodeFormat> formats, bool isGs1Code128)
     {
-        if (bitmap.Width <= 0 || bitmap.Height <= 0)
+        if (width <= 0 || height <= 0)
         {
             return null;
         }
 
-        byte[] rgb = ExtractRgb(bitmap);
-        var source = new RGBLuminanceSource(rgb, bitmap.Width, bitmap.Height);
+        var source = new Gray8LuminanceSource(luminances, width, height);
+        var hybridBitmap = new BinaryBitmap(new HybridBinarizer(source));
         var reader = new MultiFormatReader();
-        var hints = new Dictionary<DecodeHintType, object>
+
+        var fastHints = new Dictionary<DecodeHintType, object>
         {
-            [DecodeHintType.TRY_HARDER] = true,
             [DecodeHintType.POSSIBLE_FORMATS] = formats,
             [DecodeHintType.CHARACTER_SET] = "UTF-8",
         };
         if (isGs1Code128)
         {
-            hints[DecodeHintType.ASSUME_GS1] = true;
+            fastHints[DecodeHintType.ASSUME_GS1] = true;
         }
 
         try
         {
-            Result? res = reader.decode(new BinaryBitmap(new HybridBinarizer(source)), hints);
+            Result? res = reader.decode(hybridBitmap, fastHints);
+            if (res is not null)
+            {
+                return res;
+            }
+        }
+        catch (ReaderException)
+        {
+            // Fall through to TRY_HARDER on the same cached HybridBinarizer matrix.
+        }
+
+        var harderHints = new Dictionary<DecodeHintType, object>(fastHints)
+        {
+            [DecodeHintType.TRY_HARDER] = true,
+        };
+
+        try
+        {
+            reader.reset();
+            Result? res = reader.decode(hybridBitmap, harderHints);
             if (res is not null)
             {
                 return res;
@@ -359,7 +684,8 @@ public static class BarcodeDecodeCheck
 
         try
         {
-            return reader.decode(new BinaryBitmap(new GlobalHistogramBinarizer(source)), hints);
+            reader.reset();
+            return reader.decode(new BinaryBitmap(new GlobalHistogramBinarizer(source)), harderHints);
         }
         catch (ReaderException)
         {
@@ -401,69 +727,10 @@ public static class BarcodeDecodeCheck
         return new SKRectI(left, top, right, bottom);
     }
 
-    private static SKBitmap CropBitmap(SKBitmap source, SKRectI rect)
-    {
-        var cropped = new SKBitmap(rect.Width, rect.Height, SKColorType.Bgra8888, SKAlphaType.Premul);
-        using var canvas = new SKCanvas(cropped);
-        canvas.DrawBitmap(source, rect, new SKRect(0, 0, rect.Width, rect.Height));
-        canvas.Flush();
-        return cropped;
-    }
-
-    private static SKBitmap NormalizeOrientation(SKBitmap source, Orientation orientation)
-    {
-        if (orientation == Orientation.Normal)
-        {
-            return source.Copy();
-        }
-
-        // Rotate back counter-clockwise by the element's clockwise ZPL rotation so 1D/PDF417 decoders read horizontally.
-        int degrees = orientation switch
-        {
-            Orientation.Rotated90 => 270,
-            Orientation.Rotated180 => 180,
-            Orientation.Rotated270 => 90,
-            _ => 0,
-        };
-
-        bool swap = degrees is 90 or 270;
-        int w = swap ? source.Height : source.Width;
-        int h = swap ? source.Width : source.Height;
-        var rotated = new SKBitmap(w, h, SKColorType.Bgra8888, SKAlphaType.Premul);
-        using var canvas = new SKCanvas(rotated);
-        canvas.Clear(SKColors.White);
-        canvas.Translate(w / 2f, h / 2f);
-        canvas.RotateDegrees(degrees);
-        canvas.Translate(-source.Width / 2f, -source.Height / 2f);
-        canvas.DrawBitmap(source, 0, 0);
-        canvas.Flush();
-        return rotated;
-    }
-
-    private static byte[] ExtractRgb(SKBitmap bitmap)
-    {
-        int w = bitmap.Width;
-        int h = bitmap.Height;
-        byte[] rgb = new byte[w * h * 3];
-        int idx = 0;
-        for (int y = 0; y < h; y++)
-        {
-            for (int x = 0; x < w; x++)
-            {
-                SKColor c = bitmap.GetPixel(x, y);
-                rgb[idx++] = c.Red;
-                rgb[idx++] = c.Green;
-                rgb[idx++] = c.Blue;
-            }
-        }
-
-        return rgb;
-    }
-
     private static SKBitmap? DecodeBitmap(byte[] png)
     {
-        using var data = SKData.CreateCopy(png);
-        using SKCodec? codec = SKCodec.Create(data);
+        using var stream = new MemoryStream(png, writable: false);
+        using SKCodec? codec = SKCodec.Create(stream);
         return codec is null ? null : SKBitmap.Decode(codec);
     }
 

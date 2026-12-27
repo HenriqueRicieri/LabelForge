@@ -1,4 +1,6 @@
 using System.Globalization;
+using System.Numerics;
+using System.Runtime.InteropServices;
 using LabelForge.Core.Model;
 using SkiaSharp;
 
@@ -54,9 +56,9 @@ public readonly record struct RenderDifference(
 /// <summary>
 /// Compares two rendered labels (backlog E2).
 ///
-/// Deliberately no network and no renderer of its own: it takes two PNGs and answers how
-/// they differ, so it is testable without touching Labelary and the comparison means the
-/// same thing wherever the second image came from.
+/// Deliberately no network and no renderer of its own: it takes two PNGs (or decoded
+/// bitmaps) and answers how they differ, so it is testable without touching Labelary and
+/// the comparison means the same thing wherever the second image came from.
 ///
 /// Ink is counted rather than colour compared, because a label is one bit deep and the
 /// question is always "did the same dots go down". Two numbers that agree are not proof
@@ -74,62 +76,212 @@ public static class RenderComparison
     {
         using SKBitmap? a = Decode(left);
         using SKBitmap? b = Decode(right);
+        return Compare(a, b);
+    }
 
-        if (a is null || b is null)
+    public static RenderDifference Compare(SKBitmap? left, SKBitmap? right)
+    {
+        if (left is null || right is null)
         {
-            string which = (a is null, b is null) switch
+            string which = (left is null, right is null) switch
             {
                 (true, true) => "Neither renderer produced an image",
                 (true, false) => "The offline renderer produced no image",
                 _ => "Labelary produced no image",
             };
 
+            (int leftInkMissing, DotRect leftBoxMissing) = Measure(left);
+            (int rightInkMissing, DotRect rightBoxMissing) = Measure(right);
+
             return new RenderDifference(
-                false, Ink(a), Ink(b), Bounds(a), Bounds(b), 0,
+                false, leftInkMissing, rightInkMissing, leftBoxMissing, rightBoxMissing, 0,
                 which + ", so there is nothing to compare.");
         }
 
-        int leftInk = Ink(a);
-        int rightInk = Ink(b);
-        DotRect leftBox = Bounds(a);
-        DotRect rightBox = Bounds(b);
-
-        if (a.Width != b.Width || a.Height != b.Height)
+        SKBitmap? convertedLeft = null;
+        SKBitmap? convertedRight = null;
+        try
         {
-            // Not a failure. The two round a label's dot size independently, so a label
-            // whose millimetres do not land on whole dots comes back a pixel adrift, and
-            // everything except the per-pixel count is still worth having.
-            var adrift = new RenderDifference(
-                false, leftInk, rightInk, leftBox, rightBox, 0, string.Empty);
+            SKBitmap a = EnsureSupportedFormat(left, out convertedLeft);
+            SKBitmap b = EnsureSupportedFormat(right, out convertedRight);
 
-            return adrift with
+            if (a.Width != b.Width || a.Height != b.Height)
             {
-                Summary = string.Format(
-                    CultureInfo.CurrentCulture,
-                    "Canvas sizes differ ({0}x{1} against {2}x{3}), so the pixels cannot be "
-                    + "lined up. Ink boxes are within {4} dot(s); ink {5:P1} apart.",
-                    a.Width, a.Height, b.Width, b.Height,
-                    adrift.EdgeDifferenceDots,
-                    Difference(leftInk, rightInk)),
-            };
+                (int lInk, DotRect lBox) = MeasureSupported(a);
+                (int rInk, DotRect rBox) = MeasureSupported(b);
+
+                // Not a failure. The two round a label's dot size independently, so a label
+                // whose millimetres do not land on whole dots comes back a pixel adrift, and
+                // everything except the per-pixel count is still worth having.
+                var adrift = new RenderDifference(
+                    false, lInk, rInk, lBox, rBox, 0, string.Empty);
+
+                return adrift with
+                {
+                    Summary = string.Format(
+                        CultureInfo.CurrentCulture,
+                        "Canvas sizes differ ({0}x{1} against {2}x{3}), so the pixels cannot be "
+                        + "lined up. Ink boxes are within {4} dot(s); ink {5:P1} apart.",
+                        a.Width, a.Height, b.Width, b.Height,
+                        adrift.EdgeDifferenceDots,
+                        Difference(lInk, rInk)),
+                };
+            }
+
+            if (a.Width == 0 || a.Height == 0)
+            {
+                var empty = new RenderDifference(true, 0, 0, default, default, 0, string.Empty);
+                return empty with { Summary = Describe(empty, 0) };
+            }
+
+            int leftInk, rightInk, disagreeing;
+            DotRect leftBox, rightBox;
+            if (BitConverter.IsLittleEndian && Is32BitRgb(a.ColorType) && Is32BitRgb(b.ColorType))
+            {
+                (leftInk, rightInk, leftBox, rightBox, disagreeing) = Compare32Bit(a, b);
+            }
+            else
+            {
+                (leftInk, rightInk, leftBox, rightBox, disagreeing) = CompareGeneral(a, b);
+            }
+
+            var difference = new RenderDifference(
+                true, leftInk, rightInk, leftBox, rightBox, disagreeing, string.Empty);
+
+            return difference with { Summary = Describe(difference, a.Width * a.Height) };
+        }
+        finally
+        {
+            convertedLeft?.Dispose();
+            convertedRight?.Dispose();
+        }
+    }
+
+    internal static RenderDifference CompareWithMask(
+        SKBitmap left,
+        ReadOnlySpan<bool> rightInkMask,
+        int rightWidth,
+        int rightHeight)
+    {
+        ArgumentNullException.ThrowIfNull(left);
+        if (rightWidth < 0 || rightHeight < 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(rightWidth), "Mask dimensions must be non-negative.");
         }
 
-        int disagreeing = 0;
-        for (int y = 0; y < a.Height; y++)
+        if ((long)rightWidth * rightHeight > rightInkMask.Length)
         {
-            for (int x = 0; x < a.Width; x++)
+            throw new ArgumentException("Ink mask buffer is smaller than width * height.", nameof(rightInkMask));
+        }
+
+        SKBitmap? convertedLeft = null;
+        try
+        {
+            SKBitmap a = EnsureSupportedFormat(left, out convertedLeft);
+
+            if (a.Width != rightWidth || a.Height != rightHeight)
             {
-                if (IsInk(a, x, y) != IsInk(b, x, y))
+                (int lInk, DotRect lBox) = MeasureSupported(a);
+                (int rInk, DotRect rBox) = MeasureMask(rightInkMask, rightWidth, rightHeight);
+
+                var adrift = new RenderDifference(
+                    false, lInk, rInk, lBox, rBox, 0, string.Empty);
+
+                return adrift with
                 {
-                    disagreeing++;
+                    Summary = string.Format(
+                        CultureInfo.CurrentCulture,
+                        "Canvas sizes differ ({0}x{1} against {2}x{3}), so the pixels cannot be "
+                        + "lined up. Ink boxes are within {4} dot(s); ink {5:P1} apart.",
+                        a.Width, a.Height, rightWidth, rightHeight,
+                        adrift.EdgeDifferenceDots,
+                        Difference(lInk, rInk)),
+                };
+            }
+
+            int width = a.Width;
+            int height = a.Height;
+            if (width == 0 || height == 0)
+            {
+                var empty = new RenderDifference(true, 0, 0, default, default, 0, string.Empty);
+                return empty with { Summary = Describe(empty, 0) };
+            }
+
+            ReadOnlySpan<byte> spanA = a.GetPixelSpan();
+            int rowBytesA = a.RowBytes;
+            SKColorType typeA = a.ColorType;
+            SKAlphaType alphaA = a.AlphaType;
+            bool isOpaqueA = alphaA == SKAlphaType.Opaque || typeA == SKColorType.Gray8;
+            bool isPremulA = alphaA == SKAlphaType.Premul;
+            int bppA = BytesPerPixel(typeA);
+            int redOffsetA = RedOffset(typeA);
+
+            int leftInk = 0;
+            int rightInk = 0;
+            int disagreeing = 0;
+            int lMinX = int.MaxValue, lMinY = int.MaxValue, lMaxX = -1, lMaxY = -1;
+            int rMinX = int.MaxValue, rMinY = int.MaxValue, rMaxX = -1, rMaxY = -1;
+
+            for (int y = 0; y < height; y++)
+            {
+                ReadOnlySpan<byte> rowA = spanA.Slice(y * rowBytesA, width * bppA);
+                ReadOnlySpan<bool> maskRow = rightInkMask.Slice(y * width, width);
+                int lRowFirst = int.MaxValue, lRowLast = -1;
+                int rRowFirst = int.MaxValue, rRowLast = -1;
+
+                for (int x = 0; x < width; x++)
+                {
+                    bool aInk = IsInkByte(rowA, x * bppA, typeA, redOffsetA, isOpaqueA, isPremulA);
+                    bool bInk = maskRow[x];
+
+                    if (aInk)
+                    {
+                        leftInk++;
+                        if (x < lRowFirst) lRowFirst = x;
+                        lRowLast = x;
+                    }
+
+                    if (bInk)
+                    {
+                        rightInk++;
+                        if (x < rRowFirst) rRowFirst = x;
+                        rRowLast = x;
+                    }
+
+                    if (aInk != bInk)
+                    {
+                        disagreeing++;
+                    }
+                }
+
+                if (lRowLast >= 0)
+                {
+                    if (lRowFirst < lMinX) lMinX = lRowFirst;
+                    if (lRowLast > lMaxX) lMaxX = lRowLast;
+                    if (y < lMinY) lMinY = y;
+                    lMaxY = y;
+                }
+
+                if (rRowLast >= 0)
+                {
+                    if (rRowFirst < rMinX) rMinX = rRowFirst;
+                    if (rRowLast > rMaxX) rMaxX = rRowLast;
+                    if (y < rMinY) rMinY = y;
+                    rMaxY = y;
                 }
             }
+
+            DotRect leftBox = lMaxX < 0 ? default : new DotRect(lMinX, lMinY, lMaxX - lMinX + 1, lMaxY - lMinY + 1);
+            DotRect rightBox = rMaxX < 0 ? default : new DotRect(rMinX, rMinY, rMaxX - rMinX + 1, rMaxY - rMinY + 1);
+            var difference = new RenderDifference(
+                true, leftInk, rightInk, leftBox, rightBox, disagreeing, string.Empty);
+
+            return difference with { Summary = Describe(difference, width * height) };
         }
-
-        var difference = new RenderDifference(
-            true, leftInk, rightInk, leftBox, rightBox, disagreeing, string.Empty);
-
-        return difference with { Summary = Describe(difference, a.Width * a.Height) };
+        finally
+        {
+            convertedLeft?.Dispose();
+        }
     }
 
     /// <summary>
@@ -169,33 +321,472 @@ public static class RenderComparison
             difference.DisagreeingPixels / (double)pixels);
     }
 
-    /// <summary>The box the ink occupies, which is what says whether the two put the same
-    /// things in the same places. Empty when nothing was drawn.</summary>
-    private static DotRect Bounds(SKBitmap? bitmap)
+    private static (int LeftInk, int RightInk, DotRect LeftBox, DotRect RightBox, int Disagreeing)
+        Compare32Bit(SKBitmap a, SKBitmap b)
     {
-        if (bitmap is null)
-        {
-            return default;
-        }
+        int width = a.Width;
+        int height = a.Height;
+        ReadOnlySpan<byte> spanA = a.GetPixelSpan();
+        ReadOnlySpan<byte> spanB = b.GetPixelSpan();
+        int rowBytesA = a.RowBytes;
+        int rowBytesB = b.RowBytes;
+        int byteWidth = width * 4;
 
-        int minX = int.MaxValue, minY = int.MaxValue, maxX = -1, maxY = -1;
-        for (int y = 0; y < bitmap.Height; y++)
+        int redShiftA = a.ColorType == SKColorType.Bgra8888 ? 16 : 0;
+        int redShiftB = b.ColorType == SKColorType.Bgra8888 ? 16 : 0;
+        bool isOpaqueA = a.AlphaType == SKAlphaType.Opaque;
+        bool isOpaqueB = b.AlphaType == SKAlphaType.Opaque;
+        bool isPremulA = a.AlphaType == SKAlphaType.Premul;
+        bool isPremulB = b.AlphaType == SKAlphaType.Premul;
+
+        int leftInk = 0;
+        int rightInk = 0;
+        int disagreeing = 0;
+        int lMinX = int.MaxValue, lMinY = int.MaxValue, lMaxX = -1, lMaxY = -1;
+        int rMinX = int.MaxValue, rMinY = int.MaxValue, rMaxX = -1, rMaxY = -1;
+
+        int vecLen = Vector<uint>.Count;
+        var allWhite = new Vector<uint>(0xFFFFFFFFu);
+
+        for (int y = 0; y < height; y++)
         {
-            for (int x = 0; x < bitmap.Width; x++)
+            ReadOnlySpan<uint> rowA = MemoryMarshal.Cast<byte, uint>(spanA.Slice(y * rowBytesA, byteWidth));
+            ReadOnlySpan<uint> rowB = MemoryMarshal.Cast<byte, uint>(spanB.Slice(y * rowBytesB, byteWidth));
+            int lRowFirst = int.MaxValue, lRowLast = -1;
+            int rRowFirst = int.MaxValue, rRowLast = -1;
+
+            int x = 0;
+            while (x <= width - vecLen)
             {
-                if (!IsInk(bitmap, x, y))
+                var va = new Vector<uint>(rowA.Slice(x));
+                var vb = new Vector<uint>(rowB.Slice(x));
+                if (Vector.EqualsAll(va & vb, allWhite))
                 {
+                    x += vecLen;
                     continue;
                 }
 
-                minX = Math.Min(minX, x);
-                minY = Math.Min(minY, y);
-                maxX = Math.Max(maxX, x);
-                maxY = Math.Max(maxY, y);
+                int end = x + vecLen;
+                for (; x < end; x++)
+                {
+                    uint pa = rowA[x];
+                    uint pb = rowB[x];
+                    bool aInk = pa != 0xFFFFFFFFu && IsInk32(pa, redShiftA, isOpaqueA, isPremulA);
+                    bool bInk = pb != 0xFFFFFFFFu && IsInk32(pb, redShiftB, isOpaqueB, isPremulB);
+
+                    if (aInk)
+                    {
+                        leftInk++;
+                        if (x < lRowFirst) lRowFirst = x;
+                        lRowLast = x;
+                    }
+
+                    if (bInk)
+                    {
+                        rightInk++;
+                        if (x < rRowFirst) rRowFirst = x;
+                        rRowLast = x;
+                    }
+
+                    if (aInk != bInk)
+                    {
+                        disagreeing++;
+                    }
+                }
+            }
+
+            for (; x < width; x++)
+            {
+                uint pa = rowA[x];
+                uint pb = rowB[x];
+                bool aInk = pa != 0xFFFFFFFFu && IsInk32(pa, redShiftA, isOpaqueA, isPremulA);
+                bool bInk = pb != 0xFFFFFFFFu && IsInk32(pb, redShiftB, isOpaqueB, isPremulB);
+
+                if (aInk)
+                {
+                    leftInk++;
+                    if (x < lRowFirst) lRowFirst = x;
+                    lRowLast = x;
+                }
+
+                if (bInk)
+                {
+                    rightInk++;
+                    if (x < rRowFirst) rRowFirst = x;
+                    rRowLast = x;
+                }
+
+                if (aInk != bInk)
+                {
+                    disagreeing++;
+                }
+            }
+
+            if (lRowLast >= 0)
+            {
+                if (lRowFirst < lMinX) lMinX = lRowFirst;
+                if (lRowLast > lMaxX) lMaxX = lRowLast;
+                if (y < lMinY) lMinY = y;
+                lMaxY = y;
+            }
+
+            if (rRowLast >= 0)
+            {
+                if (rRowFirst < rMinX) rMinX = rRowFirst;
+                if (rRowLast > rMaxX) rMaxX = rRowLast;
+                if (y < rMinY) rMinY = y;
+                rMaxY = y;
             }
         }
 
-        return maxX < 0 ? default : new DotRect(minX, minY, maxX - minX + 1, maxY - minY + 1);
+        DotRect leftBox = lMaxX < 0 ? default : new DotRect(lMinX, lMinY, lMaxX - lMinX + 1, lMaxY - lMinY + 1);
+        DotRect rightBox = rMaxX < 0 ? default : new DotRect(rMinX, rMinY, rMaxX - rMinX + 1, rMaxY - rMinY + 1);
+        return (leftInk, rightInk, leftBox, rightBox, disagreeing);
+    }
+
+    private static (int LeftInk, int RightInk, DotRect LeftBox, DotRect RightBox, int Disagreeing)
+        CompareGeneral(SKBitmap a, SKBitmap b)
+    {
+        int width = a.Width;
+        int height = a.Height;
+        ReadOnlySpan<byte> spanA = a.GetPixelSpan();
+        ReadOnlySpan<byte> spanB = b.GetPixelSpan();
+        int rowBytesA = a.RowBytes;
+        int rowBytesB = b.RowBytes;
+        SKColorType typeA = a.ColorType;
+        SKColorType typeB = b.ColorType;
+        bool isOpaqueA = a.AlphaType == SKAlphaType.Opaque || typeA == SKColorType.Gray8;
+        bool isOpaqueB = b.AlphaType == SKAlphaType.Opaque || typeB == SKColorType.Gray8;
+        bool isPremulA = a.AlphaType == SKAlphaType.Premul;
+        bool isPremulB = b.AlphaType == SKAlphaType.Premul;
+        int bppA = BytesPerPixel(typeA);
+        int bppB = BytesPerPixel(typeB);
+        int redOffsetA = RedOffset(typeA);
+        int redOffsetB = RedOffset(typeB);
+
+        int leftInk = 0;
+        int rightInk = 0;
+        int disagreeing = 0;
+        int lMinX = int.MaxValue, lMinY = int.MaxValue, lMaxX = -1, lMaxY = -1;
+        int rMinX = int.MaxValue, rMinY = int.MaxValue, rMaxX = -1, rMaxY = -1;
+
+        for (int y = 0; y < height; y++)
+        {
+            ReadOnlySpan<byte> rowA = spanA.Slice(y * rowBytesA, width * bppA);
+            ReadOnlySpan<byte> rowB = spanB.Slice(y * rowBytesB, width * bppB);
+            int lRowFirst = int.MaxValue, lRowLast = -1;
+            int rRowFirst = int.MaxValue, rRowLast = -1;
+
+            for (int x = 0; x < width; x++)
+            {
+                bool aInk = IsInkByte(rowA, x * bppA, typeA, redOffsetA, isOpaqueA, isPremulA);
+                bool bInk = IsInkByte(rowB, x * bppB, typeB, redOffsetB, isOpaqueB, isPremulB);
+
+                if (aInk)
+                {
+                    leftInk++;
+                    if (x < lRowFirst) lRowFirst = x;
+                    lRowLast = x;
+                }
+
+                if (bInk)
+                {
+                    rightInk++;
+                    if (x < rRowFirst) rRowFirst = x;
+                    rRowLast = x;
+                }
+
+                if (aInk != bInk)
+                {
+                    disagreeing++;
+                }
+            }
+
+            if (lRowLast >= 0)
+            {
+                if (lRowFirst < lMinX) lMinX = lRowFirst;
+                if (lRowLast > lMaxX) lMaxX = lRowLast;
+                if (y < lMinY) lMinY = y;
+                lMaxY = y;
+            }
+
+            if (rRowLast >= 0)
+            {
+                if (rRowFirst < rMinX) rMinX = rRowFirst;
+                if (rRowLast > rMaxX) rMaxX = rRowLast;
+                if (y < rMinY) rMinY = y;
+                rMaxY = y;
+            }
+        }
+
+        DotRect leftBox = lMaxX < 0 ? default : new DotRect(lMinX, lMinY, lMaxX - lMinX + 1, lMaxY - lMinY + 1);
+        DotRect rightBox = rMaxX < 0 ? default : new DotRect(rMinX, rMinY, rMaxX - rMinX + 1, rMaxY - rMinY + 1);
+        return (leftInk, rightInk, leftBox, rightBox, disagreeing);
+    }
+
+    private static (int Ink, DotRect Bounds) Measure(SKBitmap? bitmap)
+    {
+        if (bitmap is null)
+        {
+            return (0, default);
+        }
+
+        SKBitmap? converted = null;
+        try
+        {
+            return MeasureSupported(EnsureSupportedFormat(bitmap, out converted));
+        }
+        finally
+        {
+            converted?.Dispose();
+        }
+    }
+
+    private static (int Ink, DotRect Bounds) MeasureSupported(SKBitmap bitmap)
+    {
+        int width = bitmap.Width;
+        int height = bitmap.Height;
+        if (width <= 0 || height <= 0)
+        {
+            return (0, default);
+        }
+
+        ReadOnlySpan<byte> span = bitmap.GetPixelSpan();
+        int rowBytes = bitmap.RowBytes;
+        SKColorType type = bitmap.ColorType;
+        bool isOpaque = bitmap.AlphaType == SKAlphaType.Opaque || type == SKColorType.Gray8;
+        bool isPremul = bitmap.AlphaType == SKAlphaType.Premul;
+
+        int ink = 0;
+        int minX = int.MaxValue, minY = int.MaxValue, maxX = -1, maxY = -1;
+
+        if (BitConverter.IsLittleEndian && Is32BitRgb(type))
+        {
+            int redShift = type == SKColorType.Bgra8888 ? 16 : 0;
+            int byteWidth = width * 4;
+            int vecLen = Vector<uint>.Count;
+            var allWhite = new Vector<uint>(0xFFFFFFFFu);
+
+            for (int y = 0; y < height; y++)
+            {
+                ReadOnlySpan<uint> row = MemoryMarshal.Cast<byte, uint>(span.Slice(y * rowBytes, byteWidth));
+                int rowFirst = int.MaxValue, rowLast = -1;
+
+                int x = 0;
+                while (x <= width - vecLen)
+                {
+                    var v = new Vector<uint>(row.Slice(x));
+                    if (Vector.EqualsAll(v, allWhite))
+                    {
+                        x += vecLen;
+                        continue;
+                    }
+
+                    int end = x + vecLen;
+                    for (; x < end; x++)
+                    {
+                        uint p = row[x];
+                        if (p != 0xFFFFFFFFu && IsInk32(p, redShift, isOpaque, isPremul))
+                        {
+                            ink++;
+                            if (x < rowFirst) rowFirst = x;
+                            rowLast = x;
+                        }
+                    }
+                }
+
+                for (; x < width; x++)
+                {
+                    uint p = row[x];
+                    if (p != 0xFFFFFFFFu && IsInk32(p, redShift, isOpaque, isPremul))
+                    {
+                        ink++;
+                        if (x < rowFirst) rowFirst = x;
+                        rowLast = x;
+                    }
+                }
+
+                if (rowLast >= 0)
+                {
+                    if (rowFirst < minX) minX = rowFirst;
+                    if (rowLast > maxX) maxX = rowLast;
+                    if (y < minY) minY = y;
+                    maxY = y;
+                }
+            }
+        }
+        else
+        {
+            int bpp = BytesPerPixel(type);
+            int redOffset = RedOffset(type);
+            for (int y = 0; y < height; y++)
+            {
+                ReadOnlySpan<byte> row = span.Slice(y * rowBytes, width * bpp);
+                int rowFirst = int.MaxValue, rowLast = -1;
+
+                for (int x = 0; x < width; x++)
+                {
+                    if (IsInkByte(row, x * bpp, type, redOffset, isOpaque, isPremul))
+                    {
+                        ink++;
+                        if (x < rowFirst) rowFirst = x;
+                        rowLast = x;
+                    }
+                }
+
+                if (rowLast >= 0)
+                {
+                    if (rowFirst < minX) minX = rowFirst;
+                    if (rowLast > maxX) maxX = rowLast;
+                    if (y < minY) minY = y;
+                    maxY = y;
+                }
+            }
+        }
+
+        DotRect bounds = maxX < 0 ? default : new DotRect(minX, minY, maxX - minX + 1, maxY - minY + 1);
+        return (ink, bounds);
+    }
+
+    private static (int Ink, DotRect Bounds) MeasureMask(ReadOnlySpan<bool> mask, int width, int height)
+    {
+        if (width <= 0 || height <= 0)
+        {
+            return (0, default);
+        }
+
+        int ink = 0;
+        int minX = int.MaxValue, minY = int.MaxValue, maxX = -1, maxY = -1;
+
+        for (int y = 0; y < height; y++)
+        {
+            ReadOnlySpan<bool> row = mask.Slice(y * width, width);
+            int rowFirst = int.MaxValue, rowLast = -1;
+            for (int x = 0; x < width; x++)
+            {
+                if (row[x])
+                {
+                    ink++;
+                    if (x < rowFirst) rowFirst = x;
+                    rowLast = x;
+                }
+            }
+
+            if (rowLast >= 0)
+            {
+                if (rowFirst < minX) minX = rowFirst;
+                if (rowLast > maxX) maxX = rowLast;
+                if (y < minY) minY = y;
+                maxY = y;
+            }
+        }
+
+        DotRect bounds = maxX < 0 ? default : new DotRect(minX, minY, maxX - minX + 1, maxY - minY + 1);
+        return (ink, bounds);
+    }
+
+    private static bool IsInk32(uint pixel, int redShift, bool isOpaque, bool isPremul)
+    {
+        byte r = (byte)(pixel >> redShift);
+        if (isOpaque)
+        {
+            return r < InkThreshold;
+        }
+
+        uint a = pixel >> 24;
+        if (a < InkThreshold)
+        {
+            return false;
+        }
+
+        if (isPremul && a < 255)
+        {
+            r = Unpremultiply(r, a);
+        }
+
+        return r < InkThreshold;
+    }
+
+    private static bool IsInkByte(
+        ReadOnlySpan<byte> row, int offset, SKColorType type, int redOffset, bool isOpaque, bool isPremul)
+    {
+        if (type == SKColorType.Gray8)
+        {
+            return row[offset] < InkThreshold;
+        }
+
+        byte r = row[offset + redOffset];
+        if (isOpaque)
+        {
+            return r < InkThreshold;
+        }
+
+        uint a = row[offset + 3];
+        if (a < InkThreshold)
+        {
+            return false;
+        }
+
+        if (isPremul && a < 255)
+        {
+            r = Unpremultiply(r, a);
+        }
+
+        return r < InkThreshold;
+    }
+
+    private static byte Unpremultiply(byte c, uint a)
+    {
+        if (a == 0)
+        {
+            return 0;
+        }
+
+        if (c >= a)
+        {
+            return 255;
+        }
+
+        // Matches Skia's 24-bit fixed-point unpremultiply scale used by SKBitmap.GetPixel.
+        ulong scale = ((255UL << 24) + (a >> 1)) / a;
+        return (byte)((c * scale + 0x800000UL) >> 24);
+    }
+
+    private static bool Is32BitRgb(SKColorType colorType) =>
+        colorType is SKColorType.Bgra8888 or SKColorType.Rgba8888;
+
+    private static bool IsSupportedColorType(SKColorType colorType) =>
+        colorType is SKColorType.Bgra8888 or SKColorType.Rgba8888 or SKColorType.Gray8;
+
+    private static int BytesPerPixel(SKColorType colorType) =>
+        colorType == SKColorType.Gray8 ? 1 : 4;
+
+    private static int RedOffset(SKColorType colorType) =>
+        colorType == SKColorType.Bgra8888 ? 2 : 0;
+
+    private static SKBitmap EnsureSupportedFormat(SKBitmap source, out SKBitmap? converted)
+    {
+        if (IsSupportedColorType(source.ColorType))
+        {
+            converted = null;
+            return source;
+        }
+
+        var targetInfo = new SKImageInfo(
+            source.Width, source.Height, SKColorType.Bgra8888, SKAlphaType.Unpremul);
+        var target = new SKBitmap(targetInfo);
+        using SKPixmap? srcPixmap = source.PeekPixels();
+        using SKPixmap? dstPixmap = target.PeekPixels();
+        if (srcPixmap is null || dstPixmap is null || !srcPixmap.ReadPixels(dstPixmap))
+        {
+            using var canvas = new SKCanvas(target);
+            canvas.Clear(SKColors.Transparent);
+            canvas.DrawBitmap(source, 0, 0);
+            canvas.Flush();
+        }
+
+        converted = target;
+        return target;
     }
 
     private static double Difference(int left, int right) =>
@@ -203,34 +794,4 @@ public static class RenderComparison
 
     private static SKBitmap? Decode(byte[]? png) =>
         png is null || png.Length == 0 ? null : SKBitmap.Decode(png);
-
-    private static int Ink(SKBitmap? bitmap)
-    {
-        if (bitmap is null)
-        {
-            return 0;
-        }
-
-        int count = 0;
-        for (int y = 0; y < bitmap.Height; y++)
-        {
-            for (int x = 0; x < bitmap.Width; x++)
-            {
-                if (IsInk(bitmap, x, y))
-                {
-                    count++;
-                }
-            }
-        }
-
-        return count;
-    }
-
-    /// <summary>A transparent pixel is stock rather than ink, which matters because the
-    /// two engines disagree about whether to paint the background at all.</summary>
-    private static bool IsInk(SKBitmap bitmap, int x, int y)
-    {
-        SKColor pixel = bitmap.GetPixel(x, y);
-        return pixel.Alpha >= InkThreshold && pixel.Red < InkThreshold;
-    }
 }

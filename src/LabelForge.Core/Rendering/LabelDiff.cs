@@ -1,4 +1,6 @@
 using System.Globalization;
+using System.Numerics;
+using System.Runtime.InteropServices;
 using System.Text;
 using System.Text.RegularExpressions;
 using LabelForge.Core.Model;
@@ -46,6 +48,11 @@ public static class LabelDiff
 {
     private const byte InkThreshold = 128;
 
+    private const uint ColorBothBgra = 0xFF333333u;
+    private const uint ColorOnlyABgra = 0xFF2563EBu;
+    private const uint ColorOnlyBBgra = 0xFFDC2626u;
+    private const uint ColorBlankBgra = 0xFFFFFFFFu;
+
     public static LabelDiffResult Compare(
         string zplA,
         string zplB,
@@ -92,21 +99,185 @@ public static class LabelDiff
     /// red = only B, white = blank in both.</summary>
     public static LabelVisualDiff BuildOverlay(byte[]? pngA, byte[]? pngB)
     {
-        using SKBitmap? bmpA = DecodeSafe(pngA);
-        using SKBitmap? bmpB = DecodeSafe(pngB);
+        using SKBitmap? rawA = DecodeSafe(pngA);
+        using SKBitmap? rawB = DecodeSafe(pngB);
 
-        int width = Math.Max(bmpA?.Width ?? 0, bmpB?.Width ?? 0);
-        int height = Math.Max(bmpA?.Height ?? 0, bmpB?.Height ?? 0);
+        int width = Math.Max(rawA?.Width ?? 0, rawB?.Width ?? 0);
+        int height = Math.Max(rawA?.Height ?? 0, rawB?.Height ?? 0);
         if (width <= 0 || height <= 0)
         {
             return new LabelVisualDiff([], 0, 0, 0, 0, 0, 0);
         }
 
-        using var overlay = new SKBitmap(width, height, SKColorType.Bgra8888, SKAlphaType.Opaque);
-        var colorBoth = new SKColor(0x33, 0x33, 0x33);
-        var colorOnlyA = new SKColor(0x25, 0x63, 0xEB);
-        var colorOnlyB = new SKColor(0xDC, 0x26, 0x26);
-        var colorBlank = SKColors.White;
+        SKBitmap? convertedA = null;
+        SKBitmap? convertedB = null;
+        try
+        {
+            SKBitmap? bmpA = rawA is null ? null : EnsureSupportedFormat(rawA, out convertedA);
+            SKBitmap? bmpB = rawB is null ? null : EnsureSupportedFormat(rawB, out convertedB);
+
+            using var overlay = new SKBitmap(width, height, SKColorType.Bgra8888, SKAlphaType.Opaque);
+            int inkA, inkB, shared, diff;
+
+            if (BitConverter.IsLittleEndian &&
+                bmpA is not null &&
+                bmpB is not null &&
+                bmpA.Width == width &&
+                bmpB.Width == width &&
+                bmpA.Height == height &&
+                bmpB.Height == height &&
+                Is32BitRgb(bmpA.ColorType) &&
+                Is32BitRgb(bmpB.ColorType))
+            {
+                (inkA, inkB, shared, diff) = BuildOverlay32BitFast(bmpA, bmpB, overlay, width, height);
+            }
+            else
+            {
+                (inkA, inkB, shared, diff) = BuildOverlayGeneral(bmpA, bmpB, overlay, width, height);
+            }
+
+            overlay.SetImmutable();
+            using SKImage image = SKImage.FromBitmap(overlay);
+            using SKData encoded = image.Encode(SKEncodedImageFormat.Png, 100);
+            return new LabelVisualDiff(encoded.ToArray(), diff, inkA, inkB, shared, width, height);
+        }
+        finally
+        {
+            convertedA?.Dispose();
+            convertedB?.Dispose();
+        }
+    }
+
+    private static (int InkA, int InkB, int Shared, int Diff) BuildOverlay32BitFast(
+        SKBitmap bmpA, SKBitmap bmpB, SKBitmap overlay, int width, int height)
+    {
+        ReadOnlySpan<byte> spanA = bmpA.GetPixelSpan();
+        ReadOnlySpan<byte> spanB = bmpB.GetPixelSpan();
+        Span<byte> dstSpan = overlay.GetPixelSpan();
+        int rowBytesA = bmpA.RowBytes;
+        int rowBytesB = bmpB.RowBytes;
+        int dstRowBytes = overlay.RowBytes;
+        int byteWidth = width * 4;
+
+        bool isBgraA = bmpA.ColorType == SKColorType.Bgra8888;
+        bool isBgraB = bmpB.ColorType == SKColorType.Bgra8888;
+        bool isOpaqueA = bmpA.AlphaType == SKAlphaType.Opaque;
+        bool isOpaqueB = bmpB.AlphaType == SKAlphaType.Opaque;
+        bool isPremulA = bmpA.AlphaType == SKAlphaType.Premul;
+        bool isPremulB = bmpB.AlphaType == SKAlphaType.Premul;
+
+        int inkA = 0;
+        int inkB = 0;
+        int shared = 0;
+        int diff = 0;
+
+        int vecLen = Vector<uint>.Count;
+        var allWhite = new Vector<uint>(ColorBlankBgra);
+
+        for (int y = 0; y < height; y++)
+        {
+            ReadOnlySpan<uint> rowA = MemoryMarshal.Cast<byte, uint>(spanA.Slice(y * rowBytesA, byteWidth));
+            ReadOnlySpan<uint> rowB = MemoryMarshal.Cast<byte, uint>(spanB.Slice(y * rowBytesB, byteWidth));
+            Span<uint> dstRow = MemoryMarshal.Cast<byte, uint>(dstSpan.Slice(y * dstRowBytes, byteWidth));
+
+            int x = 0;
+            while (x <= width - vecLen)
+            {
+                var va = new Vector<uint>(rowA.Slice(x));
+                var vb = new Vector<uint>(rowB.Slice(x));
+                if (Vector.EqualsAll(va & vb, allWhite))
+                {
+                    allWhite.CopyTo(dstRow.Slice(x));
+                    x += vecLen;
+                    continue;
+                }
+
+                int end = x + vecLen;
+                for (; x < end; x++)
+                {
+                    bool a = IsInk32(rowA[x], isBgraA, isOpaqueA, isPremulA);
+                    bool b = IsInk32(rowB[x], isBgraB, isOpaqueB, isPremulB);
+                    if (a) inkA++;
+                    if (b) inkB++;
+
+                    if (a && b)
+                    {
+                        shared++;
+                        dstRow[x] = ColorBothBgra;
+                    }
+                    else if (a)
+                    {
+                        diff++;
+                        dstRow[x] = ColorOnlyABgra;
+                    }
+                    else if (b)
+                    {
+                        diff++;
+                        dstRow[x] = ColorOnlyBBgra;
+                    }
+                    else
+                    {
+                        dstRow[x] = ColorBlankBgra;
+                    }
+                }
+            }
+
+            for (; x < width; x++)
+            {
+                bool a = IsInk32(rowA[x], isBgraA, isOpaqueA, isPremulA);
+                bool b = IsInk32(rowB[x], isBgraB, isOpaqueB, isPremulB);
+                if (a) inkA++;
+                if (b) inkB++;
+
+                if (a && b)
+                {
+                    shared++;
+                    dstRow[x] = ColorBothBgra;
+                }
+                else if (a)
+                {
+                    diff++;
+                    dstRow[x] = ColorOnlyABgra;
+                }
+                else if (b)
+                {
+                    diff++;
+                    dstRow[x] = ColorOnlyBBgra;
+                }
+                else
+                {
+                    dstRow[x] = ColorBlankBgra;
+                }
+            }
+        }
+
+        return (inkA, inkB, shared, diff);
+    }
+
+    private static (int InkA, int InkB, int Shared, int Diff) BuildOverlayGeneral(
+        SKBitmap? bmpA, SKBitmap? bmpB, SKBitmap overlay, int width, int height)
+    {
+        int wA = bmpA?.Width ?? 0;
+        int hA = bmpA?.Height ?? 0;
+        int wB = bmpB?.Width ?? 0;
+        int hB = bmpB?.Height ?? 0;
+
+        ReadOnlySpan<byte> spanA = bmpA is null ? default : bmpA.GetPixelSpan();
+        ReadOnlySpan<byte> spanB = bmpB is null ? default : bmpB.GetPixelSpan();
+        Span<byte> dstSpan = overlay.GetPixelSpan();
+
+        int rowBytesA = bmpA?.RowBytes ?? 0;
+        int rowBytesB = bmpB?.RowBytes ?? 0;
+        int dstRowBytes = overlay.RowBytes;
+
+        SKColorType typeA = bmpA?.ColorType ?? SKColorType.Bgra8888;
+        SKColorType typeB = bmpB?.ColorType ?? SKColorType.Bgra8888;
+        bool isOpaqueA = bmpA is not null && (bmpA.AlphaType == SKAlphaType.Opaque || typeA == SKColorType.Gray8);
+        bool isOpaqueB = bmpB is not null && (bmpB.AlphaType == SKAlphaType.Opaque || typeB == SKColorType.Gray8);
+        bool isPremulA = bmpA is not null && bmpA.AlphaType == SKAlphaType.Premul;
+        bool isPremulB = bmpB is not null && bmpB.AlphaType == SKAlphaType.Premul;
+        int bppA = BytesPerPixel(typeA);
+        int bppB = BytesPerPixel(typeB);
 
         int inkA = 0;
         int inkB = 0;
@@ -115,38 +286,51 @@ public static class LabelDiff
 
         for (int y = 0; y < height; y++)
         {
+            bool inRowA = y < hA;
+            bool inRowB = y < hB;
+            ReadOnlySpan<byte> rowA = inRowA ? spanA.Slice(y * rowBytesA, wA * bppA) : default;
+            ReadOnlySpan<byte> rowB = inRowB ? spanB.Slice(y * rowBytesB, wB * bppB) : default;
+            Span<byte> dstRow = dstSpan.Slice(y * dstRowBytes, width * 4);
+
             for (int x = 0; x < width; x++)
             {
-                bool a = IsInk(bmpA, x, y);
-                bool b = IsInk(bmpB, x, y);
+                bool a = inRowA && x < wA && IsInkByte(rowA, x * bppA, typeA, isOpaqueA, isPremulA);
+                bool b = inRowB && x < wB && IsInkByte(rowB, x * bppB, typeB, isOpaqueB, isPremulB);
                 if (a) inkA++;
                 if (b) inkB++;
 
+                int d = x * 4;
                 if (a && b)
                 {
                     shared++;
-                    overlay.SetPixel(x, y, colorBoth);
+                    WriteBgra(dstRow, d, 0x33, 0x33, 0x33);
                 }
                 else if (a)
                 {
                     diff++;
-                    overlay.SetPixel(x, y, colorOnlyA);
+                    WriteBgra(dstRow, d, 0xEB, 0x63, 0x25);
                 }
                 else if (b)
                 {
                     diff++;
-                    overlay.SetPixel(x, y, colorOnlyB);
+                    WriteBgra(dstRow, d, 0x26, 0x26, 0xDC);
                 }
                 else
                 {
-                    overlay.SetPixel(x, y, colorBlank);
+                    WriteBgra(dstRow, d, 0xFF, 0xFF, 0xFF);
                 }
             }
         }
 
-        using SKImage image = SKImage.FromBitmap(overlay);
-        using SKData encoded = image.Encode(SKEncodedImageFormat.Png, 100);
-        return new LabelVisualDiff(encoded.ToArray(), diff, inkA, inkB, shared, width, height);
+        return (inkA, inkB, shared, diff);
+    }
+
+    private static void WriteBgra(Span<byte> row, int offset, byte b, byte g, byte r)
+    {
+        row[offset] = b;
+        row[offset + 1] = g;
+        row[offset + 2] = r;
+        row[offset + 3] = 0xFF;
     }
 
     /// <summary>Computes a command-level diff that ignores whitespace and line breaks between
@@ -368,25 +552,167 @@ public static class LabelDiff
             return null;
         }
 
-        using var data = SKData.CreateCopy(png);
-        using SKCodec? codec = SKCodec.Create(data);
+        using var stream = new MemoryStream(png, writable: false);
+        using SKCodec? codec = SKCodec.Create(stream);
         return codec is null ? null : SKBitmap.Decode(codec);
     }
 
-    private static bool IsInk(SKBitmap? bmp, int x, int y)
+    private static bool IsInk32(uint pixel, bool isBgra, bool isOpaque, bool isPremul)
     {
-        if (bmp is null || x < 0 || y < 0 || x >= bmp.Width || y >= bmp.Height)
+        if (pixel == 0xFFFFFFFFu)
         {
             return false;
         }
 
-        SKColor c = bmp.GetPixel(x, y);
-        if (c.Alpha < 128)
+        if (pixel == 0xFF000000u)
         {
-            return false;
+            return true;
         }
 
-        int lum = (c.Red * 299 + c.Green * 587 + c.Blue * 114) / 1000;
-        return lum < InkThreshold;
+        if (!isOpaque)
+        {
+            uint a = pixel >> 24;
+            if (a < 128)
+            {
+                return false;
+            }
+
+            byte r;
+            byte g;
+            byte b;
+            if (isBgra)
+            {
+                b = (byte)pixel;
+                g = (byte)(pixel >> 8);
+                r = (byte)(pixel >> 16);
+            }
+            else
+            {
+                r = (byte)pixel;
+                g = (byte)(pixel >> 8);
+                b = (byte)(pixel >> 16);
+            }
+
+            if (isPremul && a < 255)
+            {
+                r = Unpremultiply(r, a);
+                g = Unpremultiply(g, a);
+                b = Unpremultiply(b, a);
+            }
+
+            return (r * 299 + g * 587 + b * 114) / 1000 < InkThreshold;
+        }
+
+        byte ob;
+        byte og;
+        byte or;
+        if (isBgra)
+        {
+            ob = (byte)pixel;
+            og = (byte)(pixel >> 8);
+            or = (byte)(pixel >> 16);
+        }
+        else
+        {
+            or = (byte)pixel;
+            og = (byte)(pixel >> 8);
+            ob = (byte)(pixel >> 16);
+        }
+
+        return (or * 299 + og * 587 + ob * 114) / 1000 < InkThreshold;
+    }
+
+    private static bool IsInkByte(
+        ReadOnlySpan<byte> row, int offset, SKColorType type, bool isOpaque, bool isPremul)
+    {
+        if (type == SKColorType.Gray8)
+        {
+            return row[offset] < InkThreshold;
+        }
+
+        byte r;
+        byte g;
+        byte b;
+        if (type == SKColorType.Bgra8888)
+        {
+            b = row[offset];
+            g = row[offset + 1];
+            r = row[offset + 2];
+        }
+        else
+        {
+            r = row[offset];
+            g = row[offset + 1];
+            b = row[offset + 2];
+        }
+
+        if (!isOpaque)
+        {
+            uint a = row[offset + 3];
+            if (a < 128)
+            {
+                return false;
+            }
+
+            if (isPremul && a < 255)
+            {
+                r = Unpremultiply(r, a);
+                g = Unpremultiply(g, a);
+                b = Unpremultiply(b, a);
+            }
+        }
+
+        return (r * 299 + g * 587 + b * 114) / 1000 < InkThreshold;
+    }
+
+    private static byte Unpremultiply(byte c, uint a)
+    {
+        if (a == 0)
+        {
+            return 0;
+        }
+
+        if (c >= a)
+        {
+            return 255;
+        }
+
+        // Matches Skia's 24-bit fixed-point unpremultiply scale used by SKBitmap.GetPixel.
+        ulong scale = ((255UL << 24) + (a >> 1)) / a;
+        return (byte)((c * scale + 0x800000UL) >> 24);
+    }
+
+    private static bool Is32BitRgb(SKColorType colorType) =>
+        colorType is SKColorType.Bgra8888 or SKColorType.Rgba8888;
+
+    private static bool IsSupportedColorType(SKColorType colorType) =>
+        colorType is SKColorType.Bgra8888 or SKColorType.Rgba8888 or SKColorType.Gray8;
+
+    private static int BytesPerPixel(SKColorType colorType) =>
+        colorType == SKColorType.Gray8 ? 1 : 4;
+
+    private static SKBitmap EnsureSupportedFormat(SKBitmap source, out SKBitmap? converted)
+    {
+        if (IsSupportedColorType(source.ColorType))
+        {
+            converted = null;
+            return source;
+        }
+
+        var targetInfo = new SKImageInfo(
+            source.Width, source.Height, SKColorType.Bgra8888, SKAlphaType.Unpremul);
+        var target = new SKBitmap(targetInfo);
+        using SKPixmap? srcPixmap = source.PeekPixels();
+        using SKPixmap? dstPixmap = target.PeekPixels();
+        if (srcPixmap is null || dstPixmap is null || !srcPixmap.ReadPixels(dstPixmap))
+        {
+            using var canvas = new SKCanvas(target);
+            canvas.Clear(SKColors.Transparent);
+            canvas.DrawBitmap(source, 0, 0);
+            canvas.Flush();
+        }
+
+        converted = target;
+        return target;
     }
 }
