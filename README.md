@@ -123,6 +123,8 @@ Exit codes on `main` are `0` success, `1` bad arguments, `2` bad input file,
 uncertain delivery. **Check the printer before retrying code 5.** Part or
 all of the job may already have printed. The published `v0.10.0` uses `4`
 for both printer failures. A successful write confirms transport only.
+On `main` a history write failure is reported separately. Do not resend a
+job just because it is missing from the history.
 
 ## Offline MCP server and AI assistant
 

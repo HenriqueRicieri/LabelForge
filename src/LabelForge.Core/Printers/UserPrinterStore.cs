@@ -31,25 +31,13 @@ public sealed class UserPrinterStore
     {
         try
         {
-            if (!File.Exists(_path))
-            {
-                return [];
-            }
-
-            List<PrinterProfile>? entries =
-                JsonSerializer.Deserialize<List<PrinterProfile>>(File.ReadAllText(_path), Options);
-            if (entries is null)
-            {
-                return [];
-            }
-
-            return entries
-                .Where(e => !string.IsNullOrWhiteSpace(e.ModelName) && e.Dpmm > 0 && e.MaxPrintWidthMm > 0)
-                .Select(e => e with { IsUserDefined = true })
-                .OrderBy(e => e.ModelName, StringComparer.OrdinalIgnoreCase)
+            return LocalStoreFile.ReadList<PrinterProfile>(_path, Options)
+                .Where(entry => !string.IsNullOrWhiteSpace(entry.ModelName) && entry.Dpmm > 0 && entry.MaxPrintWidthMm > 0)
+                .Select(entry => entry with { IsUserDefined = true })
+                .OrderBy(entry => entry.ModelName, StringComparer.OrdinalIgnoreCase)
                 .ToArray();
         }
-        catch (Exception)
+        catch (Exception ex) when (LocalStoreFile.IsReadError(ex))
         {
             return [];
         }
@@ -63,35 +51,21 @@ public sealed class UserPrinterStore
             return new UserPrinterResult(Load(), "A printer profile needs a model name.");
         }
 
-        List<PrinterProfile> entries = Load()
-            .Where(e => !string.Equals(e.Id, profile.Id, StringComparison.OrdinalIgnoreCase) &&
-                        !string.Equals(e.ModelName, profile.ModelName, StringComparison.OrdinalIgnoreCase))
-            .ToList();
-        entries.Add(profile with { IsUserDefined = true });
-        return Write(entries);
+        return Change(profile.Id, profile with { IsUserDefined = true });
     }
 
-    public UserPrinterResult Remove(string id)
-    {
-        List<PrinterProfile> entries = Load()
-            .Where(e => !string.Equals(e.Id, id, StringComparison.OrdinalIgnoreCase))
-            .ToList();
-        return Write(entries);
-    }
+    public UserPrinterResult Remove(string id) => Change(id, null);
 
-    private UserPrinterResult Write(List<PrinterProfile> entries)
+    private UserPrinterResult Change(string id, PrinterProfile? replacement)
     {
-        PrinterProfile[] sorted = entries
-            .OrderBy(e => e.ModelName, StringComparer.OrdinalIgnoreCase)
-            .ToArray();
-        try
+        var result = LocalStoreFile.ChangeList<PrinterProfile>(_path, entries =>
         {
-            AtomicFile.WriteAllText(_path, JsonSerializer.Serialize(sorted, Options));
-            return new UserPrinterResult(sorted, null);
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Security.SecurityException)
-        {
-            return new UserPrinterResult(sorted, $"Could not save printer profiles: {ex.Message}");
-        }
+            entries.RemoveAll(entry => string.Equals(entry.Id, id, StringComparison.OrdinalIgnoreCase)
+                || (replacement is not null && string.Equals(entry.ModelName, replacement.ModelName, StringComparison.OrdinalIgnoreCase)));
+            if (replacement is not null) entries.Add(replacement);
+            entries.Sort((a, b) => StringComparer.OrdinalIgnoreCase.Compare(a.ModelName, b.ModelName));
+        }, Options);
+        return new(result.Entries.Where(entry => !string.IsNullOrWhiteSpace(entry.ModelName) && entry.Dpmm > 0 && entry.MaxPrintWidthMm > 0)
+            .Select(entry => entry with { IsUserDefined = true }).ToArray(), result.Error);
     }
 }

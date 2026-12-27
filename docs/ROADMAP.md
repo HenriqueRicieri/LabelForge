@@ -23,7 +23,8 @@ including [project compatibility](STATUS.md#project-compatibility) and
   Windows profile. Check Explorer launch, update detection, legacy migration,
   recovery and rollback. Include v1 projects, a cancelled Code 128 review, a
   recovered copy and a v2 project that the old application must refuse.
-  Record the commit, checksums, failures and remaining limitations.
+  Verify that independent windows preserve different preference changes,
+  histories and presets. Record the commit, checksums, failures and remaining limitations.
   Repeat the [native helper review](DEVELOPMENT.md#checking-the-velopack-rust-notices)
   if the pinned packaging inputs change.
 - For print changes, run the candidate on a real Zebra. Check accents and code

@@ -12,6 +12,12 @@ User-visible changes on `main` since `v0.3.0`, updated through 2026-12-27.
 
 ### File protection
 
+- Editing preferences in different windows now preserves unrelated fields.
+  Media, printer profiles, field catalogs, recent files and local keys
+  keep unreadable data intact instead of replacing it with an empty list.
+- App and CLI coordinate history writes. A history error after a send is
+  reported separately. Virtual printer capture cleanup only removes indexed
+  jobs, and a truncated capture is skipped.
 - CLI export rejects an `--output` that points to the project, ZPL source
   or CSV, including hard links on Windows. A failed or cancelled write
   leaves an existing local destination intact.

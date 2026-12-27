@@ -123,8 +123,9 @@ public partial class ViewerViewModel
                 review.Copies > 1 ? Localizer.F("Print.RunSummary", review.Copies, "", "", "") : string.Empty);
             if (delivery != PrintDelivery.NotSent)
             {
-                _printLogs.Record("Viewer", review.Source, review.Endpoint, review.Copies, review.Bytes,
+                var entry = _printLogs.Record("Viewer", review.Source, review.Endpoint, review.Copies, review.Bytes,
                     _keepPrintLogZpl(), uncertain: delivery == PrintDelivery.Uncertain);
+                if (entry.WriteError is not null) NetworkPrinter.StatusText += " " + Localizer.T("PrintLog.SaveError");
             }
         }
         catch (Exception ex)

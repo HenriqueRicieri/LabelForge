@@ -47,23 +47,13 @@ public sealed class FieldCatalogStore
     {
         try
         {
-            if (!File.Exists(_path))
-            {
-                return [];
-            }
-
-            List<FieldCatalog>? entries =
-                JsonSerializer.Deserialize<List<FieldCatalog>>(File.ReadAllText(_path), Options);
-
-            return entries is null
-                ? []
-                : entries
-                    .Where(c => !string.IsNullOrWhiteSpace(c.Name))
-                    .Select(c => c with { Fields = c.Fields ?? [] })
-                    .OrderBy(c => c.Name, StringComparer.OrdinalIgnoreCase)
-                    .ToArray();
+            return LocalStoreFile.ReadList<FieldCatalog>(_path, Options)
+                .Where(entry => !string.IsNullOrWhiteSpace(entry.Name))
+                .Select(entry => entry with { Fields = entry.Fields ?? [], Functions = entry.Functions ?? [] })
+                .OrderBy(entry => entry.Name, StringComparer.OrdinalIgnoreCase)
+                .ToArray();
         }
-        catch (Exception)
+        catch (Exception ex) when (LocalStoreFile.IsReadError(ex))
         {
             return [];
         }
@@ -88,39 +78,20 @@ public sealed class FieldCatalogStore
                 Load(), "Nothing was found in that file, so there is nothing to save.");
         }
 
-        List<FieldCatalog> entries = Load()
-            .Where(c => !NameEquals(c.Name, catalog.Name))
-            .ToList();
-        entries.Add(catalog with { Name = catalog.Name.Trim() });
-        return Write(entries);
+        return Change(catalog.Name, catalog with { Name = catalog.Name.Trim() });
     }
 
-    public FieldCatalogResult Remove(string name)
+    public FieldCatalogResult Remove(string name) => Change(name, null);
+
+    private FieldCatalogResult Change(string name, FieldCatalog? replacement)
     {
-        List<FieldCatalog> entries = Load().Where(c => !NameEquals(c.Name, name)).ToList();
-        return Write(entries);
-    }
-
-    private FieldCatalogResult Write(List<FieldCatalog> entries)
-    {
-        entries.Sort((a, b) => string.Compare(a.Name, b.Name, StringComparison.OrdinalIgnoreCase));
-        try
+        var result = LocalStoreFile.ChangeList<FieldCatalog>(_path, entries =>
         {
-            string? directory = Path.GetDirectoryName(_path);
-            if (!string.IsNullOrEmpty(directory))
-            {
-                Directory.CreateDirectory(directory);
-            }
-
-            AtomicFile.WriteAllText(_path, JsonSerializer.Serialize(entries, Options));
-            return new FieldCatalogResult(entries, null);
-        }
-        catch (Exception ex)
-        {
-            return new FieldCatalogResult(entries, ex.Message);
-        }
+            entries.RemoveAll(entry => string.Equals(entry.Name?.Trim(), name?.Trim(), StringComparison.OrdinalIgnoreCase));
+            if (replacement is not null) entries.Add(replacement);
+            entries.Sort((a, b) => StringComparer.OrdinalIgnoreCase.Compare(a.Name, b.Name));
+        }, Options);
+        return new(result.Entries.Where(entry => !string.IsNullOrWhiteSpace(entry.Name))
+            .Select(entry => entry with { Fields = entry.Fields ?? [], Functions = entry.Functions ?? [] }).ToArray(), result.Error);
     }
-
-    private static bool NameEquals(string a, string b) =>
-        string.Equals(a.Trim(), (b ?? string.Empty).Trim(), StringComparison.OrdinalIgnoreCase);
 }

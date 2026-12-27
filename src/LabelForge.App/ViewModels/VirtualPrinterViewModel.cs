@@ -138,14 +138,24 @@ public sealed partial class VirtualPrinterViewModel : ViewModelBase, IDisposable
     [RelayCommand]
     private void ClearCaptures()
     {
-        _store.Clear();
+        try { _store.Clear(); }
+        catch (Exception ex) when (Core.Io.LocalStoreFile.IsReadError(ex))
+        {
+            StatusText = Localizer.T("VPrint.ClearError");
+            return;
+        }
         Captures.Clear();
         OnPropertyChanged(nameof(HasCaptures));
     }
 
     private void OnJobCaptured(object? sender, CapturedPrintJob job)
     {
-        _store.Save(job);
+        bool saved = true;
+        try { _store.Save(job); }
+        catch (Exception ex) when (Core.Io.LocalStoreFile.IsReadError(ex))
+        {
+            saved = false;
+        }
         Dispatcher.UIThread.Post(() =>
         {
             Captures.Insert(0, new CapturedJobItemViewModel(job, _openInViewer, _importToDesigner, _compareWithCurrent));
@@ -160,6 +170,7 @@ public sealed partial class VirtualPrinterViewModel : ViewModelBase, IDisposable
                 job.ByteCount,
                 job.RemoteAddress,
                 job.ReceivedAtUtc.ToLocalTime().ToString("HH:mm:ss", CultureInfo.InvariantCulture));
+            if (!saved) StatusText += " " + Localizer.T("VPrint.SaveError");
         });
     }
 

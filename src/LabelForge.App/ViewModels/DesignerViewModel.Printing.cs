@@ -520,8 +520,9 @@ public partial class DesignerViewModel
     {
         if (delivery != Core.Printing.PrintDelivery.NotSent)
         {
-            PrintLogs.Record(source, path, printer, labels, job, KeepPrintLogZpl,
+            var entry = PrintLogs.Record(source, path, printer, labels, job, KeepPrintLogZpl,
                 uncertain: delivery == Core.Printing.PrintDelivery.Uncertain);
+            if (entry.WriteError is not null) Notify(Localizer.T("PrintLog.SaveError"));
         }
     }
 

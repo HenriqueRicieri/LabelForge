@@ -740,6 +740,13 @@ if (args.FirstOrDefault() == "updates")
 }
 if (args.FirstOrDefault() == "start-screen")
 {
+    string recent = Path.Combine(scratchRoot, "damaged-recent.json");
+    File.WriteAllText(recent, "[");
+    LabelForge.App.Services.RecentFilesStore.Add("second.lfl", recent);
+    Check("opening another label preserves a damaged recent list", File.ReadAllText(recent), "[");
+    File.WriteAllText(recent, "[");
+    LabelForge.App.Services.RecentFilesStore.Remove("second.lfl", recent);
+    Check("removing a recent file preserves a damaged list", File.ReadAllText(recent), "[");
     StartScreenChecks.Run(scratchRoot, (label, found, wanted) => Check(label, found, wanted));
     Console.WriteLine($"{graded} start-screen checks graded, {disagreed.Count} disagreed");
     vm.Designer.ShutDown();

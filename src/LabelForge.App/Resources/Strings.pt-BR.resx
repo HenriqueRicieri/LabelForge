@@ -2808,6 +2808,15 @@
   <data name="Updates.UpToDateHeading" xml:space="preserve">
     <value>O LabelForge está atualizado</value>
   </data>
+  <data name="PrintLog.SaveError" xml:space="preserve">
+    <value>Falha ao gravar o histórico. Confira a impressora antes de reenviar.</value>
+  </data>
+  <data name="VPrint.SaveError" xml:space="preserve">
+    <value>Não foi possível salvar a captura em disco.</value>
+  </data>
+  <data name="VPrint.ClearError" xml:space="preserve">
+    <value>Não foi possível limpar todas as capturas salvas.</value>
+  </data>
   <data name="VPrint.Captured" xml:space="preserve">
     <value>Capturados {0} bytes de {1} às {2}.</value>
   </data>

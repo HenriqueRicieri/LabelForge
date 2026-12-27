@@ -43,27 +43,13 @@ public sealed class UserMediaStore
     {
         try
         {
-            if (!File.Exists(_path))
-            {
-                return [];
-            }
-
-            List<StockMedia>? entries =
-                JsonSerializer.Deserialize<List<StockMedia>>(File.ReadAllText(_path), Options);
-            if (entries is null)
-            {
-                return [];
-            }
-
-            // Everything in this file is the user's, whatever the file claims, and an
-            // entry with no name could never be found or removed again.
-            return entries
+            return LocalStoreFile.ReadList<StockMedia>(_path, Options)
                 .Where(entry => !string.IsNullOrWhiteSpace(entry.PartNumber))
                 .Select(entry => entry with { IsUserDefined = true })
                 .OrderBy(entry => entry.PartNumber, StringComparer.OrdinalIgnoreCase)
                 .ToArray();
         }
-        catch (Exception)
+        catch (Exception ex) when (LocalStoreFile.IsReadError(ex))
         {
             return [];
         }
@@ -79,41 +65,20 @@ public sealed class UserMediaStore
             return new UserMediaResult(Load(), "A media needs a name.");
         }
 
-        List<StockMedia> entries = Load()
-            .Where(entry => !NameEquals(entry.PartNumber, media.PartNumber))
-            .ToList();
-        entries.Add(media with { IsUserDefined = true });
-        return Write(entries);
+        return Change(media.PartNumber, media with { IsUserDefined = true });
     }
 
-    public UserMediaResult Remove(string name)
+    public UserMediaResult Remove(string name) => Change(name, null);
+
+    private UserMediaResult Change(string name, StockMedia? replacement)
     {
-        List<StockMedia> entries = Load()
-            .Where(entry => !NameEquals(entry.PartNumber, name))
-            .ToList();
-        return Write(entries);
-    }
-
-    private UserMediaResult Write(List<StockMedia> entries)
-    {
-        entries.Sort((a, b) => string.Compare(a.PartNumber, b.PartNumber, StringComparison.OrdinalIgnoreCase));
-        try
+        var result = LocalStoreFile.ChangeList<StockMedia>(_path, entries =>
         {
-            string? directory = Path.GetDirectoryName(_path);
-            if (!string.IsNullOrEmpty(directory))
-            {
-                Directory.CreateDirectory(directory);
-            }
-
-            AtomicFile.WriteAllText(_path, JsonSerializer.Serialize(entries, Options));
-            return new UserMediaResult(entries, null);
-        }
-        catch (Exception ex)
-        {
-            return new UserMediaResult(entries, ex.Message);
-        }
+            entries.RemoveAll(entry => string.Equals(entry.PartNumber?.Trim(), name?.Trim(), StringComparison.OrdinalIgnoreCase));
+            if (replacement is not null) entries.Add(replacement);
+            entries.Sort((a, b) => StringComparer.OrdinalIgnoreCase.Compare(a.PartNumber, b.PartNumber));
+        }, Options);
+        return new(result.Entries.Where(entry => !string.IsNullOrWhiteSpace(entry.PartNumber))
+            .Select(entry => entry with { IsUserDefined = true }).ToArray(), result.Error);
     }
-
-    private static bool NameEquals(string a, string b) =>
-        string.Equals(a.Trim(), (b ?? string.Empty).Trim(), StringComparison.OrdinalIgnoreCase);
 }

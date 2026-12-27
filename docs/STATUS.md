@@ -15,6 +15,12 @@ The published Windows package still needs the
 
 ## Corrections on main
 
+- **Local data.** Windows using the same settings file merge changes to
+  different preferences. Named locks coordinate short updates to local
+  lists, printer captures and history between instances of this build.
+  A damaged store can display defaults, but a later edit cannot replace
+  unreadable data. Check file access or restore a good copy before saving.
+  A previous build or external editor does not participate in these locks.
 - **Interrupted jobs.** A transport failure after writing starts now
   records uncertain delivery, including unchecked TCP, RAW queues and
   reprints. CLI returns `5`. Check the printer before retrying. A failure

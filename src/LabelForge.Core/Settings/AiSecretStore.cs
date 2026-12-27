@@ -108,9 +108,7 @@ public sealed class DpapiAiSecretStore : IAiSecretStore
         try
         {
             byte[] protectedBytes = ProtectWindows(plainBytes);
-            Dictionary<string, string> map = ReadMap();
-            map[keyName] = Convert.ToBase64String(protectedBytes);
-            return WriteMap(map);
+            return ChangeMap(keyName, Convert.ToBase64String(protectedBytes));
         }
         catch (Exception ex)
         {
@@ -129,46 +127,44 @@ public sealed class DpapiAiSecretStore : IAiSecretStore
             return null;
         }
 
-        Dictionary<string, string> map = ReadMap();
-        if (!map.Remove(keyName))
-        {
-            return null;
-        }
-
-        if (map.Count == 0 && File.Exists(_path))
-        {
-            try
-            {
-                File.Delete(_path);
-                return null;
-            }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-            {
-                return ex.Message;
-            }
-        }
-
-        return WriteMap(map);
+        return ChangeMap(keyName, null);
     }
 
-    private Dictionary<string, string> ReadMap()
+    private string? ChangeMap(string keyName, string? value)
     {
         try
         {
-            if (!File.Exists(_path))
+            return LocalStoreFile.WithLock<string?>(_path, () =>
             {
-                return new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-            }
+                Dictionary<string, string> map = ReadMap(strict: true);
+                if (value is not null) map[keyName] = value;
+                else if (!map.Remove(keyName)) return null;
 
-            string text = File.ReadAllText(_path, Encoding.UTF8);
-            return JsonSerializer.Deserialize<Dictionary<string, string>>(text)
-                is { } loaded
-                ? new Dictionary<string, string>(loaded, StringComparer.OrdinalIgnoreCase)
-                : new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+                if (map.Count > 0) return WriteMap(map);
+                File.Delete(_path);
+                return null;
+            });
         }
-        catch
+        catch (Exception ex) when (LocalStoreFile.IsReadError(ex))
         {
-            return new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            return "Could not update the local key store. Check access and file integrity.";
+        }
+    }
+
+    private Dictionary<string, string> ReadMap(bool strict = false)
+    {
+        try
+        {
+            if (LocalStoreFile.ReadText(_path) is not { } text)
+                return new(StringComparer.OrdinalIgnoreCase);
+
+            var map = JsonSerializer.Deserialize<Dictionary<string, string>>(text)
+                ?? throw new InvalidDataException("Invalid local key store.");
+            return new(map, StringComparer.OrdinalIgnoreCase);
+        }
+        catch (Exception ex) when (!strict && LocalStoreFile.IsReadError(ex))
+        {
+            return new(StringComparer.OrdinalIgnoreCase);
         }
     }
 

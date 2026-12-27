@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Nodes;
 
 using LabelForge.Core.Io;
 
@@ -93,6 +94,7 @@ public sealed class UserSettingsStore
     };
 
     private readonly string _path;
+    private UserSettings? _lastRead;
 
     /// <param name="filePath">Override for tests and the harness; defaults to the per-user
     /// location. Every per-machine store here is injectable for the same reason: a test run
@@ -105,36 +107,57 @@ public sealed class UserSettingsStore
     {
         try
         {
-            return File.Exists(_path)
-                ? JsonSerializer.Deserialize<UserSettings>(File.ReadAllText(_path), Options)
-                  ?? new UserSettings()
-                : new UserSettings();
+            return _lastRead = LocalStoreFile.ReadText(_path) is { } text
+                ? Parse(text) : new UserSettings();
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
+        catch (Exception ex) when (LocalStoreFile.IsReadError(ex))
         {
-            return new UserSettings();
+            // Do not retain job contents if the user's retention choice could not be read.
+            return _lastRead = new UserSettings { KeepPrintLogZpl = false };
         }
     }
+
+    private static UserSettings Parse(string text) =>
+        JsonSerializer.Deserialize<UserSettings>(text, Options)
+            ?? throw new InvalidDataException("Empty settings document.");
 
     /// <returns>Why the settings could not be written, or null on success.</returns>
     public string? Save(UserSettings settings)
     {
         ArgumentNullException.ThrowIfNull(settings);
-
         try
         {
-            string? directory = Path.GetDirectoryName(_path);
-            if (!string.IsNullOrEmpty(directory))
+            LocalStoreFile.WithLock(_path, () =>
             {
-                Directory.CreateDirectory(directory);
-            }
-
-            AtomicFile.WriteAllText(_path, JsonSerializer.Serialize(settings, Options));
+                string? current = LocalStoreFile.ReadText(_path);
+                string output = current is null
+                    ? JsonSerializer.Serialize(settings, Options)
+                    : MergeSettings(current, settings);
+                Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(_path))!);
+                AtomicFile.WriteAllText(_path, output);
+                _lastRead = settings;
+            });
             return null;
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        catch (Exception ex) when (LocalStoreFile.IsReadError(ex))
         {
             return ex.Message;
         }
+    }
+
+    // Only apply changes made by this window. Older clients should also keep fields
+    // they do not recognize when a newer installation has added settings.
+    private string MergeSettings(string current, UserSettings settings)
+    {
+        _ = Parse(current);
+        var nodeOptions = new JsonNodeOptions { PropertyNameCaseInsensitive = true };
+        JsonObject stored = JsonNode.Parse(current, nodeOptions)!.AsObject();
+        JsonObject? baseline = JsonSerializer.SerializeToNode(_lastRead, Options)?.AsObject();
+        foreach (var (key, value) in JsonSerializer.SerializeToNode(settings, Options)!.AsObject())
+        {
+            if (baseline is null || !JsonNode.DeepEquals(baseline[key], value))
+                stored[key] = value?.DeepClone();
+        }
+        return stored.ToJsonString(Options);
     }
 }

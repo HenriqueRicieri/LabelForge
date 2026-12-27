@@ -38,7 +38,6 @@ public sealed class VirtualPrinterStore
         string RemoteAddress,
         int ByteCount);
 
-    private readonly object _sync = new();
     private readonly int _maxCaptures;
     private readonly long _maxTotalBytes;
 
@@ -56,124 +55,110 @@ public sealed class VirtualPrinterStore
 
     public string DirectoryPath { get; }
 
+    private string IndexPath => Path.Combine(DirectoryPath, IndexFileName);
+
     public IReadOnlyList<CapturedPrintJob> LoadAll()
     {
-        lock (_sync)
+        try
         {
-            List<CaptureIndexEntry> index = ReadIndexLocked();
-            var jobs = new List<CapturedPrintJob>(index.Count);
-            foreach (CaptureIndexEntry entry in index)
+            return LocalStoreFile.WithLock(IndexPath, () =>
             {
-                string payloadPath = PayloadPath(entry.Id);
-                if (!File.Exists(payloadPath))
+                var jobs = new List<CapturedPrintJob>();
+                foreach (CaptureIndexEntry entry in ReadIndex())
                 {
-                    continue;
+                    try
+                    {
+                        string path = PayloadPath(entry.Id);
+                        if (new FileInfo(path).Length != entry.ByteCount) continue;
+                        byte[] raw = File.ReadAllBytes(path);
+                        if (raw.Length == entry.ByteCount)
+                            jobs.Add(new(entry.Id, entry.ReceivedAtUtc, entry.RemoteAddress, raw.Length, raw));
+                    }
+                    catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                    {
+                        // Other jobs can still be inspected.
+                    }
                 }
-
-                try
-                {
-                    byte[] raw = File.ReadAllBytes(payloadPath);
-                    jobs.Add(new CapturedPrintJob(
-                        entry.Id,
-                        entry.ReceivedAtUtc,
-                        entry.RemoteAddress,
-                        raw.Length,
-                        raw));
-                }
-                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-                {
-                    // Skip unreadable capture without failing the whole list.
-                }
-            }
-
-            return jobs;
+                return jobs;
+            });
+        }
+        catch (Exception ex) when (LocalStoreFile.IsReadError(ex))
+        {
+            return [];
         }
     }
 
     public void Save(CapturedPrintJob job)
     {
         ArgumentNullException.ThrowIfNull(job);
-        lock (_sync)
+        LocalStoreFile.WithLock(IndexPath, () =>
         {
+            List<CaptureIndexEntry> index = ReadIndex();
+            string path = PayloadPath(job.Id);
             Directory.CreateDirectory(DirectoryPath);
-            File.WriteAllBytes(PayloadPath(job.Id), job.RawBytes);
 
-            List<CaptureIndexEntry> index = ReadIndexLocked();
+            // Captures have immutable ids. Never replace another payload while its
+            // previous index entry is still live.
+            if (File.Exists(path))
+            {
+                if (!index.Any(e => e.Id == job.Id) || !File.ReadAllBytes(path).AsSpan().SequenceEqual(job.RawBytes))
+                    throw new IOException("A different capture already has this name.");
+                return;
+            }
+
             index.RemoveAll(e => string.Equals(e.Id, job.Id, StringComparison.OrdinalIgnoreCase));
-            index.Insert(0, new CaptureIndexEntry(job.Id, job.ReceivedAtUtc, job.RemoteAddress, job.RawBytes.Length));
+            index.Insert(0, new(job.Id, job.ReceivedAtUtc, job.RemoteAddress, job.RawBytes.Length));
+            long totalBytes = index.Sum(e => (long)e.ByteCount);
+            var expired = new List<CaptureIndexEntry>();
+            while (index.Count > 1 && (index.Count > _maxCaptures || totalBytes > _maxTotalBytes))
+            {
+                expired.Add(index[^1]);
+                totalBytes -= index[^1].ByteCount;
+                index.RemoveAt(index.Count - 1);
+            }
 
-            EnforceCapLocked(index);
-            WriteIndexLocked(index);
-        }
+            AtomicFile.WriteAllBytes(path, job.RawBytes);
+            try
+            {
+                AtomicFile.WriteAllText(IndexPath, JsonSerializer.Serialize(index, JsonOptions));
+            }
+            catch
+            {
+                File.Delete(path);
+                throw;
+            }
+
+            // Only evict after the replacement index has committed.
+            foreach (CaptureIndexEntry entry in expired) File.Delete(PayloadPath(entry.Id));
+        });
     }
 
     public void Clear()
     {
-        lock (_sync)
+        LocalStoreFile.WithLock(IndexPath, () =>
         {
-            if (!Directory.Exists(DirectoryPath))
-            {
-                return;
-            }
-
-            foreach (string file in Directory.GetFiles(DirectoryPath))
-            {
-                try
-                {
-                    File.Delete(file);
-                }
-                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-                {
-                }
-            }
-        }
+            if (!Directory.Exists(DirectoryPath)) return;
+            List<CaptureIndexEntry> index = ReadIndex();
+            foreach (CaptureIndexEntry entry in index) File.Delete(PayloadPath(entry.Id));
+            File.Delete(IndexPath);
+        });
     }
 
-    private void EnforceCapLocked(List<CaptureIndexEntry> index)
+    private List<CaptureIndexEntry> ReadIndex()
     {
-        long totalBytes = index.Sum(e => (long)e.ByteCount);
-        while (index.Count > 1 && (index.Count > _maxCaptures || totalBytes > _maxTotalBytes))
+        List<CaptureIndexEntry> entries = LocalStoreFile.ReadList<CaptureIndexEntry>(IndexPath, JsonOptions);
+        foreach (CaptureIndexEntry entry in entries)
         {
-            CaptureIndexEntry oldest = index[^1];
-            index.RemoveAt(index.Count - 1);
-            totalBytes -= oldest.ByteCount;
-            try
-            {
-                string path = PayloadPath(oldest.Id);
-                if (File.Exists(path))
-                {
-                    File.Delete(path);
-                }
-            }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-            {
-            }
+            _ = PayloadPath(entry.Id);
+            if (entry.ByteCount < 0) throw new InvalidDataException("Invalid capture size.");
         }
+        return entries;
     }
 
-    private List<CaptureIndexEntry> ReadIndexLocked()
+    private string PayloadPath(string id)
     {
-        string path = Path.Combine(DirectoryPath, IndexFileName);
-        if (!File.Exists(path))
-        {
-            return [];
-        }
-
-        try
-        {
-            return JsonSerializer.Deserialize<List<CaptureIndexEntry>>(File.ReadAllText(path), JsonOptions) ?? [];
-        }
-        catch (Exception)
-        {
-            return [];
-        }
+        if (string.IsNullOrEmpty(id) || id.Any(c => !char.IsAsciiLetterOrDigit(c) && c is not '-' and not '_'))
+            throw new InvalidDataException("Invalid capture id.");
+        return Path.Combine(DirectoryPath, $"{id}.zpl");
     }
-
-    private void WriteIndexLocked(List<CaptureIndexEntry> index)
-    {
-        string path = Path.Combine(DirectoryPath, IndexFileName);
-        AtomicFile.WriteAllText(path, JsonSerializer.Serialize(index, JsonOptions));
-    }
-
-    private string PayloadPath(string id) => Path.Combine(DirectoryPath, $"{id}.zpl");
 }

@@ -30,6 +30,9 @@ public sealed record PrintLogEntry(
     public string ShortHash => Sha256.Length > 12 ? Sha256[..12] : Sha256;
 
     [JsonIgnore]
+    public string? WriteError { get; init; }
+
+    [JsonIgnore]
     public string DocumentDisplay => string.IsNullOrWhiteSpace(DocumentPath) || DocumentPath == "unsaved"
         ? "unsaved"
         : Path.GetFileName(DocumentPath);
@@ -73,7 +76,6 @@ public sealed class PrintLogStore
     private readonly string _filePath;
     private readonly long _maxFileBytes;
     private readonly long _maxKeptBytes;
-    private readonly Lock _gate = new();
 
     public static string DefaultFilePath => UserDataPaths.FilePath("print-log.jsonl");
 
@@ -147,14 +149,9 @@ public sealed class PrintLogStore
 
         string line = JsonSerializer.Serialize(entry, JsonOptions) + "\n";
 
-        lock (_gate)
+        try
         {
-            if (keepZpl)
-            {
-                KeepJob(entry.Sha256, job);
-            }
-
-            try
+            LocalStoreFile.WithLock(_filePath, () =>
             {
                 string? dir = Path.GetDirectoryName(_filePath);
                 if (!string.IsNullOrEmpty(dir))
@@ -167,22 +164,17 @@ public sealed class PrintLogStore
                     long currentSize = new FileInfo(_filePath).Length;
                     if (currentSize + Encoding.UTF8.GetByteCount(line) > _maxFileBytes)
                     {
-                        string rotated = RotatedFilePath;
-                        if (File.Exists(rotated))
-                        {
-                            File.Delete(rotated);
-                        }
-
-                        File.Move(_filePath, rotated);
+                        File.Move(_filePath, RotatedFilePath, overwrite: true);
                     }
                 }
 
                 File.AppendAllText(_filePath, line, Encoding.UTF8);
-            }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-            {
-                // Logging must never break printing.
-            }
+                if (keepZpl) KeepJob(entry.Sha256, job);
+            });
+        }
+        catch (Exception ex) when (LocalStoreFile.IsReadError(ex))
+        {
+            return entry with { WriteError = ex.Message };
         }
 
         return entry;
@@ -288,10 +280,17 @@ public sealed class PrintLogStore
     public IReadOnlyList<PrintLogEntry> ReadEntries()
     {
         var entries = new List<PrintLogEntry>();
-        lock (_gate)
+        try
         {
-            ReadFile(RotatedFilePath, entries);
-            ReadFile(_filePath, entries);
+            LocalStoreFile.WithLock(_filePath, () =>
+            {
+                ReadFile(RotatedFilePath, entries);
+                ReadFile(_filePath, entries);
+            });
+        }
+        catch (Exception ex) when (LocalStoreFile.IsReadError(ex))
+        {
+            return [];
         }
 
         entries.Reverse();
