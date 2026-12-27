@@ -1,4 +1,4 @@
-using System;
+using BinaryKits.Zpl.Viewer;
 using System.Collections.Generic;
 
 namespace BinaryKits.Zpl.Label.Elements
@@ -13,6 +13,9 @@ namespace BinaryKits.Zpl.Label.Elements
         private string _extension { get; set; }
         public int MagnificationFactorX { get; private set; }
         public int MagnificationFactorY { get; private set; }
+        internal StoredGrfGraphic SnapshotGrf { get; }
+        internal byte[] SnapshotImageBytes { get; }
+        internal bool SnapshotCaptured { get; }
 
         public ZplRecallGraphic(
             int positionX,
@@ -25,17 +28,31 @@ namespace BinaryKits.Zpl.Label.Elements
             bool useDefaultPosition = true)
             : base(positionX, positionY, bottomToTop, useDefaultPosition)
         {
-            if (imageName.Length > 8)
-            {
-                new ArgumentException("Maximum length of 8 characters exceeded", nameof(imageName));
-            }
-
             _extension = "GRF";
 
             StorageDevice = storageDevice;
             ImageName = imageName;
             MagnificationFactorX = magnificationFactorX;
             MagnificationFactorY = magnificationFactorY;
+        }
+
+        internal ZplRecallGraphic(
+            int positionX,
+            int positionY,
+            char storageDevice,
+            string imageName,
+            int magnificationFactorX,
+            int magnificationFactorY,
+            bool bottomToTop,
+            bool useDefaultPosition,
+            StoredGrfGraphic snapshotGrf,
+            byte[] snapshotImageBytes,
+            bool snapshotCaptured)
+            : this(positionX, positionY, storageDevice, imageName, magnificationFactorX, magnificationFactorY, bottomToTop, useDefaultPosition)
+        {
+            SnapshotGrf = snapshotGrf;
+            SnapshotImageBytes = snapshotImageBytes;
+            SnapshotCaptured = snapshotCaptured;
         }
 
         ///<inheritdoc/>

@@ -1,3 +1,4 @@
+using System;
 using BinaryKits.Zpl.Label;
 using BinaryKits.Zpl.Label.Elements;
 
@@ -17,7 +18,7 @@ namespace BinaryKits.Zpl.Viewer.CommandAnalyzers
         ///<inheritdoc/>
         public bool CanAnalyze(string zplLine)
         {
-            return zplLine.StartsWith(this.PrinterCommandPrefix);
+            return zplLine.StartsWith(this.PrinterCommandPrefix, StringComparison.Ordinal);
         }
 
         ///<inheritdoc/>

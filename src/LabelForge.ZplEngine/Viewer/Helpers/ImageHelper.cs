@@ -1,33 +1,64 @@
 ﻿using BinaryKits.Zpl.Label.Helpers;
 
+using System;
 using System.Text.RegularExpressions;
 
 namespace BinaryKits.Zpl.Viewer.Helpers
 {
     internal static class ImageHelper
     {
-        private static readonly Regex hexDataRegex = new("^[0-9A-Fa-f]+$", RegexOptions.Compiled);
         private static readonly Regex z64DataRegex = new(":(Z64):(\\S+):([0-9a-fA-F]+)", RegexOptions.Compiled);
         private static readonly Regex b64DataRegex = new(":(B64):(\\S+):([0-9a-fA-F]+)", RegexOptions.Compiled);
 
         public static byte[] GetImageBytes(string dataHex, int bytesPerRow)
         {
-            if (z64DataRegex.IsMatch(dataHex))
+            return GetImageBytes(dataHex.AsSpan(), bytesPerRow);
+        }
+
+        public static byte[] GetImageBytes(ReadOnlySpan<char> dataHex, int bytesPerRow, int expectedTotalBytes = 0)
+        {
+            if (dataHex.Contains(":Z64:".AsSpan(), StringComparison.Ordinal))
             {
-                return ZebraZ64CompressionHelper.Uncompress(dataHex);
+                string raw = dataHex.ToString();
+                if (z64DataRegex.IsMatch(raw))
+                {
+                    return ZebraZ64CompressionHelper.Uncompress(raw);
+                }
             }
 
-            if (b64DataRegex.IsMatch(dataHex))
+            if (dataHex.Contains(":B64:".AsSpan(), StringComparison.Ordinal))
             {
-                return ZebraB64CompressionHelper.Uncompress(dataHex);
+                string raw = dataHex.ToString();
+                if (b64DataRegex.IsMatch(raw))
+                {
+                    return ZebraB64CompressionHelper.Uncompress(raw);
+                }
             }
 
-            if (hexDataRegex.IsMatch(dataHex))
+            if (IsPureHex(dataHex))
             {
-                return dataHex.ToBytesFromHex();
+                return Convert.FromHexString(dataHex);
             }
 
-            return ZebraACSCompressionHelper.Uncompress(dataHex, bytesPerRow).ToBytesFromHex();
+            return ZebraACSCompressionHelper.UncompressToBytes(dataHex, bytesPerRow, expectedTotalBytes);
+        }
+
+        private static bool IsPureHex(ReadOnlySpan<char> span)
+        {
+            if (span.IsEmpty)
+            {
+                return false;
+            }
+
+            for (int i = 0; i < span.Length; i++)
+            {
+                if (!char.IsAsciiHexDigit(span[i]))
+                {
+                    return false;
+                }
+            }
+
+            return true;
         }
     }
 }

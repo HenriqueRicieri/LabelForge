@@ -4,19 +4,17 @@ using BinaryKits.Zpl.Viewer.Models;
 
 using System;
 using System.Collections.Generic;
-using System.Linq;
 using System.Text;
-using System.Text.RegularExpressions;
 
 namespace BinaryKits.Zpl.Viewer
 {
     public class ZplAnalyzer : IZplAnalyzer
     {
-        private static readonly Regex verticalWhitespaceRegex = new(@"[\n\v\f\r]", RegexOptions.Compiled);
-
         private readonly VirtualPrinter virtualPrinter;
         private readonly IPrinterStorage printerStorage;
         private readonly IFormatMerger formatMerger;
+        private readonly ScalableBitmappedFontZplCommandAnalyzer scalableFontAnalyzer;
+        private readonly Dictionary<int, IZplCommandAnalyzer> analyzersByPrefix;
         private readonly string labelStartCommand = "^XA";
         private readonly string labelEndCommand = "^XZ";
 
@@ -25,16 +23,11 @@ namespace BinaryKits.Zpl.Viewer
             this.printerStorage = printerStorage;
             this.formatMerger = formatMerger ?? new FormatMerger();
             this.virtualPrinter = new VirtualPrinter();
-        }
-
-        public AnalyzeInfo Analyze(string zplData)
-        {
-            string[] zplCommands = SplitZplCommands(zplData);
-            List<string> unknownCommands = [];
-            List<string> errors = [];
 
             FieldDataZplCommandAnalyzer fieldDataAnalyzer = new(this.virtualPrinter);
-            List<IZplCommandAnalyzer> elementAnalyzers = [
+            this.scalableFontAnalyzer = new ScalableBitmappedFontZplCommandAnalyzer(this.virtualPrinter);
+
+            ZplCommandAnalyzerBase[] analyzers = [
                 fieldDataAnalyzer,
                 new AztecBarcodeZplCommandAnalyzer(this.virtualPrinter),
                 new BarCodeFieldDefaultZplCommandAnalyzer(this.virtualPrinter),
@@ -82,15 +75,49 @@ namespace BinaryKits.Zpl.Viewer
                 new UpcExtensionBarcodeZplCommandAnalyzer(this.virtualPrinter),
                 new PDF417ZplCommandAnalyzer(this.virtualPrinter),
                 new RecallFormatCommandAnalyzer(this.virtualPrinter),
-                new RecallGraphicZplCommandAnalyzer(this.virtualPrinter),
-                new ScalableBitmappedFontZplCommandAnalyzer(this.virtualPrinter),
+                new RecallGraphicZplCommandAnalyzer(this.virtualPrinter, this.printerStorage),
                 new AnsiCodabarBarcodeZplCommandAnalyzer(this.virtualPrinter),
             ];
 
-            List<LabelInfo> labelInfos = [];
+            this.analyzersByPrefix = new Dictionary<int, IZplCommandAnalyzer>(analyzers.Length);
+            for (int i = 0; i < analyzers.Length; i++)
+            {
+                ZplCommandAnalyzerBase analyzer = analyzers[i];
+                this.analyzersByPrefix[PackPrefix(analyzer.PrinterCommandPrefix)] = analyzer;
+            }
+        }
 
+        private static int PackPrefix(string prefix) =>
+            (prefix[0] << 16) | (prefix[1] << 8) | prefix[2];
+
+        private IZplCommandAnalyzer FindAnalyzer(string command)
+        {
+            if (command.Length >= 2 && command[0] == '^' && command[1] == 'A')
+            {
+                return this.scalableFontAnalyzer;
+            }
+
+            if (command.Length >= 3)
+            {
+                int key = (command[0] << 16) | (command[1] << 8) | command[2];
+                if (this.analyzersByPrefix.TryGetValue(key, out IZplCommandAnalyzer analyzer))
+                {
+                    return analyzer;
+                }
+            }
+
+            return null;
+        }
+
+        public AnalyzeInfo Analyze(string zplData)
+        {
+            List<string> zplCommands = SplitZplCommands(zplData);
+            List<string> unknownCommands = [];
+            List<string> errors = [];
+            List<LabelInfo> labelInfos = [];
             List<ZplElementBase> elements = [];
-            for (int i = 0; i < zplCommands.Length; i++)
+
+            for (int i = 0; i < zplCommands.Count; i++)
             {
                 string currentCommand = zplCommands[i];
 
@@ -118,9 +145,8 @@ namespace BinaryKits.Zpl.Viewer
                     continue;
                 }
 
-                IEnumerable<IZplCommandAnalyzer> validAnalyzers = elementAnalyzers.Where(o => o.CanAnalyze(currentCommand));
-
-                if (!validAnalyzers.Any())
+                IZplCommandAnalyzer analyzer = this.FindAnalyzer(currentCommand);
+                if (analyzer == null)
                 {
                     unknownCommands.Add(currentCommand);
                     continue;
@@ -128,7 +154,11 @@ namespace BinaryKits.Zpl.Viewer
 
                 try
                 {
-                    elements.AddRange(validAnalyzers.Select(analyzer => analyzer.Analyze(currentCommand)).Where(o => o != null));
+                    ZplElementBase analyzed = analyzer.Analyze(currentCommand);
+                    if (analyzed != null)
+                    {
+                        elements.Add(analyzed);
+                    }
                 }
                 catch (Exception exception)
                 {
@@ -160,82 +190,188 @@ namespace BinaryKits.Zpl.Viewer
                    trimmed.Slice(0, boundary.Length).Equals(boundary.AsSpan(), StringComparison.OrdinalIgnoreCase);
         }
 
-        private static bool IsControlCommandStart(string text, int index) =>
-            index + 2 < text.Length &&
-            char.IsAsciiLetter(text[index + 1]) &&
-            char.IsAsciiLetter(text[index + 2]);
+        private static bool IsVerticalWhitespace(char c) =>
+            c is '\n' or '\r' or '\v' or '\f';
 
-        private static bool IsInFieldData(StringBuilder buffer, char caret) =>
-            buffer.Length >= 3 &&
-            buffer[0] == caret &&
-            (buffer[1] == 'F' || buffer[1] == 'f') &&
-            (buffer[2] == 'D' || buffer[2] == 'd');
+        private static bool IsControlCommandStart(string text, int index)
+        {
+            int next = index + 1;
+            while (next < text.Length && IsVerticalWhitespace(text[next]))
+            {
+                next++;
+            }
 
-        private static string[] SplitZplCommands(string zplData)
+            if (next >= text.Length || !char.IsAsciiLetter(text[next]))
+            {
+                return false;
+            }
+
+            next++;
+            while (next < text.Length && IsVerticalWhitespace(text[next]))
+            {
+                next++;
+            }
+
+            return next < text.Length && char.IsAsciiLetter(text[next]);
+        }
+
+        private static List<string> SplitZplCommands(string zplData)
         {
             if (string.IsNullOrWhiteSpace(zplData))
             {
                 return [];
             }
 
-            string cleanZpl = verticalWhitespaceRegex.Replace(zplData, string.Empty);
             char caret = '^';
             char tilde = '~';
             List<string> results = new(200);
-            StringBuilder buffer = new(2000);
-            for (int i = 0; i < cleanZpl.Length; i++)
+            StringBuilder slowBuffer = null;
+            bool usingSlowBuffer = false;
+            int tokenStart = -1;
+            int tokenEnd = -1;
+            int tokenLen = 0;
+            char first0 = '\0';
+            char first1 = '\0';
+            char first2 = '\0';
+            bool sawSkippedWhitespaceInToken = false;
+
+            void ResetToken()
             {
-                char c = cleanZpl[i];
-                bool startsCommand = c == caret ||
-                    (c == tilde && !IsInFieldData(buffer, caret) && IsControlCommandStart(cleanZpl, i));
-                if (startsCommand)
+                usingSlowBuffer = false;
+                slowBuffer?.Clear();
+                tokenStart = -1;
+                tokenEnd = -1;
+                tokenLen = 0;
+                first0 = '\0';
+                first1 = '\0';
+                first2 = '\0';
+                sawSkippedWhitespaceInToken = false;
+            }
+
+            string FinishToken()
+            {
+                if (tokenLen == 0)
                 {
-                    string command = buffer.ToString();
-                    buffer.Clear();
-
-                    // all commands have at least 3 chars, even ^A because of required font parameter
-                    if (command.Length > 2 && (command[0] == caret || command[0] == tilde))
-                    {
-                        PatchCommand(ref command, caret, tilde);
-
-                        string commandLetters = command.Substring(1, 2).ToUpper();
-
-                        if (commandLetters == "CT")
-                        {
-                            tilde = command.Length > 3 ? command[3] : c;
-                        }
-                        else if (commandLetters == "CC")
-                        {
-                            caret = command.Length > 3 ? command[3] : c;
-                        }
-                        else if (!ignoredCommands.Contains(commandLetters))
-                        {
-                            results.Add(command);
-                        }
-                    }
-                    // likely invalid command
-                    else if (command.Trim().Length > 0 && (command[0] == caret || command[0] == tilde))
-                    {
-                        string trimmed = command.Trim();
-                        if (trimmed.Length > 1)
-                        {
-                            results.Add(trimmed);
-                        }
-                    }
-                    // no else case, multiple ^ or ~ in a row or preamble text before the first command are ignored
+                    ResetToken();
+                    return string.Empty;
                 }
 
-                buffer.Append(c);
+                string token = usingSlowBuffer
+                    ? slowBuffer.ToString()
+                    : zplData.Substring(tokenStart, tokenEnd - tokenStart);
+                ResetToken();
+                return token;
             }
 
-            string lastCommand = buffer.ToString();
-            if (lastCommand.Length > 0 && (lastCommand[0] == caret || lastCommand[0] == tilde))
+            void AppendChar(int index, char c)
             {
-                PatchCommand(ref lastCommand, caret, tilde);
-                results.Add(lastCommand);
+                if (tokenLen == 0)
+                {
+                    first0 = c;
+                    tokenStart = index;
+                    tokenEnd = index + 1;
+                    tokenLen = 1;
+                    return;
+                }
+
+                if (tokenLen == 1) first1 = c;
+                else if (tokenLen == 2) first2 = c;
+
+                if (!usingSlowBuffer && sawSkippedWhitespaceInToken)
+                {
+                    slowBuffer ??= new StringBuilder(Math.Min(zplData.Length - tokenStart, 2000));
+                    slowBuffer.Append(zplData, tokenStart, tokenEnd - tokenStart);
+                    usingSlowBuffer = true;
+                }
+
+                if (usingSlowBuffer)
+                {
+                    slowBuffer.Append(c);
+                }
+                else
+                {
+                    tokenEnd = index + 1;
+                }
+
+                tokenLen++;
             }
 
-            return results.ToArray();
+            for (int i = 0; i < zplData.Length; i++)
+            {
+                char c = zplData[i];
+                if (IsVerticalWhitespace(c))
+                {
+                    if (tokenLen > 0)
+                    {
+                        sawSkippedWhitespaceInToken = true;
+                    }
+
+                    continue;
+                }
+
+                bool inFieldData = tokenLen >= 3 &&
+                                   first0 == caret &&
+                                   (first1 == 'F' || first1 == 'f') &&
+                                   (first2 == 'D' || first2 == 'd');
+                bool startsCommand = c == caret ||
+                                     (c == tilde && !inFieldData && IsControlCommandStart(zplData, i));
+                if (startsCommand)
+                {
+                    if (tokenLen > 0)
+                    {
+                        string command = FinishToken();
+
+                        // all commands have at least 3 chars, even ^A because of required font parameter
+                        if (command.Length > 2 && (command[0] == caret || command[0] == tilde))
+                        {
+                            PatchCommand(ref command, caret, tilde);
+
+                            char l1 = char.ToUpperInvariant(command[1]);
+                            char l2 = char.ToUpperInvariant(command[2]);
+
+                            if (l1 == 'C' && l2 == 'T')
+                            {
+                                tilde = command.Length > 3 ? command[3] : c;
+                            }
+                            else if (l1 == 'C' && l2 == 'C')
+                            {
+                                caret = command.Length > 3 ? command[3] : c;
+                            }
+                            else if (ignoredCommands.Count == 0 || !ignoredCommands.Contains(command.Substring(1, 2)))
+                            {
+                                results.Add(command);
+                            }
+                        }
+                        // likely invalid command
+                        else if (command.Trim().Length > 0 && (command[0] == caret || command[0] == tilde))
+                        {
+                            string trimmed = command.Trim();
+                            if (trimmed.Length > 1)
+                            {
+                                results.Add(trimmed);
+                            }
+                        }
+                    }
+                    else
+                    {
+                        ResetToken();
+                    }
+                }
+
+                AppendChar(i, c);
+            }
+
+            if (tokenLen > 0)
+            {
+                string lastCommand = FinishToken();
+                if (lastCommand.Length > 0 && (lastCommand[0] == caret || lastCommand[0] == tilde))
+                {
+                    PatchCommand(ref lastCommand, caret, tilde);
+                    results.Add(lastCommand);
+                }
+            }
+
+            return results;
         }
 
         private static void PatchCommand(ref string command, char caret, char tilde)

@@ -55,19 +55,20 @@ namespace BinaryKits.Zpl.Viewer.ElementDrawers
                 int narrow = barcode.ModuleWidth;
                 int wide = (int)Math.Floor(barcode.WideBarToNarrowBarWidthRatio * narrow);
                 result = AdjustWidths(result, wide, narrow);
-                using SKBitmap resizedImage = BoolArrayToSKBitmap(result, barcode.Height);
-                using SKData encodedPng = resizedImage.Encode(SKEncodedImageFormat.Png, 100);
-                this.DrawBarcode(encodedPng.ToArray(), x, y, resizedImage.Width, resizedImage.Height, barcode.FieldOrigin != null, barcode.FieldOrientation);
+                int drawWidth = result.Length;
+                int drawHeight = barcode.Height;
+                using SKImage image = BoolArrayToSKImage(result);
+                this.DrawBarcode(image, x, y, drawWidth, drawHeight, barcode.FieldOrigin != null, barcode.FieldOrientation);
 
                 if (barcode.PrintInterpretationLine)
                 {
                     float labelFontSize = Math.Min(barcode.ModuleWidth * 10f, 100f);
                     SKTypeface labelTypeFace = options.FontManager.FontLoader("A");
                     using SKFont labelFont = new(labelTypeFace, labelFontSize);
-                    this.DrawInterpretationLine(content, labelFont, x, y, resizedImage.Width, resizedImage.Height, barcode.FieldOrigin != null, barcode.FieldOrientation, barcode.PrintInterpretationLineAboveCode, options);
+                    this.DrawInterpretationLine(content, labelFont, x, y, drawWidth, drawHeight, barcode.FieldOrigin != null, barcode.FieldOrientation, barcode.PrintInterpretationLineAboveCode, options);
                 }
 
-                return this.CalculateNextDefaultPosition(x, y, resizedImage.Width, resizedImage.Height, barcode.FieldOrigin != null, barcode.FieldOrientation, currentPosition);
+                return this.CalculateNextDefaultPosition(x, y, drawWidth, drawHeight, barcode.FieldOrigin != null, barcode.FieldOrientation, currentPosition);
             }
 
             return currentPosition;

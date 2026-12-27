@@ -1,19 +1,34 @@
 using BinaryKits.Zpl.Label;
 
-using System.Collections.Generic;
-using System.Globalization;
+using System;
+using System.Buffers;
 using System.Text;
-using System.Text.RegularExpressions;
 
 namespace BinaryKits.Zpl.Viewer.Helpers
 {
     public static class StringHelper
     {
-        private static readonly Regex hexDigits = new(@"^[0-9A-Fa-f]{2}$", RegexOptions.Compiled);
+        private static readonly Encoding Utf8Encoding = Encoding.UTF8;
+        private static readonly Encoding Utf16BeEncoding = Encoding.BigEndianUnicode;
+        private static readonly Encoding Utf16LeEncoding = Encoding.Unicode;
+        private static readonly Encoding Cp850Encoding;
+        private static readonly Encoding Cp1250Encoding;
+        private static readonly Encoding Cp1251Encoding;
+        private static readonly Encoding Cp1252Encoding;
+        private static readonly Encoding Cp1253Encoding;
+        private static readonly Encoding Cp1254Encoding;
+        private static readonly Encoding Cp1255Encoding;
 
         static StringHelper()
         {
             Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
+            Cp850Encoding = Encoding.GetEncoding(850);
+            Cp1250Encoding = Encoding.GetEncoding(1250);
+            Cp1251Encoding = Encoding.GetEncoding(1251);
+            Cp1252Encoding = Encoding.GetEncoding(1252);
+            Cp1253Encoding = Encoding.GetEncoding(1253);
+            Cp1254Encoding = Encoding.GetEncoding(1254);
+            Cp1255Encoding = Encoding.GetEncoding(1255);
         }
 
         /// <summary>
@@ -25,42 +40,122 @@ namespace BinaryKits.Zpl.Viewer.Helpers
         /// <returns>Text with hex escapes replaced with their char equivalents.</returns>
         public static string ReplaceHexEscapes(this string text, char hexIndicator, InternationalFont internationalFont)
         {
-            Encoding charset = GetCharset(internationalFont);
-            List<byte> bytes = [];
-            for (int i = 0; i < text.Length; i++)
+            if (string.IsNullOrEmpty(text))
             {
-                char c = text[i];
-                if (c == hexIndicator && i + 2 < text.Length)
+                return text;
+            }
+
+            int firstIndicator = text.IndexOf(hexIndicator);
+            if (firstIndicator < 0)
+            {
+                return text;
+            }
+
+            int firstEscape = -1;
+            for (int i = firstIndicator; i + 2 < text.Length; i++)
+            {
+                if (text[i] == hexIndicator && TryParseHexByte(text[i + 1], text[i + 2], out _))
                 {
-                    string digits = text.Substring(i + 1, 2);
-                    if (hexDigits.IsMatch(digits))
+                    firstEscape = i;
+                    break;
+                }
+            }
+
+            if (firstEscape < 0)
+            {
+                return text;
+            }
+
+            Encoding charset = GetCharset(internationalFont);
+            int maxBytes = charset.GetMaxByteCount(text.Length);
+            byte[] rented = null;
+            Span<byte> buffer = maxBytes <= 256
+                ? stackalloc byte[256]
+                : (rented = ArrayPool<byte>.Shared.Rent(maxBytes));
+
+            try
+            {
+                int written = 0;
+                if (firstEscape > 0)
+                {
+                    written += charset.GetBytes(text.AsSpan(0, firstEscape), buffer.Slice(written));
+                }
+
+                int runStart = -1;
+                for (int i = firstEscape; i < text.Length; i++)
+                {
+                    char c = text[i];
+                    if (c == hexIndicator && i + 2 < text.Length && TryParseHexByte(text[i + 1], text[i + 2], out byte value))
                     {
-                        bytes.Add(byte.Parse(digits, NumberStyles.HexNumber));
+                        if (runStart >= 0)
+                        {
+                            written += charset.GetBytes(text.AsSpan(runStart, i - runStart), buffer.Slice(written));
+                            runStart = -1;
+                        }
+
+                        buffer[written++] = value;
                         i += 2;
                         continue;
                     }
+
+                    if (runStart < 0)
+                    {
+                        runStart = i;
+                    }
                 }
 
-                bytes.AddRange(charset.GetBytes(c.ToString()));
+                if (runStart >= 0)
+                {
+                    written += charset.GetBytes(text.AsSpan(runStart), buffer.Slice(written));
+                }
+
+                return charset.GetString(buffer.Slice(0, written));
+            }
+            finally
+            {
+                if (rented != null)
+                {
+                    ArrayPool<byte>.Shared.Return(rented);
+                }
+            }
+        }
+
+        private static bool TryParseHexByte(char high, char low, out byte value)
+        {
+            int hi = HexValue(high);
+            int lo = HexValue(low);
+            if ((hi | lo) < 0)
+            {
+                value = 0;
+                return false;
             }
 
-            return charset.GetString(bytes.ToArray());
+            value = (byte)((hi << 4) | lo);
+            return true;
+        }
+
+        private static int HexValue(char c)
+        {
+            if (c >= '0' && c <= '9') return c - '0';
+            if (c >= 'A' && c <= 'F') return c - 'A' + 10;
+            if (c >= 'a' && c <= 'f') return c - 'a' + 10;
+            return -1;
         }
 
         private static Encoding GetCharset(InternationalFont internationalFont)
         {
             return internationalFont switch
             {
-                InternationalFont.UTF8 => Encoding.UTF8,
-                InternationalFont.UTF16_BE => Encoding.BigEndianUnicode,
-                InternationalFont.UTF16_LE => Encoding.Unicode,
-                InternationalFont.ZCP1250 => Encoding.GetEncoding(1250),
-                InternationalFont.ZCP1251 => Encoding.GetEncoding(1251),
-                InternationalFont.ZCP1252 => Encoding.GetEncoding(1252),
-                InternationalFont.ZCP1253 => Encoding.GetEncoding(1253),
-                InternationalFont.ZCP1254 => Encoding.GetEncoding(1254),
-                InternationalFont.ZCP1255 => Encoding.GetEncoding(1255),
-                _ => Encoding.GetEncoding(850),
+                InternationalFont.UTF8 => Utf8Encoding,
+                InternationalFont.UTF16_BE => Utf16BeEncoding,
+                InternationalFont.UTF16_LE => Utf16LeEncoding,
+                InternationalFont.ZCP1250 => Cp1250Encoding,
+                InternationalFont.ZCP1251 => Cp1251Encoding,
+                InternationalFont.ZCP1252 => Cp1252Encoding,
+                InternationalFont.ZCP1253 => Cp1253Encoding,
+                InternationalFont.ZCP1254 => Cp1254Encoding,
+                InternationalFont.ZCP1255 => Cp1255Encoding,
+                _ => Cp850Encoding,
             };
         }
     }

@@ -1,4 +1,5 @@
-﻿using BinaryKits.Zpl.Label.Elements;
+﻿using System;
+using BinaryKits.Zpl.Label.Elements;
 
 namespace BinaryKits.Zpl.Viewer.CommandAnalyzers
 {
@@ -10,10 +11,10 @@ namespace BinaryKits.Zpl.Viewer.CommandAnalyzers
         public override ZplElementBase Analyze(string zplCommand)
         {
             char indicator = '_';
-            string[] zplDataParts = this.SplitCommand(zplCommand);
-            if (zplDataParts.Length > 0 && zplDataParts[0].Length > 0)
+            ReadOnlySpan<char> trimmed = zplCommand.AsSpan(this.PrinterCommandPrefix.Length).Trim();
+            if (trimmed.Length > 0 && trimmed[0] != ',')
             {
-                indicator = zplDataParts[0][0];
+                indicator = trimmed[0];
             }
 
             this.VirtualPrinter.SetNextElementFieldHexadecimalIndicator(indicator);

@@ -1,5 +1,5 @@
 ﻿using System;
-using System.Linq;
+using System.Buffers;
 using System.Text;
 
 namespace BinaryKits.Zpl.Label.Helpers
@@ -18,15 +18,53 @@ namespace BinaryKits.Zpl.Label.Helpers
 
         public static byte[] HexToBytes(string hex)
         {
-            if (hex.IndexOfAny(new[] { '\r', '\n' }) != -1)
+            ReadOnlySpan<char> span = hex.AsSpan();
+            int firstCrLf = span.IndexOfAny('\r', '\n');
+            if (firstCrLf < 0)
             {
-                hex = hex.Replace("\n", string.Empty);
-                hex = hex.Replace("\r", string.Empty);
-            }
-            //Not Available on .NET standard and has much greater performance due to Vectorization. 
 #if NET5_0_OR_GREATER
-           return Convert.FromHexString(hex);
+                return Convert.FromHexString(span);
 #else
+                return DecodeHexFallback(span);
+#endif
+            }
+
+            char[] rented = null;
+            Span<char> clean = span.Length <= 256
+                ? stackalloc char[256]
+                : (rented = ArrayPool<char>.Shared.Rent(span.Length));
+
+            try
+            {
+                span.Slice(0, firstCrLf).CopyTo(clean);
+                int written = firstCrLf;
+                for (int i = firstCrLf + 1; i < span.Length; i++)
+                {
+                    char c = span[i];
+                    if (c != '\r' && c != '\n')
+                    {
+                        clean[written++] = c;
+                    }
+                }
+
+#if NET5_0_OR_GREATER
+                return Convert.FromHexString(clean.Slice(0, written));
+#else
+                return DecodeHexFallback(clean.Slice(0, written));
+#endif
+            }
+            finally
+            {
+                if (rented != null)
+                {
+                    ArrayPool<char>.Shared.Return(rented);
+                }
+            }
+        }
+
+#if !NET5_0_OR_GREATER
+        private static byte[] DecodeHexFallback(ReadOnlySpan<char> hex)
+        {
             if (hex.Length % 2 == 1)
             {
                 throw new Exception("The binary key cannot have an odd number of digits");
@@ -39,8 +77,8 @@ namespace BinaryKits.Zpl.Label.Helpers
             }
 
             return array;
-#endif
         }
+#endif
 
         public static string BytesToHex(byte[] bytes)
         {

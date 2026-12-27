@@ -244,7 +244,7 @@ namespace BinaryKits.Zpl.Viewer.ElementDrawers
             while (words.Count != 0)
             {
                 string word = words.Pop();
-                if (word.Contains(@"\&"))
+                if (word.Contains(@"\&", StringComparison.Ordinal))
                 {
                     string[] subwords = word.Split([@"\&"], 2, StringSplitOptions.None);
                     word = subwords[0];
@@ -254,7 +254,7 @@ namespace BinaryKits.Zpl.Viewer.ElementDrawers
                     {
                         line.Append(word);
                         lines.Add((line.ToString(), true));
-                        line = new StringBuilder();
+                        line.Clear();
                         width = 0;
                     }
                     else
@@ -264,8 +264,8 @@ namespace BinaryKits.Zpl.Viewer.ElementDrawers
                             lines.Add((line.ToString().Trim(), false));
                         }
 
-                        lines.Add((word.ToString(), true));
-                        line = new StringBuilder();
+                        lines.Add((word, true));
+                        line.Clear();
                         width = 0;
                     }
                 }
@@ -274,7 +274,7 @@ namespace BinaryKits.Zpl.Viewer.ElementDrawers
                     float wordWidth = font.MeasureText(word);
                     if (width + wordWidth <= maxWidth)
                     {
-                        line.Append(word + " ");
+                        line.Append(word).Append(' ');
                         width += wordWidth + spaceWidth;
                     }
                     else
@@ -284,7 +284,8 @@ namespace BinaryKits.Zpl.Viewer.ElementDrawers
                             lines.Add((line.ToString().Trim(), false));
                         }
 
-                        line = new StringBuilder(word + " ");
+                        line.Clear();
+                        line.Append(word).Append(' ');
                         width = wordWidth + spaceWidth;
                     }
                 }

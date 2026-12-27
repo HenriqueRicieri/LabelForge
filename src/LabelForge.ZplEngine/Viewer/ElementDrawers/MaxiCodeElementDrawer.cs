@@ -43,9 +43,8 @@ namespace BinaryKits.Zpl.Viewer.ElementDrawers
 
                 bool[] data = MaxiCodeSymbology.Encode(content, maxiCode.Mode);
 
-                SKBitmap image = DrawMaxiCode(data, printDensityDpmm);
-                byte[] png = image.Encode(SKEncodedImageFormat.Png, 100).ToArray();
-                this.DrawBarcode(png, x, y, image.Width, image.Height, maxiCode.FieldOrigin != null, maxiCode.FieldOrientation);
+                using SKBitmap image = DrawMaxiCode(data, printDensityDpmm);
+                this.DrawBarcode(image, x, y, image.Width, image.Height, maxiCode.FieldOrigin != null, maxiCode.FieldOrientation);
                 return this.CalculateNextDefaultPosition(x, y, image.Width, image.Height, maxiCode.FieldOrigin != null, maxiCode.FieldOrientation, currentPosition);
             }
 
@@ -154,8 +153,9 @@ namespace BinaryKits.Zpl.Viewer.ElementDrawers
             float R5 = 3.20f * dpmm;
             float R6 = 3.87f * dpmm;
 
-            using SKBitmap image = new((int)Math.Ceiling(L + X - gX), (int)Math.Ceiling(H + V - gV));
+            SKBitmap image = new((int)Math.Ceiling(L + X - gX), (int)Math.Ceiling(H + V - gV));
             using SKCanvas skCanvas = new(image);
+            skCanvas.Clear(SKColors.Transparent);
             using SKPaint skPaint = new()
             {
                 IsAntialias = false,
@@ -163,14 +163,13 @@ namespace BinaryKits.Zpl.Viewer.ElementDrawers
                 Style = SKPaintStyle.Fill,
             };
 
-            SKPath path = new();
-            IEnumerator dataEnum = data.GetEnumerator();
+            using SKPath path = new();
+            int dataIndex = 0;
             for (int j = 0; j < 33; j++)
             {
                 for (int i = 0; i < 30 - j % 2; i++)
                 {
-                    dataEnum.MoveNext();
-                    if ((bool)dataEnum.Current)
+                    if (data[dataIndex++])
                     {
                         path.MoveTo(i * W + j % 2 * xoff, j * Y + yoff);
                         foreach (SKPoint point in pattern)
@@ -204,7 +203,7 @@ namespace BinaryKits.Zpl.Viewer.ElementDrawers
             //return image.Resize(new SKSizeI(600, 579), SKFilterQuality.High); // 24dpmm
 
             // ISO
-            return image.Copy();
+            return image;
         }
 
     }
