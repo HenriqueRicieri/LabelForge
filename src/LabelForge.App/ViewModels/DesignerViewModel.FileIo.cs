@@ -190,6 +190,11 @@ public partial class DesignerViewModel
     private void OfferRecovery()
     {
         _pendingRecovery = _recovery.ClaimLatest();
+        if (_recovery.LastReadError is { Length: > 0 } readError)
+        {
+            Notify(Localizer.F("Recovery.ReadError", readError));
+        }
+
         if (_pendingRecovery is null)
         {
             return;
