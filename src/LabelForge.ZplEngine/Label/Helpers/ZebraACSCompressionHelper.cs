@@ -119,64 +119,264 @@ namespace BinaryKits.Zpl.Label.Helpers
         /// <returns></returns>
         public static string Uncompress(string compressedHexData, int bytesPerRow)
         {
-            var hexData = new StringBuilder();
+            var hexData = new StringBuilder(compressedHexData.Length);
             var chunkSize = bytesPerRow * 2;
             var lineIndex = 0;
             var totalCount = 0;
-
-            var reverseMapping = CompressionCountMapping.ToDictionary(o => o.Value, o => o.Key);
+            char[] repeatBuffer = null;
 
             foreach (var c in compressedHexData)
             {
-                if (c.Equals(':'))
+                if (c == ':')
                 {
-                    var appendRepeat = hexData.ToString().Substring(hexData.Length - (chunkSize + 1));
-                    hexData.Append(appendRepeat);
+                    int repeatLen = chunkSize + 1;
+                    int repeatStart = hexData.Length - repeatLen;
+                    if (repeatLen < 0 || repeatStart < 0)
+                    {
+                        throw new ArgumentOutOfRangeException(nameof(compressedHexData));
+                    }
+
+                    repeatBuffer ??= new char[repeatLen];
+                    hexData.CopyTo(repeatStart, repeatBuffer, 0, repeatLen);
+                    hexData.Append(repeatBuffer, 0, repeatLen);
                     continue;
                 }
 
-                if (c.Equals(','))
+                if (c == ',')
                 {
-                    var appendZero = new string('0', chunkSize - lineIndex);
-                    hexData.Append(appendZero);
-                    hexData.Append("\n");
+                    hexData.Append('0', chunkSize - lineIndex);
+                    hexData.Append('\n');
                     lineIndex = 0;
                     continue;
                 }
 
-                if (c.Equals('!'))
+                if (c == '!')
                 {
-                    var appendOne = new string('1', chunkSize - lineIndex);
-                    hexData.Append(appendOne);
-                    hexData.Append("\n");
+                    hexData.Append('1', chunkSize - lineIndex);
+                    hexData.Append('\n');
                     lineIndex = 0;
                     continue;
                 }
 
-                if (reverseMapping.TryGetValue(c, out var count))
+                if (TryGetRepeatCount(c, out var count))
                 {
                     totalCount += count;
                     continue;
                 }
 
-                if (totalCount == 0)
-                {
-                    totalCount = 1;
-                }
-
-                var append = new string(c, totalCount);
-                hexData.Append(append);
-                lineIndex += append.Length;
+                var repeat = totalCount == 0 ? 1 : totalCount;
+                hexData.Append(c, repeat);
+                lineIndex += repeat;
                 totalCount = 0;
 
                 if (lineIndex == chunkSize)
                 {
-                    hexData.Append("\n");
+                    hexData.Append('\n');
                     lineIndex = 0;
                 }
             }
 
             return hexData.ToString();
+        }
+
+        internal static byte[] UncompressToBytes(ReadOnlySpan<char> compressedHexData, int bytesPerRow, int expectedTotalBytes = 0)
+        {
+            if (compressedHexData.IsEmpty)
+            {
+                return Array.Empty<byte>();
+            }
+
+            if (bytesPerRow <= 0)
+            {
+                return Uncompress(compressedHexData.ToString(), bytesPerRow).ToBytesFromHex();
+            }
+
+            int chunkSize = bytesPerRow * 2;
+            const int maxInitialCapacity = 4 * 1024 * 1024;
+            int initialCapacity = expectedTotalBytes > 0
+                ? Math.Min(expectedTotalBytes, maxInitialCapacity)
+                : Math.Max(bytesPerRow * 4, 256);
+
+            byte[] buffer = new byte[initialCapacity];
+            int byteLen = 0;
+            bool hasHighNibble = false;
+            int highNibble = 0;
+            int lineIndex = 0;
+            int totalCount = 0;
+            bool lastRowHasNewline = false;
+
+            for (int i = 0; i < compressedHexData.Length; i++)
+            {
+                char c = compressedHexData[i];
+
+                if (c == ':')
+                {
+                    if (lineIndex != 0 || !lastRowHasNewline || hasHighNibble || byteLen < bytesPerRow)
+                    {
+                        return Uncompress(compressedHexData.ToString(), bytesPerRow).ToBytesFromHex();
+                    }
+
+                    EnsureCapacity(ref buffer, byteLen + bytesPerRow);
+                    Buffer.BlockCopy(buffer, byteLen - bytesPerRow, buffer, byteLen, bytesPerRow);
+                    byteLen += bytesPerRow;
+                    continue;
+                }
+
+                if (c == ',' || c == '!')
+                {
+                    int remaining = chunkSize - lineIndex;
+                    if (remaining < 0)
+                    {
+                        throw new ArgumentOutOfRangeException(nameof(compressedHexData));
+                    }
+
+                    int fillDigit = c == '!' ? 1 : 0;
+                    if (remaining > 0)
+                    {
+                        WriteNibbles(ref buffer, ref byteLen, ref hasHighNibble, ref highNibble, fillDigit, remaining);
+                    }
+
+                    lineIndex = 0;
+                    lastRowHasNewline = true;
+                    continue;
+                }
+
+                if (TryGetRepeatCount(c, out int count))
+                {
+                    totalCount += count;
+                    continue;
+                }
+
+                if (!TryGetHexValue(c, out int digit))
+                {
+                    return Uncompress(compressedHexData.ToString(), bytesPerRow).ToBytesFromHex();
+                }
+
+                int repeat = totalCount == 0 ? 1 : totalCount;
+                totalCount = 0;
+
+                WriteNibbles(ref buffer, ref byteLen, ref hasHighNibble, ref highNibble, digit, repeat);
+                lineIndex += repeat;
+
+                if (lineIndex == chunkSize)
+                {
+                    lineIndex = 0;
+                    lastRowHasNewline = true;
+                }
+                else
+                {
+                    lastRowHasNewline = false;
+                }
+            }
+
+            if (hasHighNibble)
+            {
+                throw new FormatException("The input is not a valid hex string as its length is not a multiple of 2.");
+            }
+
+            if (byteLen == 0)
+            {
+                return Array.Empty<byte>();
+            }
+
+            if (byteLen == buffer.Length)
+            {
+                return buffer;
+            }
+
+            byte[] result = new byte[byteLen];
+            Buffer.BlockCopy(buffer, 0, result, 0, byteLen);
+            return result;
+        }
+
+        private static bool TryGetRepeatCount(char c, out int count)
+        {
+            if (c >= 'G' && c <= 'Y')
+            {
+                count = c - 'G' + 1;
+                return true;
+            }
+
+            if (c >= 'g' && c <= 'z')
+            {
+                count = (c - 'g' + 1) * MinCompressionBlockCount;
+                return true;
+            }
+
+            count = 0;
+            return false;
+        }
+
+        private static bool TryGetHexValue(char c, out int value)
+        {
+            if (c >= '0' && c <= '9')
+            {
+                value = c - '0';
+                return true;
+            }
+
+            if (c >= 'A' && c <= 'F')
+            {
+                value = c - 'A' + 10;
+                return true;
+            }
+
+            if (c >= 'a' && c <= 'f')
+            {
+                value = c - 'a' + 10;
+                return true;
+            }
+
+            value = 0;
+            return false;
+        }
+
+        private static void WriteNibbles(
+            ref byte[] buffer,
+            ref int byteLen,
+            ref bool hasHighNibble,
+            ref int highNibble,
+            int digit,
+            int count)
+        {
+            int additionalBytes = (count + (hasHighNibble ? 1 : 0)) >> 1;
+            if (additionalBytes > 0)
+            {
+                EnsureCapacity(ref buffer, byteLen + additionalBytes);
+            }
+
+            if (hasHighNibble)
+            {
+                buffer[byteLen++] = (byte)((highNibble << 4) | digit);
+                hasHighNibble = false;
+                count--;
+            }
+
+            int fullBytes = count >> 1;
+            if (fullBytes > 0)
+            {
+                byte pair = (byte)((digit << 4) | digit);
+                buffer.AsSpan(byteLen, fullBytes).Fill(pair);
+                byteLen += fullBytes;
+            }
+
+            if ((count & 1) != 0)
+            {
+                highNibble = digit;
+                hasHighNibble = true;
+            }
+        }
+
+        private static void EnsureCapacity(ref byte[] buffer, int required)
+        {
+            if (required <= buffer.Length)
+            {
+                return;
+            }
+
+            int doubled = buffer.Length <= Array.MaxLength / 2 ? buffer.Length * 2 : Array.MaxLength;
+            int newSize = Math.Max(required, doubled);
+            Array.Resize(ref buffer, newSize);
         }
 
         public static string GetZebraCharCount(int charRepeatCount)

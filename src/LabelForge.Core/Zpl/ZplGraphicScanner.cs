@@ -1,4 +1,6 @@
+using System.Buffers;
 using System.Globalization;
+using System.Text;
 using System.Text.RegularExpressions;
 
 namespace LabelForge.Core.Zpl;
@@ -129,16 +131,21 @@ public static partial class ZplGraphicScanner
     /// pair of base64 characters and cutting there would corrupt the image. Whitespace
     /// still goes, which is what decoding the base64 needs anyway.
     /// </summary>
+    private static readonly SearchValues<char> CleanPayloadChars =
+        SearchValues.Create("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz,:!+=");
+
     public static string CompactGraphicData(string zpl)
     {
-        if (string.IsNullOrEmpty(zpl))
+        if (string.IsNullOrEmpty(zpl) ||
+            (!zpl.Contains("~DG", StringComparison.OrdinalIgnoreCase) &&
+             !zpl.Contains("^GF", StringComparison.OrdinalIgnoreCase)))
         {
             return zpl;
         }
 
-        var sb = new System.Text.StringBuilder(zpl.Length);
+        StringBuilder? sb = null;
         int copied = 0;
-        foreach (Match match in GraphicDataHeader().Matches(zpl))
+        foreach (ValueMatch match in GraphicDataHeader().EnumerateMatches(zpl))
         {
             int start = match.Index + match.Length;
             if (start < copied)
@@ -148,18 +155,19 @@ public static partial class ZplGraphicScanner
             }
 
             int end = start + PayloadLength(zpl, start);
-            string payload = zpl[start..end];
-            string compacted = Compact(payload);
-            if (string.Equals(compacted, payload, StringComparison.Ordinal))
+            ReadOnlySpan<char> payload = zpl.AsSpan(start, end - start);
+            if (!NeedsCompaction(payload))
             {
                 continue;
             }
 
-            sb.Append(zpl, copied, start - copied).Append(compacted);
+            sb ??= new StringBuilder(zpl.Length);
+            sb.Append(zpl, copied, start - copied);
+            AppendCompacted(sb, payload);
             copied = end;
         }
 
-        return copied == 0 ? zpl : sb.Append(zpl, copied, zpl.Length - copied).ToString();
+        return sb is null ? zpl : sb.Append(zpl, copied, zpl.Length - copied).ToString();
     }
 
     /// <summary>The header of either command that carries graphic data: ~DG's download
@@ -170,12 +178,46 @@ public static partial class ZplGraphicScanner
         RegexOptions.IgnoreCase)]
     private static partial Regex GraphicDataHeader();
 
+    private static bool NeedsCompaction(ReadOnlySpan<char> payload)
+    {
+        int firstOther = payload.IndexOfAnyExcept(CleanPayloadChars);
+        if (firstOther < 0)
+        {
+            return false;
+        }
+
+        bool base64 = payload.Contains(":B64:", StringComparison.OrdinalIgnoreCase)
+                      || payload.Contains(":Z64:", StringComparison.OrdinalIgnoreCase);
+
+        for (int i = firstOther; i < payload.Length; i++)
+        {
+            char c = payload[i];
+            if (char.IsWhiteSpace(c))
+            {
+                return true;
+            }
+
+            if (!base64 && c == '/' && i + 1 < payload.Length && payload[i + 1] == '/')
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     private static string Compact(string payload)
+    {
+        var sb = new StringBuilder(payload.Length);
+        AppendCompacted(sb, payload.AsSpan());
+        return sb.ToString();
+    }
+
+    private static void AppendCompacted(StringBuilder sb, ReadOnlySpan<char> payload)
     {
         bool base64 = payload.Contains(":B64:", StringComparison.OrdinalIgnoreCase)
                       || payload.Contains(":Z64:", StringComparison.OrdinalIgnoreCase);
 
-        var sb = new System.Text.StringBuilder(payload.Length);
         for (int i = 0; i < payload.Length; i++)
         {
             char c = payload[i];
@@ -196,8 +238,6 @@ public static partial class ZplGraphicScanner
 
             sb.Append(c);
         }
-
-        return sb.ToString();
     }
 
     /// <summary>Strips the device prefix and .GRF suffix so "R:LOGO.GRF", "E:LOGO.GRF"

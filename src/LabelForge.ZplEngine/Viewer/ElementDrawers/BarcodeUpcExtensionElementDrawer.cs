@@ -50,20 +50,21 @@ namespace BinaryKits.Zpl.Viewer.ElementDrawers
 
                 string interpretation = content;
 
-                bool[] data= UpcExtensionSymbology.Encode(content);
-                using SKBitmap resizedImage = BoolArrayToSKBitmap(data, barcode.Height, barcode.ModuleWidth);
-                byte[] png = resizedImage.Encode(SKEncodedImageFormat.Png, 100).ToArray();
-                this.DrawBarcode(png, x, y, resizedImage.Width, resizedImage.Height, barcode.FieldOrigin != null, barcode.FieldOrientation);
+                bool[] data = UpcExtensionSymbology.Encode(content);
+                int drawWidth = data.Length * barcode.ModuleWidth;
+                int drawHeight = barcode.Height;
+                using SKImage image = BoolArrayToSKImage(data);
+                this.DrawBarcode(image, x, y, drawWidth, drawHeight, barcode.FieldOrigin != null, barcode.FieldOrientation);
 
                 if (barcode.PrintInterpretationLine)
                 {
                     float labelFontSize = FontScale.GetBitmappedFontSize("A", Math.Min(barcode.ModuleWidth, 10), printDensityDpmm).Value;
                     SKTypeface labelTypeFace = options.FontManager.FontLoader("A");
-                    SKFont labelFont = new(labelTypeFace, labelFontSize);
-                    this.DrawInterpretationLine(interpretation, labelFont, x, y, resizedImage.Width, resizedImage.Height, barcode.FieldOrigin != null, barcode.FieldOrientation, barcode.PrintInterpretationLineAboveCode, options);
+                    using SKFont labelFont = new(labelTypeFace, labelFontSize);
+                    this.DrawInterpretationLine(interpretation, labelFont, x, y, drawWidth, drawHeight, barcode.FieldOrigin != null, barcode.FieldOrientation, barcode.PrintInterpretationLineAboveCode, options);
                 }
 
-                return this.CalculateNextDefaultPosition(x, y, resizedImage.Width, resizedImage.Height, barcode.FieldOrigin != null, barcode.FieldOrientation, currentPosition);
+                return this.CalculateNextDefaultPosition(x, y, drawWidth, drawHeight, barcode.FieldOrigin != null, barcode.FieldOrientation, currentPosition);
             }
 
             return currentPosition;

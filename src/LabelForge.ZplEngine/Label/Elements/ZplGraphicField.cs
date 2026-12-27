@@ -12,6 +12,7 @@ namespace BinaryKits.Zpl.Label.Elements
         public int GraphicFieldCount { get; private set; }
         public int BytesPerRow { get; private set; }
         public string Data { get; private set; }
+        internal byte[] RawGrfData { get; }
 
         public ZplGraphicField(
             int positionX,
@@ -30,6 +31,26 @@ namespace BinaryKits.Zpl.Label.Elements
             GraphicFieldCount = graphicFieldCount;
             BytesPerRow = bytesPerRow;
             Data = data;
+        }
+
+        internal ZplGraphicField(
+            int positionX,
+            int positionY,
+            int binaryByteCount,
+            int graphicFieldCount,
+            int bytesPerRow,
+            byte[] rawGrfData,
+            bool bottomToTop = false,
+            bool useDefaultPosition = false,
+            char compressionType = 'A')
+            : base(positionX, positionY, bottomToTop, useDefaultPosition)
+        {
+            CompressionType = compressionType;
+            BinaryByteCount = binaryByteCount;
+            GraphicFieldCount = graphicFieldCount;
+            BytesPerRow = bytesPerRow;
+            Data = string.Empty;
+            RawGrfData = rawGrfData;
         }
 
         /// <summary>

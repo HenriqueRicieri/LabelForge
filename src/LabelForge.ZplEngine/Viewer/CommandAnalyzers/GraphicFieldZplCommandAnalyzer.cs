@@ -1,7 +1,6 @@
 ﻿using BinaryKits.Zpl.Label.Elements;
-using BinaryKits.Zpl.Label.Helpers;
-using BinaryKits.Zpl.Label.ImageConverters;
 using BinaryKits.Zpl.Viewer.Helpers;
+using System;
 
 namespace BinaryKits.Zpl.Viewer.CommandAnalyzers
 {
@@ -12,7 +11,6 @@ namespace BinaryKits.Zpl.Viewer.CommandAnalyzers
         ///<inheritdoc/>
         public override ZplElementBase Analyze(string zplCommand)
         {
-            int tmpint;
             int binaryByteCount = 0;
             int graphicFieldCount = 0;
             int bytesPerRow = 0;
@@ -31,36 +29,45 @@ namespace BinaryKits.Zpl.Viewer.CommandAnalyzers
                 useDefaultPosition = this.VirtualPrinter.NextElementPosition.UseDefaultPosition;
             }
 
-            string[] zplDataParts = this.SplitCommand(zplCommand);
+            // Locate the fourth comma before splitting so we never split large graphic payloads on ','.
+            int indexOfFourthComma = this.IndexOfNthCharacter(zplCommand, 4, ',');
+            if (indexOfFourthComma < 0)
+            {
+                throw new FormatException("Invalid graphic field command.");
+            }
 
-            char compressionType = zplDataParts[0][0];
+            ReadOnlySpan<char> header = zplCommand.AsSpan(
+                this.PrinterCommandPrefix.Length,
+                indexOfFourthComma - this.PrinterCommandPrefix.Length);
 
-            if (zplDataParts.Length > 1 && int.TryParse(zplDataParts[1], out tmpint))
+            int part0End = header.IndexOf(',');
+            ReadOnlySpan<char> part0 = header.Slice(0, part0End).Trim();
+            char compressionType = part0.Length > 0 ? part0[0] : 'A';
+
+            ReadOnlySpan<char> rest = header.Slice(part0End + 1);
+            int part1End = rest.IndexOf(',');
+            if (int.TryParse(rest.Slice(0, part1End).Trim(), out int tmpint))
             {
                 binaryByteCount = tmpint;
             }
 
-            if (zplDataParts.Length > 2 && int.TryParse(zplDataParts[2], out tmpint))
+            rest = rest.Slice(part1End + 1);
+            int part2End = rest.IndexOf(',');
+            if (int.TryParse(rest.Slice(0, part2End).Trim(), out tmpint))
             {
                 graphicFieldCount = tmpint;
             }
 
-            if (zplDataParts.Length > 3 && int.TryParse(zplDataParts[3], out tmpint))
+            ReadOnlySpan<char> part3 = rest.Slice(part2End + 1).Trim();
+            if (int.TryParse(part3, out tmpint))
             {
                 bytesPerRow = tmpint;
             }
 
-            //fourth comma is the start of the image data
-            int indexOfFourthComma = this.IndexOfNthCharacter(zplCommand, 4, ',');
-            string dataHex = zplCommand.Substring(indexOfFourthComma + 1).TrimStart();
+            ReadOnlySpan<char> dataSpan = zplCommand.AsSpan(indexOfFourthComma + 1).TrimStart();
+            byte[] grfImageData = ImageHelper.GetImageBytes(dataSpan, bytesPerRow, binaryByteCount);
 
-            byte[] grfImageData = ImageHelper.GetImageBytes(dataHex, bytesPerRow);
-
-            SkiaSharpImageConverter converter = new();
-            byte[] imageData = converter.ConvertImage(grfImageData, bytesPerRow);
-            dataHex = ByteHelper.BytesToHex(imageData);
-
-            return new ZplGraphicField(x, y, binaryByteCount, graphicFieldCount, bytesPerRow, dataHex, bottomToTop, useDefaultPosition, compressionType);
+            return new ZplGraphicField(x, y, binaryByteCount, graphicFieldCount, bytesPerRow, grfImageData, bottomToTop, useDefaultPosition, compressionType);
         }
     }
 }

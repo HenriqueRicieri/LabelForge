@@ -1,6 +1,7 @@
 ﻿using BinaryKits.Zpl.Label;
 using BinaryKits.Zpl.Label.Elements;
 using BinaryKits.Zpl.Label.Helpers;
+using BinaryKits.Zpl.Label.ImageConverters;
 
 using SkiaSharp;
 
@@ -22,8 +23,9 @@ namespace BinaryKits.Zpl.Viewer.ElementDrawers
         {
             if (element is ZplGraphicField graphicField)
             {
-                byte[] imageData = ByteHelper.HexToBytes(graphicField.Data);
-                using SKBitmap image = SKBitmap.Decode(imageData);
+                using SKBitmap image = graphicField.RawGrfData != null
+                    ? SkiaSharpImageConverter.CreateBitmapFromGrf(graphicField.RawGrfData, graphicField.BytesPerRow)
+                    : SKBitmap.Decode(ByteHelper.HexToBytes(graphicField.Data));
                 if (image == null)
                 {
                     return currentPosition;

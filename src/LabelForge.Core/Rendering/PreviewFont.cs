@@ -36,6 +36,7 @@ public static class PreviewFont
     private const string ScalableDesignator = "0";
 
     private static readonly Lazy<SKTypeface?> Embedded = new(Load, isThreadSafe: true);
+    private static readonly Lazy<SKTypeface> MonospaceFallback = new(LoadMonospaceFallback, isThreadSafe: true);
 
     /// <summary>
     /// Fallbacks for the bitmapped fonts A to H, which are deliberately left as the engine
@@ -71,6 +72,11 @@ public static class PreviewFont
             return pinned;
         }
 
+        return MonospaceFallback.Value;
+    }
+
+    private static SKTypeface LoadMonospaceFallback()
+    {
         foreach (string family in MonospaceStack)
         {
             SKTypeface? match = SKFontManager.Default.MatchFamily(family);

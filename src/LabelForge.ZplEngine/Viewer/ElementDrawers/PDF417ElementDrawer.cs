@@ -103,83 +103,69 @@ namespace BinaryKits.Zpl.Viewer.ElementDrawers
 
                 BitMatrix default_bitmatrix = writer.encode(content, BarcodeFormat.PDF_417, 0, 0, hints);
 
-                //PDF417_ASPECT_RATIO set to 3, we need to multiply that with pdf417.ModuleWidth (defined by ^BY)
-                int bar_height = pdf417.ModuleWidth * 3;
-                BitMatrix upscaled = ProportionalUpscale(default_bitmatrix, pdf417.ModuleWidth);
-                BitMatrix result = VerticalScale(upscaled, pdf417.Height, bar_height);
+                // PDF417_ASPECT_RATIO set to 3, we need to multiply that with pdf417.ModuleWidth (defined by ^BY)
+                int effScale = pdf417.ModuleWidth == 0 || pdf417.ModuleWidth == 1 ? 1 : pdf417.ModuleWidth;
+                int oldBarHeight = pdf417.ModuleWidth * 3;
+                int drawWidth = default_bitmatrix.Width * effScale;
+                int drawHeight;
 
-                using SKBitmap resizedImage = BitMatrixToSKBitmap(result, 1);
+                SKImage image;
+                if (pdf417.Height == oldBarHeight || pdf417.Height == 0)
                 {
-                    byte[] png = resizedImage.Encode(SKEncodedImageFormat.Png, 100).ToArray();
-                    this.DrawBarcode(png, x, y, resizedImage.Width, resizedImage.Height, pdf417.FieldOrigin != null, pdf417.FieldOrientation);
+                    drawHeight = default_bitmatrix.Height * effScale;
+                    image = BitMatrixToSKImage(default_bitmatrix);
+                }
+                else
+                {
+                    if (oldBarHeight <= 0)
+                    {
+                        return currentPosition;
+                    }
+
+                    int rows = (default_bitmatrix.Height * effScale) / oldBarHeight;
+                    if (rows <= 0 || default_bitmatrix.Width <= 0)
+                    {
+                        return currentPosition;
+                    }
+
+                    drawHeight = rows * pdf417.Height;
+                    image = BuildScaledPdf417Image(default_bitmatrix, rows, oldBarHeight, effScale);
                 }
 
-                return this.CalculateNextDefaultPosition(x, y, resizedImage.Width, resizedImage.Height, pdf417.FieldOrigin != null, pdf417.FieldOrientation, currentPosition);
+                using (image)
+                {
+                    this.DrawBarcode(image, x, y, drawWidth, drawHeight, drawWidth, drawHeight, pdf417.FieldOrigin != null, pdf417.FieldOrientation);
+                }
+
+                return this.CalculateNextDefaultPosition(x, y, drawWidth, drawHeight, pdf417.FieldOrigin != null, pdf417.FieldOrientation, currentPosition);
             }
 
             return currentPosition;
         }
 
-        // bitmatrix scaling instead of bitmap
-        private static BitMatrix ProportionalUpscale(BitMatrix old, int scale)
+        private static unsafe SKImage BuildScaledPdf417Image(BitMatrix matrix, int rows, int oldBarHeight, int effScale)
         {
-            if (scale == 0 || scale == 1)
-            {
-                return old;
-            }
+            const uint opaqueBlack = 0xFF000000u;
+            int width = matrix.Width;
+            var info = new SKImageInfo(width, rows, SKColorType.Bgra8888, SKAlphaType.Premul);
+            using var bitmap = new SKBitmap(info);
+            byte* basePtr = (byte*)bitmap.GetPixels().ToPointer();
+            int rowBytes = bitmap.RowBytes;
+            BitArray rowBuffer = new(width);
 
-            BitMatrix upscaled = new(old.Width * scale, old.Height * scale);
-            for (int i = 0; i < old.Height; i++)
+            for (int r = 0; r < rows; r++)
             {
-                BitArray old_row = old.getRow(i, null);
-                for (int j = 0; j < old.Width; j++)
+                int srcRow = (r * oldBarHeight) / effScale;
+                rowBuffer = matrix.getRow(srcRow, rowBuffer);
+                uint* dstRow = (uint*)(basePtr + (long)r * rowBytes);
+                for (int col = 0; col < width; col++)
                 {
-                    bool is_set = old_row[j];
-                    if (!is_set)
-                    {
-                        continue;
-                    }
-
-                    upscaled.setRegion(j * scale, i * scale, scale, scale);
+                    dstRow[col] = rowBuffer[col] ? opaqueBlack : 0u;
                 }
             }
 
-            return upscaled;
-        }
-
-        // needed to match zebra and labelary
-        // zebra assumptions:
-        //  - we can only set the height in zpl in points, not the width
-        //  - each bar is ^BY "points" thick
-        //  - because we have PDF417_ASPECT_RATIO set to 3, the height of a single bar is now 3 * ^BY
-        private static BitMatrix VerticalScale(BitMatrix old_matrix, int new_bar_height, int old_bar_height)
-        {
-            int width = old_matrix.Width;
-            int rows = old_matrix.Height / old_bar_height; // logical rows;
-
-            if (new_bar_height == old_bar_height || new_bar_height == 0)
-            {
-                return old_matrix;
-            }
-
-            BitMatrix scaled = new(old_matrix.Width, rows * new_bar_height);
-
-            for (int i = 0; i < rows; i++)
-            {
-                BitArray old_row = old_matrix.getRow(i * old_bar_height, null);
-                for (int j = 0; j < width; j++)
-                {
-                    bool is_set = old_row[j];
-                    if (!is_set)
-                    {
-                        continue;
-                    }
-
-                    scaled.setRegion(j, i * new_bar_height, 1, new_bar_height);
-                }
-            }
-
-            return scaled;
+            bitmap.SetImmutable();
+            return SKImage.FromBitmap(bitmap);
         }
 
         private static PDF417ErrorCorrectionLevel ConvertErrorCorrection(int correction)

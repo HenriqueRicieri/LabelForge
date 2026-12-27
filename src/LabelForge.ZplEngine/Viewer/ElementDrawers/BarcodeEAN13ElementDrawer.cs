@@ -64,26 +64,27 @@ namespace BinaryKits.Zpl.Viewer.ElementDrawers
 
                 EAN13Writer writer = new();
                 bool[] result = writer.encode(content);
-                using SKBitmap resizedImage = BoolArrayToSKBitmap(result, barcode.Height, barcode.ModuleWidth);
-                byte[] png = resizedImage.Encode(SKEncodedImageFormat.Png, 100).ToArray();
-                this.DrawBarcode(png, x, y, resizedImage.Width, resizedImage.Height, barcode.FieldOrigin != null, barcode.FieldOrientation);
+                int drawWidth = result.Length * barcode.ModuleWidth;
+                int drawHeight = barcode.Height;
+                using SKImage image = BoolArrayToSKImage(result);
+                this.DrawBarcode(image, x, y, drawWidth, drawHeight, barcode.FieldOrigin != null, barcode.FieldOrientation);
 
                 if (barcode.PrintInterpretationLine)
                 {
                     float labelFontSize = FontScale.GetBitmappedFontSize("A", Math.Min(barcode.ModuleWidth, 10), printDensityDpmm).Value;
                     SKTypeface labelTypeFace = options.FontManager.FontLoader("A");
-                    SKFont labelFont = new(labelTypeFace, labelFontSize);
+                    using SKFont labelFont = new(labelTypeFace, labelFontSize);
                     if (barcode.PrintInterpretationLineAboveCode)
                     {
-                        this.DrawInterpretationLine(interpretation, labelFont, x, y, resizedImage.Width, resizedImage.Height, barcode.FieldOrigin != null, barcode.FieldOrientation, true, options);
+                        this.DrawInterpretationLine(interpretation, labelFont, x, y, drawWidth, drawHeight, barcode.FieldOrigin != null, barcode.FieldOrientation, true, options);
                     }
                     else
                     {
-                        this.DrawEAN13InterpretationLine(interpretation, labelFont, x, y, resizedImage.Width, resizedImage.Height, barcode.FieldOrigin != null, barcode.FieldOrientation, barcode.ModuleWidth, options);
+                        this.DrawEAN13InterpretationLine(interpretation, labelFont, x, y, drawWidth, drawHeight, barcode.FieldOrigin != null, barcode.FieldOrientation, barcode.ModuleWidth, options);
                     }
                 }
 
-                return this.CalculateNextDefaultPosition(x, y, resizedImage.Width, resizedImage.Height, barcode.FieldOrigin != null, barcode.FieldOrientation, currentPosition);
+                return this.CalculateNextDefaultPosition(x, y, drawWidth, drawHeight, barcode.FieldOrigin != null, barcode.FieldOrientation, currentPosition);
             }
 
             return currentPosition;
@@ -131,9 +132,15 @@ namespace BinaryKits.Zpl.Viewer.ElementDrawers
                 float margin = Math.Max((skFont.Spacing - textBounds.Height) / 2, MIN_LABEL_MARGIN);
                 int spacing = moduleWidth * 7;
 
-                using SKBitmap guardImage = BoolArrayToSKBitmap(guards, (int)(margin + textBounds.Height / 2), moduleWidth);
-                byte[] guardPng = guardImage.Encode(SKEncodedImageFormat.Png, 100).ToArray();
-                this.skCanvas.DrawBitmap(SKBitmap.Decode(guardPng), x, y + barcodeHeight);
+                int guardHeight = (int)(margin + textBounds.Height / 2);
+                if (guardHeight > 0)
+                {
+                    using SKImage guardImage = BoolArrayToSKImage(guards);
+                    this.skCanvas.DrawImage(
+                        guardImage,
+                        SKRect.Create(x, y + barcodeHeight, guards.Length * moduleWidth, guardHeight),
+                        new SKSamplingOptions(SKFilterMode.Nearest, SKMipmapMode.None));
+                }
 
                 for (int i = 0; i < interpretation.Length; i++)
                 {

@@ -3,7 +3,6 @@ using SkiaSharp.HarfBuzz;
 
 using System;
 using System.Collections.Generic;
-using System.Linq;
 
 using ZXing.Common;
 
@@ -14,12 +13,26 @@ namespace BinaryKits.Zpl.Viewer.ElementDrawers
     /// </summary>
     public abstract class BarcodeDrawerBase : ElementDrawerBase
     {
+        private const uint OpaqueBlackBgra = 0xFF000000u;
+        private static readonly SKSamplingOptions NearestSampling = new(SKFilterMode.Nearest, SKMipmapMode.None);
+
         /// <summary>
         /// Minimum acceptable magin between a barcode and its interpretation line, in pixels
         /// </summary>
         protected const float MIN_LABEL_MARGIN = 5f;
 
         protected void DrawBarcode(byte[] barcodeImageData, float x, float y, int barcodeWidth, int barcodeHeight, bool useFieldOrigin, Label.FieldOrientation fieldOrientation)
+        {
+            using SKBitmap decoded = SKBitmap.Decode(barcodeImageData);
+            if (decoded == null)
+            {
+                return;
+            }
+
+            this.DrawBarcode(decoded, x, y, barcodeWidth, barcodeHeight, useFieldOrigin, fieldOrientation);
+        }
+
+        protected void DrawBarcode(SKBitmap barcodeBitmap, float x, float y, int barcodeWidth, int barcodeHeight, bool useFieldOrigin, Label.FieldOrientation fieldOrientation)
         {
             using (new SKAutoCanvasRestore(this.skCanvas))
             {
@@ -38,8 +51,88 @@ namespace BinaryKits.Zpl.Viewer.ElementDrawers
                     this.skCanvas.Concat(matrix);
                 }
 
-                this.skCanvas.DrawBitmap(SKBitmap.Decode(barcodeImageData), x, y);
+                this.skCanvas.DrawBitmap(barcodeBitmap, x, y);
             }
+        }
+
+        protected void DrawBarcode(SKImage barcodeImage, float x, float y, int barcodeWidth, int barcodeHeight, bool useFieldOrigin, Label.FieldOrientation fieldOrientation)
+        {
+            this.DrawBarcode(barcodeImage, x, y, barcodeWidth, barcodeHeight, barcodeWidth, barcodeHeight, useFieldOrigin, fieldOrientation);
+        }
+
+        protected void DrawBarcode(SKImage barcodeImage, float x, float y, int drawWidth, int drawHeight, int barcodeWidth, int barcodeHeight, bool useFieldOrigin, Label.FieldOrientation fieldOrientation)
+        {
+            using (new SKAutoCanvasRestore(this.skCanvas))
+            {
+                SKMatrix matrix = GetRotationMatrix(x, y, barcodeWidth, barcodeHeight, useFieldOrigin, fieldOrientation);
+                if (!useFieldOrigin)
+                {
+                    y -= barcodeHeight;
+                    if (y < 0)
+                    {
+                        y = 0;
+                    }
+                }
+
+                if (matrix != SKMatrix.Empty)
+                {
+                    this.skCanvas.Concat(matrix);
+                }
+
+                this.skCanvas.DrawImage(barcodeImage, SKRect.Create(x, y, drawWidth, drawHeight), NearestSampling);
+            }
+        }
+
+        protected static unsafe SKImage BoolArrayToSKImage(bool[] array)
+        {
+            var info = new SKImageInfo(array.Length, 1, SKColorType.Bgra8888, SKAlphaType.Premul);
+            using var bitmap = new SKBitmap(info);
+            uint* rowPtr = (uint*)bitmap.GetPixels().ToPointer();
+            for (int col = 0; col < array.Length; col++)
+            {
+                rowPtr[col] = array[col] ? OpaqueBlackBgra : 0u;
+            }
+
+            bitmap.SetImmutable();
+            return SKImage.FromBitmap(bitmap);
+        }
+
+        protected static unsafe SKImage BoolArrayWithMaskToSKImage(bool[] array, bool[] mask)
+        {
+            var info = new SKImageInfo(array.Length, 1, SKColorType.Bgra8888, SKAlphaType.Premul);
+            using var bitmap = new SKBitmap(info);
+            uint* rowPtr = (uint*)bitmap.GetPixels().ToPointer();
+            for (int col = 0; col < array.Length; col++)
+            {
+                rowPtr[col] = array[col] && mask[col] ? OpaqueBlackBgra : 0u;
+            }
+
+            bitmap.SetImmutable();
+            return SKImage.FromBitmap(bitmap);
+        }
+
+        protected static unsafe SKImage BitMatrixToSKImage(BitMatrix matrix)
+        {
+            int width = matrix.Width;
+            int height = matrix.Height;
+            var info = new SKImageInfo(width, height, SKColorType.Bgra8888, SKAlphaType.Premul);
+            using var bitmap = new SKBitmap(info);
+            byte* basePtr = (byte*)bitmap.GetPixels().ToPointer();
+            int rowBytes = bitmap.RowBytes;
+            BitArray rowBuffer = new(width);
+
+            for (int row = 0; row < height; row++)
+            {
+                rowBuffer = matrix.getRow(row, rowBuffer);
+                uint* dstRow = (uint*)(basePtr + (long)row * rowBytes);
+                for (int col = 0; col < width; col++)
+                {
+                    dstRow[col] = rowBuffer[col] ? OpaqueBlackBgra : 0u;
+                }
+            }
+
+            bitmap.SetImmutable();
+            return SKImage.FromBitmap(bitmap);
         }
 
         protected void DrawInterpretationLine(string interpretation, SKFont skFont, float x, float y, int barcodeWidth, int barcodeHeight, bool useFieldOrigin, Label.FieldOrientation fieldOrientation, bool printInterpretationLineAboveCode, DrawerOptions options)
@@ -122,41 +215,51 @@ namespace BinaryKits.Zpl.Viewer.ElementDrawers
             return matrix;
         }
 
-        protected static SKBitmap BoolArrayToSKBitmap(bool[] array, int height, int moduleWidth = 1)
+        protected static unsafe SKBitmap BoolArrayToSKBitmap(bool[] array, int height, int moduleWidth = 1)
         {
-            using SKBitmap image = new(array.Length, 1);
+            var info = new SKImageInfo(array.Length, 1, SKColorType.Bgra8888, SKAlphaType.Premul);
+            using var image = new SKBitmap(info);
+            uint* rowPtr = (uint*)image.GetPixels().ToPointer();
             for (int col = 0; col < array.Length; col++)
             {
-                SKColor color = array[col] ? SKColors.Black : SKColors.Transparent;
-                image.SetPixel(col, 0, color);
+                rowPtr[col] = array[col] ? OpaqueBlackBgra : 0u;
             }
 
             SKSamplingOptions sampling = new(SKFilterMode.Nearest);
             return image.Resize(new SKSizeI(image.Width * moduleWidth, height), sampling);
         }
 
-        protected static SKBitmap BoolArrayWithMaskToSKBitmap(bool[] array, bool[] mask, int height, int moduleWidth = 1)
+        protected static unsafe SKBitmap BoolArrayWithMaskToSKBitmap(bool[] array, bool[] mask, int height, int moduleWidth = 1)
         {
-            using SKBitmap image = new(array.Length, 1);
+            var info = new SKImageInfo(array.Length, 1, SKColorType.Bgra8888, SKAlphaType.Premul);
+            using var image = new SKBitmap(info);
+            uint* rowPtr = (uint*)image.GetPixels().ToPointer();
             for (int col = 0; col < array.Length; col++)
             {
-                SKColor color = array[col] && mask[col] ? SKColors.Black : SKColors.Transparent;
-                image.SetPixel(col, 0, color);
+                rowPtr[col] = array[col] && mask[col] ? OpaqueBlackBgra : 0u;
             }
 
             SKSamplingOptions sampling = new(SKFilterMode.Nearest);
             return image.Resize(new SKSizeI(image.Width * moduleWidth, height), sampling);
         }
 
-        protected static SKBitmap BitMatrixToSKBitmap(BitMatrix matrix, int pixelScale)
+        protected static unsafe SKBitmap BitMatrixToSKBitmap(BitMatrix matrix, int pixelScale)
         {
-            using SKBitmap image = new(matrix.Width, matrix.Height);
-            for (int row = 0; row < matrix.Height; row++)
+            int width = matrix.Width;
+            int height = matrix.Height;
+            var info = new SKImageInfo(width, height, SKColorType.Bgra8888, SKAlphaType.Premul);
+            using var image = new SKBitmap(info);
+            byte* basePtr = (byte*)image.GetPixels().ToPointer();
+            int rowBytes = image.RowBytes;
+            BitArray rowBuffer = new(width);
+
+            for (int row = 0; row < height; row++)
             {
-                for (int col = 0; col < matrix.Width; col++)
+                rowBuffer = matrix.getRow(row, rowBuffer);
+                uint* dstRow = (uint*)(basePtr + (long)row * rowBytes);
+                for (int col = 0; col < width; col++)
                 {
-                    SKColor color = matrix[col, row] ? SKColors.Black : SKColors.Transparent;
-                    image.SetPixel(col, row, color);
+                    dstRow[col] = rowBuffer[col] ? OpaqueBlackBgra : 0u;
                 }
             }
 
@@ -166,14 +269,19 @@ namespace BinaryKits.Zpl.Viewer.ElementDrawers
 
         protected static bool[] AdjustWidths(bool[] array, int wide, int narrow)
         {
-            List<bool> result = [];
+            List<bool> result = new(array.Length * Math.Max(narrow, 1));
             bool last = true;
             int count = 0;
             foreach (bool current in array)
             {
                 if (current != last)
                 {
-                    result.AddRange(Enumerable.Repeat(last, count == 1 ? narrow : wide));
+                    int repeat = count == 1 ? narrow : wide;
+                    for (int i = 0; i < repeat; i++)
+                    {
+                        result.Add(last);
+                    }
+
                     last = current;
                     count = 0;
                 }
@@ -181,7 +289,11 @@ namespace BinaryKits.Zpl.Viewer.ElementDrawers
                 count += 1;
             }
 
-            result.AddRange(Enumerable.Repeat(last, narrow));
+            for (int i = 0; i < narrow; i++)
+            {
+                result.Add(last);
+            }
+
             return result.ToArray();
         }
     }
