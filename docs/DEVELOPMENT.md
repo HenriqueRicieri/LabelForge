@@ -251,15 +251,21 @@ The test checks a clean install, the installed versions, the `.lfl` open
 command and CLI exports using paths with spaces. It then uninstalls, installs
 `v0.10.0` and exercises the migration command with a conflict and a live
 recovery session. It applies the new full package, rolls back using the
-previous full package and uninstalls again. It checks original projects,
-settings and recovery files by SHA-256 throughout the relevant steps.
+previous full package and uninstalls again.
+
+After clean installation, upgrade and rollback, the test asks the Windows
+shell to open a different `.lfl` by its path alone. It verifies the process
+path, window title, clean exit and full recent-file list. SHA-256 checks
+protect projects, settings, recovery files and the saved history between
+launches. Startup update checks are disabled for these launches.
 
 When advancing the baseline, update the pinned release URL, revision and
 SHA-256 values for both the installer and full package together. Revisit
 the expected project behavior and choose a newer QA version in
 [CI](../.github/workflows/ci.yml). The job logs the QA package digests.
-Test the actual release artifacts, Explorer launch and update detection
-separately. The job supplies the package paths directly to the updater.
+Repeat the checks on the actual release artifacts, including a double-click
+in Explorer and update detection. The job supplies package paths directly to
+the updater.
 
 ### Updates
 

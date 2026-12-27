@@ -123,6 +123,27 @@ For current source behavior see [corrections on main](#corrections-on-main).
 
 ## Verification
 
+### Installation, updates and recovery on 2026-12-26
+
+- The [Windows job at `0b3775b`](https://github.com/HenriqueRicieri/LabelForge/actions/runs/51997021076/job/160768148521)
+  installed a separate QA build, upgraded from `v0.10.0`, rolled back and
+  uninstalled. It checked the registered open command and used explicit
+  packages. The [current installation test](DEVELOPMENT.md#windows-installation-test)
+  also opens projects through the Windows shell.
+- Two native Windows sessions used the assemblies from the unsigned
+  `0.10.1-qa.0b3775b` portable ZIP. Cancelling Code 128 review preserved
+  the label and recovery file. After a restart, the reviewed copy retained
+  Mod 10 and still refused to overwrite its source. Saving under a new
+  name produced a v2 project that reopened without another prompt.
+- An offline test used the update clients from that ZIP and the published
+  `v0.10.0` ZIP. With simulated installations and GitHub responses, both
+  ignored a prerelease, selected the full QA package when listed as stable
+  and rejected a damaged copy. The QA client also declined equal and older
+  versions. No update was applied by this test.
+
+Repeat the [release checks](ROADMAP.md#release-checks) on the final files,
+including Explorer launch, live update detection and recovery.
+
 ### Project compatibility on 2026-12-26
 
 - Checked the published portable ZIP against its SHA-256 digest and used

@@ -57,6 +57,42 @@ function Assert-Installed([string]$Release, [string]$Revision) {
     Write-Host "Verified $Release+$Revision and .lfl registration at $app"
 }
 
+function Assert-ShellOpen([string]$Project, [string[]]$Previous = @()) {
+    # Let Windows choose the handler. The title and recent list distinguish a
+    # successful open from an app that started with an empty document.
+    $info = [Diagnostics.ProcessStartInfo]::new($Project)
+    $info.UseShellExecute = $true
+    $process = [Diagnostics.Process]::Start($info)
+    if ($null -eq $process) { throw 'The shell did not launch a new process.' }
+    try {
+        $title = "$([IO.Path]::GetFileName($Project)) - LabelForge"
+        $deadline = [DateTime]::UtcNow.AddSeconds(60)
+        do {
+            if ($process.WaitForExit(250)) { throw "The app exited before opening $Project (exit $($process.ExitCode))." }
+            $process.Refresh()
+        } until ($process.MainWindowTitle -ceq $title -or [DateTime]::UtcNow -ge $deadline)
+        Assert-Equal 'Shell executable' $process.MainModule.FileName $app
+        Assert-Equal 'Open project title' $process.MainWindowTitle $title
+        if (-not $process.CloseMainWindow() -or -not $process.WaitForExit(30000)) {
+            throw 'The installed app did not close normally.'
+        }
+        Assert-Equal 'Desktop exit code' $process.ExitCode 0
+    } finally {
+        $process.Dispose()
+    }
+    # A different file at each step prevents stale history from passing.
+    $recent = Join-Path $data 'recent-files.json'
+    $history = Get-Content -LiteralPath $recent -Raw | ConvertFrom-Json -NoEnumerate
+    $expectedHistory = @($Project) + $Previous
+    Assert-Equal 'Recent project count' $history.Count $expectedHistory.Count
+    for ($i = 0; $i -lt $expectedHistory.Count; $i++) {
+        Assert-Equal "Recent project $i" $history[$i] $expectedHistory[$i]
+    }
+    $protected[$recent] = Get-Digest $recent
+    Assert-Preserved
+    Write-Host "The Windows shell opened $title in $app"
+}
+
 function Assert-Removed {
     # The updater schedules its own removal after the uninstall hook returns.
     $deadline = [DateTime]::UtcNow.AddSeconds(45)
@@ -125,15 +161,17 @@ Invoke-WebRequest -Uri $uri -OutFile $oldSetup -MaximumRetryCount 2
 Assert-Equal 'Previous installer SHA-256' (Get-Digest $oldSetup) 'f8a830a62c64a556af5334fcd253726947505acbc8b672d3b2e06fe1096ff54e'
 
 $ordinary = Join-Path $scratch 'ordinary label.lfl'
+$upgraded = Join-Path $scratch 'after upgrade.lfl'
+$rolledBack = Join-Path $scratch 'after rollback.lfl'
 $ambiguous = Join-Path $scratch 'legacy barcode.lfl'
 $reviewed = Join-Path $scratch 'reviewed barcode.lfl'
 $label = '{"SchemaVersion":1,"Document":{"Elements":[{"$type":"text","Text":"KEEP-001"}]}}'
 $legacy = '{"SchemaVersion":1,"Document":{"Elements":[{"$type":"barcode","Symbology":"Code128","Data":"246810","AddCheckDigit":true}]}}'
-[IO.File]::WriteAllText($ordinary, $label)
+foreach ($path in @($ordinary, $upgraded, $rolledBack)) { [IO.File]::WriteAllText($path, $label) }
 [IO.File]::WriteAllText($ambiguous, $legacy)
 [IO.File]::WriteAllText($reviewed, $legacy.Replace('"SchemaVersion":1', '"SchemaVersion":2'))
 $protected = @{}
-foreach ($file in @($ordinary, $ambiguous, $reviewed)) { $protected[$file] = Get-Digest $file }
+foreach ($file in @($ordinary, $upgraded, $rolledBack, $ambiguous, $reviewed)) { $protected[$file] = Get-Digest $file }
 
 Write-Host 'Clean installation of candidate'
 Invoke-Checked $setup @('--silent')
@@ -144,6 +182,7 @@ $settings = Join-Path $data 'user-settings.json'
 [void][IO.Directory]::CreateDirectory($data)
 [IO.File]::WriteAllText($settings, '{"CheckForUpdatesOnStartup":false}')
 $protected[$settings] = Get-Digest $settings
+Assert-ShellOpen $ordinary
 
 Write-Host 'Uninstall candidate, then install the published baseline'
 Invoke-Checked $update @('--silent', 'uninstall')
@@ -191,6 +230,7 @@ Invoke-Checked $update @('--silent', 'apply', '--norestart', '--package', $full)
 Assert-Installed $Version $revision
 Assert-Equal 'Upgraded v1 output' (Assert-Projects $true) $expected
 Assert-Preserved
+Assert-ShellOpen $upgraded @($ordinary)
 $copy = Join-Path $data 'recovery/reviewed.recovery.json'
 $envelope = @{
     OriginalPath = $null
@@ -205,6 +245,7 @@ Invoke-Checked $update @('--silent', 'apply', '--norestart', '--package', $oldFu
 Assert-Installed $previous $previousRevision
 Assert-Equal 'Rolled-back v1 output' (Assert-Projects $false) $expected
 Assert-Preserved
+Assert-ShellOpen $rolledBack @($upgraded, $ordinary)
 Invoke-Checked $update @('--silent', 'uninstall')
 Assert-Removed
 Assert-Preserved
