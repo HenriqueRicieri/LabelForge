@@ -29,6 +29,17 @@ public sealed class AtomicFileTests : IDisposable
     }
 
     [Fact]
+    public void CreatesTheParentDirectoryForANewFile()
+    {
+        string path = Path.Combine(_directory, "nested", "deeper", "label.lfl");
+
+        AtomicFile.WriteAllText(path, "new");
+
+        Assert.Equal("new", File.ReadAllText(path));
+        Assert.Single(Directory.GetFiles(Path.GetDirectoryName(path)!));
+    }
+
+    [Fact]
     public async Task ReplacesAnExistingFileWithoutLeavingATemporaryOne()
     {
         string path = Path.Combine(_directory, "label.lfl");
