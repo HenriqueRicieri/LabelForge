@@ -1,6 +1,6 @@
 # Changelog
 
-User-visible changes on `main` since `v0.3.0`, updated through 2026-12-26.
+User-visible changes on `main` since `v0.3.0`, updated through 2026-12-27.
 
 ## Unreleased
 
@@ -39,6 +39,13 @@ User-visible changes on `main` since `v0.3.0`, updated through 2026-12-26.
 
 ### Printing
 
+- CSV batches now require a column for each script call. In `--data` jobs,
+  a missing result stops both print and export before any output. Designer
+  row checks and MCP `fill_from_csv` report the same missing column. Template
+  exports without CSV keep their markers.
+- Generated CSV headers keep multi-argument calls in one column. A trailing
+  `@SUBSTRING(2,4)` selects characters from the supplied value and stays out
+  of the column name.
 - A Designer test print fills the markers with the values on the canvas, from
   the samples or the selected CSV record. Ordinary Designer prints and saved
   ZPL templates keep the markers.

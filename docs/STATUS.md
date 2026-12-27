@@ -1,10 +1,9 @@
 # Project status
 
-As of 2026-12-26 the five [corrections on main](#corrections-on-main) are
-available from source and passed a
-[local Windows package rehearsal](#windows-package-rehearsal-on-2026-12-26).
-Later checks against `v0.10.0` led to a
-[project compatibility change](#project-compatibility) on `main`.
+As of 2026-12-27 the [corrections on main](#corrections-on-main) include
+[CSV script result checks](#csv-batches-on-2026-12-27) and the
+[project compatibility change](#project-compatibility) that followed the
+[first Windows package rehearsal](#windows-package-rehearsal-on-2026-12-26).
 The published Windows package still needs the
 [precautions below](#known-issues-and-precautions). See the
 [roadmap](ROADMAP.md#release-checks) for release checks.
@@ -16,6 +15,11 @@ The published Windows package still needs the
 
 ## Corrections on main
 
+- **CSV batches.** Supply the result of each `##@Class.Method(ARG)##` call
+  under `@Class.Method(ARG)` or `Class.Method`. The full key takes precedence.
+  Empty cells are valid. Missing columns block the whole batch in the CLI
+  and MCP `fill_from_csv`. Designer reports them when checking all rows.
+  Preview samples and partial template editing remain available.
 - **CLI export.** Using the project, template or CSV as `--output` now
   returns exit code 2 without changing either input. On Windows this
   includes hard links. A separate local output is replaced atomically.
@@ -108,6 +112,11 @@ See the [feature reference](FEATURES.md) for workflows and the
 
 ## Known issues and precautions
 
+In `v0.10.0`, check each script result before printing a CSV batch. Missing
+columns can yield sample values in raw ZPL or literal calls in `.lfl` output
+while the CLI reports success. Supply the results explicitly and inspect a
+separate export. See the [reproduction](#csv-batches-on-2026-12-27).
+
 This table applies to `v0.10.0` and the source at `20ad488`. Both builds
 reproduced these issues with disposable data and a local TCP receiver.
 For current source behavior see [corrections on main](#corrections-on-main).
@@ -122,6 +131,17 @@ For current source behavior see [corrections on main](#corrections-on-main).
 | Viewer PDF | Changing dimensions during export can combine the original raster with the new page size. | Wait for completion before editing and check the PDF page size. |
 
 ## Verification
+
+### CSV batches on 2026-12-27
+
+With a two-row CSV missing `@Label.Code(ID)`, the `v0.10.0` and `38f2d3a`
+portable builds both returned exit code 0. A raw `##@Label.Code(ID)@000##`
+field became `000` on both records. A project kept the unresolved call.
+On the corrected source both CLI paths returned 3, preserved the existing
+output file and made zero calls to the test queue. MCP reported both rows
+with zero labels and empty ZPL. All 1,803 Release tests passed, including
+[batch checks](../tests/LabelForge.Tests/BatchCliTests.cs) and
+[CSV header and modifier cases](../tests/LabelForge.Tests/TemplateModifierAndMacroTests.cs).
 
 ### Windows helper notices on 2026-12-26
 

@@ -158,6 +158,37 @@ public sealed class BatchCliTests : IDisposable
         Assert.Contains("^PQ2", capturedZpl, StringComparison.Ordinal);
     }
 
+    [Theory]
+    [InlineData("zpl")]
+    [InlineData("lfl")]
+    public async Task MissingFunctionColumn_BlocksPrintAndExportAcrossTheWholeBatch(string extension)
+    {
+        const string call = "##@Label.Code(ID)@000##";
+        var doc = new LabelDocument { WidthMm = 100, HeightMm = 60, Dpmm = 8 };
+        doc.Elements.Add(new TextElement { Text = "##ITEM## " + call, X = 20, Y = 40 });
+        doc.SampleValues["@Label.Code(ID)"] = "123";
+        string input = extension == "lfl"
+            ? WriteFile("model.lfl", LabelDocumentJson.Serialize(doc))
+            : WriteFile("model.zpl", $"^XA^FD##ITEM##^FS^XZ^XA^FD{call}^FS^XZ");
+        string csv = WriteFile("items.csv", "ITEM\nPEAR\nAPPLE\n");
+        string output = WriteFile("output.zpl", "keep");
+        var stdout = new StringWriter();
+        var stderr = new StringWriter();
+        int sent = 0;
+
+        int printed = await BatchCli.RunAsync(["print", input, "--data", csv, "--printer", "TestQueue"],
+            stdout, stderr, windowsQueueSender: (_, _) => sent++);
+        int exported = await BatchCli.RunAsync(["export", input, "--data", csv, "--output", output], stdout, stderr);
+
+        Assert.Equal(0, sent);
+        Assert.Equal("keep", await File.ReadAllTextAsync(output));
+        Assert.Equal(CliExitCode.BadData, printed);
+        Assert.Equal(CliExitCode.BadData, exported);
+        Assert.Empty(stdout.ToString());
+        Assert.Contains("Row 1 (line 2): Missing CSV column '@Label.Code(ID)'.", stderr.ToString());
+        Assert.Contains("Row 2 (line 3): Missing CSV column '@Label.Code(ID)'.", stderr.ToString());
+    }
+
     [Fact]
     public async Task Print_BadCsvRowReportsErrorsAndSendsNothing()
     {

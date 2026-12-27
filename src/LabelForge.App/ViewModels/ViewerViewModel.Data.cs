@@ -59,18 +59,11 @@ public partial class ViewerViewModel
             usesFields = true;
             if (row is null) return null;
 
-            bool function = TemplateScanner.IsFunctionCall(inner);
-            string key = function ? TemplateScanner.FunctionCallKey(inner) : MarkerSyntax.Default.NameOf(inner);
-            if (!row.TryGetValue(key, out string? value))
+            string? value = VariableValues.FromCsv(MarkerSyntax.Default, inner, row, out string key);
+            if (value is null)
             {
-                string alias = function ? TemplateScanner.FunctionCallShortName(inner) : "";
-                if (alias.Length == 0 || !row.TryGetValue(alias, out value))
-                {
-                    missing.Add(key);
-                    return string.Empty;
-                }
-
-                key = alias;
+                missing.Add(key);
+                return string.Empty;
             }
 
             if (value.Length == 0) empty.Add(key);

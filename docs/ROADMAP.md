@@ -1,6 +1,6 @@
 # Roadmap
 
-Updated 2026-12-26. This is the public work order. See [Project status](STATUS.md)
+Updated 2026-12-27. This is the public work order. See [Project status](STATUS.md)
 for tested behavior and workarounds, and the [changelog](../CHANGELOG.md) for history.
 
 The first priority is to protect the original file and the data that reaches a
@@ -9,12 +9,10 @@ format, a stale CSV row or an incorrect batch total.
 
 ## Now
 
-The five [corrections on main](STATUS.md#corrections-on-main) passed a
-[local package rehearsal](STATUS.md#windows-package-rehearsal-on-2026-12-26).
-The rehearsal uncovered a [project compatibility issue](STATUS.md#project-compatibility)
-when switching versions. Use a candidate that includes the fix for both
-installer and physical checks. Keep `v0.10.0` precautions in place for
-existing installations.
+Use a candidate with the [corrections on main](STATUS.md#corrections-on-main),
+including [project compatibility](STATUS.md#project-compatibility) and
+[CSV script results](STATUS.md#csv-batches-on-2026-12-27). Keep the
+`v0.10.0` precautions in place for existing installations.
 
 ## Release checks
 
@@ -33,6 +31,8 @@ existing installations.
   the optional Mod 10 digit, then compare an original and a regenerated label.
   Record printer model, firmware, media, transport and decoded values. Check
   an accented upstream job locally. Prefilled jobs do not exercise substitution.
+  Include a CSV batch with a supplied script result and check the printed
+  value against the corresponding record.
 - If hardware delays the print changes, consider a small file-protection patch
   based on the published tag. Run the relevant package checks on that patch
   and check that its behavior matches `main`. Keep the physical checks open

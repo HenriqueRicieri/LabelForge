@@ -285,8 +285,7 @@ public sealed record CsvBatchResult(
 }
 
 /// <summary>
-/// Shared CSV record validation and batch ZPL engine used by the headless CLI (I5),
-/// the Designer record browser (J9), and future MCP tools (AI32).
+/// Shared CSV record validation and batch ZPL engine for the CLI, Designer and MCP.
 ///
 /// Validates every row up front before producing printable output: a batch with even one
 /// bad row returns the complete row-by-row report and emits no ZPL so nothing partial is
@@ -294,29 +293,33 @@ public sealed record CsvBatchResult(
 /// </summary>
 public static class CsvBatchEngine
 {
-    /// <summary>Returns the external template variable names referenced by <paramref name="document"/>
-    /// (excluding counters and clocks handled by LabelForge itself).</summary>
+    /// <summary>External variables and canonical script calls required by a CSV batch.
+    /// Counters and clocks are supplied by LabelForge.</summary>
     public static IReadOnlyList<string> GetRequiredVariables(LabelDocument document)
     {
         ArgumentNullException.ThrowIfNull(document);
-        var required = new List<string>();
-        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        return TemplateVariables.DiscoverAllPreviewKeys(document)
+            .Where(key => TemplateScanner.IsFunctionCall(key, document.Markers) ||
+                !document.Variables.TryGetValue(key, out VariableDefinition? def) ||
+                def.Kind is not (VariableKind.Counter or VariableKind.Clock))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToArray();
+    }
 
-        foreach (string name in TemplateVariables.Discover(document))
+    private static IReadOnlyList<string> ValidateColumns(
+        IReadOnlyList<string> required, MarkerSyntax syntax, IReadOnlySet<string> headers, CsvRecord row)
+    {
+        var errors = new List<string>();
+        foreach (string key in required)
         {
-            if (document.Variables.TryGetValue(name, out VariableDefinition? def) &&
-                def.Kind is VariableKind.Counter or VariableKind.Clock)
+            string? value = VariableValues.FromCsv(syntax, key, row.Values, out string column);
+            if (value is null || !headers.Contains(column))
             {
-                continue;
-            }
-
-            if (seen.Add(name))
-            {
-                required.Add(name);
+                errors.Add($"Missing CSV column '{key}'.");
             }
         }
 
-        return required;
+        return errors;
     }
 
     /// <summary>Returns a cloned <see cref="LabelDocument"/> whose external markers have been
@@ -333,39 +336,15 @@ public static class CsvBatchEngine
             var sb = new StringBuilder(text.Length);
             foreach (TemplateSegment segment in TemplateScanner.Scan(text, clone.Markers))
             {
-                if (segment.Kind == TemplateSegmentKind.Variable)
+                if (segment.Kind == TemplateSegmentKind.Variable &&
+                    VariableValues.Find(clone, segment.Inner)?.Kind is VariableKind.Counter or VariableKind.Clock)
                 {
-                    string name = clone.Markers.NameOf(segment.Inner);
-                    if (clone.Variables.TryGetValue(name, out VariableDefinition? def) &&
-                        def.Kind is VariableKind.Counter or VariableKind.Clock)
-                    {
-                        sb.Append(segment.Text);
-                    }
-                    else if (values.TryGetValue(name, out string? value))
-                    {
-                        sb.Append(TemplateModifier.Apply(value, segment.Inner, clone.Markers));
-                    }
-                    else
-                    {
-                        sb.Append(segment.Text);
-                    }
+                    sb.Append(segment.Text);
                 }
-                else if (segment.Kind == TemplateSegmentKind.FunctionCall)
+                else if (segment.Kind is (TemplateSegmentKind.Variable or TemplateSegmentKind.FunctionCall) &&
+                    VariableValues.FromCsv(clone, segment.Inner, values) is { } value)
                 {
-                    string callKey = TemplateScanner.FunctionCallKey(segment.Inner, clone.Markers);
-                    string shortName = TemplateScanner.FunctionCallShortName(segment.Inner, clone.Markers);
-                    if (values.TryGetValue(callKey, out string? callVal))
-                    {
-                        sb.Append(TemplateModifier.Apply(callVal, segment.Inner, clone.Markers));
-                    }
-                    else if (shortName.Length > 0 && values.TryGetValue(shortName, out string? shortVal))
-                    {
-                        sb.Append(TemplateModifier.Apply(shortVal, segment.Inner, clone.Markers));
-                    }
-                    else
-                    {
-                        sb.Append(segment.Text);
-                    }
+                    sb.Append(TemplateModifier.Apply(value, segment.Inner, clone.Markers));
                 }
                 else
                 {
@@ -417,15 +396,7 @@ public static class CsvBatchEngine
 
         foreach (CsvRecord row in table.Rows)
         {
-            var errors = new List<string>();
-            foreach (string varName in requiredVars)
-            {
-                if (!headerSet.Contains(varName))
-                {
-                    errors.Add($"Missing CSV column '{varName}'.");
-                }
-            }
-
+            IReadOnlyList<string> errors = ValidateColumns(requiredVars, document.Markers, headerSet, row);
             LabelDocument filled = FillDocument(document, row.Values);
             IReadOnlyList<LabelFinding> findings = LabelChecks.Run(filled, checkOptions);
             results.Add(new CsvRowResult(row.RecordIndex, row.LineNumber, errors, findings));
@@ -515,25 +486,12 @@ public static class CsvBatchEngine
                 []);
         }
 
-        string[] requiredVars = TemplateScanner.Scan(zplTemplate, syntax)
-            .Where(s => s.Kind == TemplateSegmentKind.Variable)
-            .Select(s => syntax.NameOf(s.Inner))
-            .Distinct(StringComparer.OrdinalIgnoreCase)
-            .ToArray();
-
+        string[] requiredVars = RawColumns(zplTemplate, syntax, includeFunctionCalls: true).ToArray();
         var headerSet = new HashSet<string>(table.Headers, StringComparer.OrdinalIgnoreCase);
         var rowResults = new List<CsvRowResult>(table.Rows.Count);
         foreach (CsvRecord row in table.Rows)
         {
-            var errors = new List<string>();
-            foreach (string req in requiredVars)
-            {
-                if (!headerSet.Contains(req))
-                {
-                    errors.Add($"Missing CSV column '{req}'.");
-                }
-            }
-
+            IReadOnlyList<string> errors = ValidateColumns(requiredVars, syntax, headerSet, row);
             rowResults.Add(new CsvRowResult(row.RecordIndex, row.LineNumber, errors, []));
         }
 
@@ -547,28 +505,9 @@ public static class CsvBatchEngine
 
         foreach (CsvRecord row in table.Rows)
         {
-            string filled = ZplTemplateFiller.Fill(zplTemplate, inner =>
-            {
-                if (TemplateScanner.IsFunctionCall(inner, syntax))
-                {
-                    string callKey = TemplateScanner.FunctionCallKey(inner, syntax);
-                    if (row.Values.TryGetValue(callKey, out string? callVal))
-                    {
-                        return callVal;
-                    }
-
-                    string shortName = TemplateScanner.FunctionCallShortName(inner, syntax);
-                    if (shortName.Length > 0 && row.Values.TryGetValue(shortName, out string? shortVal))
-                    {
-                        return shortVal;
-                    }
-
-                    return null;
-                }
-
-                string name = syntax.NameOf(inner);
-                return row.Values.TryGetValue(name, out string? val) ? val : string.Empty;
-            }, syntax);
+            // Null requests a preview sample. A batch must never use that fallback.
+            string filled = ZplTemplateFiller.Fill(zplTemplate,
+                inner => VariableValues.FromCsv(syntax, inner, row.Values, out _) ?? string.Empty, syntax);
 
             for (int c = 0; c < copies; c++)
             {
@@ -593,27 +532,11 @@ public static class CsvBatchEngine
     {
         ArgumentNullException.ThrowIfNull(document);
 
-        var columns = new List<string>();
-        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-
-        foreach (string name in GetRequiredVariables(document))
-        {
-            if (seen.Add(name))
-            {
-                columns.Add(name);
-            }
-        }
-
-        if (includeFunctionCalls)
-        {
-            foreach (string key in TemplateVariables.DiscoverAllPreviewKeys(document))
-            {
-                if (TemplateScanner.IsFunctionCall(key, document.Markers) && seen.Add(key))
-                {
-                    columns.Add(key);
-                }
-            }
-        }
+        // Preserve the existing template CSV order, with calls after plain variables.
+        List<string> columns = GetRequiredVariables(document)
+            .Where(key => includeFunctionCalls || !TemplateScanner.IsFunctionCall(key, document.Markers))
+            .OrderBy(key => TemplateScanner.IsFunctionCall(key, document.Markers))
+            .ToList();
 
         if (columns.Count == 0)
         {
@@ -650,30 +573,9 @@ public static class CsvBatchEngine
     {
         ArgumentNullException.ThrowIfNull(zpl);
         MarkerSyntax syntax = markers ?? MarkerSyntax.Default;
-
-        var columns = new List<string>();
-        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-
-        foreach (TemplateSegment seg in TemplateScanner.Scan(zpl, syntax))
-        {
-            if (seg.Kind == TemplateSegmentKind.Variable)
-            {
-                string name = syntax.NameOf(seg.Inner);
-                if (name.Length > 0 && seen.Add(name))
-                {
-                    columns.Add(name);
-                }
-            }
-            else if (includeFunctionCalls && seg.Kind == TemplateSegmentKind.FunctionCall)
-            {
-                string key = TemplateScanner.FunctionCallKey(seg.Inner, syntax);
-                if (key.Length > 0 && seen.Add(key))
-                {
-                    columns.Add(key);
-                }
-            }
-        }
-
+        List<string> columns = RawColumns(zpl, syntax, includeFunctionCalls)
+            .Where(key => key.Length > 0)
+            .ToList();
         if (columns.Count == 0)
         {
             return string.Empty;
@@ -687,6 +589,15 @@ public static class CsvBatchEngine
 
         return FormatCsvRows([columns, sampleRow], delimiter);
     }
+
+    private static IEnumerable<string> RawColumns(string zpl, MarkerSyntax syntax, bool includeFunctionCalls) =>
+        TemplateScanner.Scan(zpl, syntax)
+            .Where(s => s.Kind == TemplateSegmentKind.Variable ||
+                (includeFunctionCalls && s.Kind == TemplateSegmentKind.FunctionCall))
+            .Select(s => s.Kind == TemplateSegmentKind.FunctionCall
+                ? TemplateScanner.FunctionCallKey(s.Inner, syntax)
+                : syntax.NameOf(s.Inner))
+            .Distinct(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>Encodes CSV text as UTF-8 with BOM so spreadsheet apps (including pt-BR Excel)
     /// open accented headers and values cleanly without encoding prompts.</summary>
@@ -715,7 +626,9 @@ public static class CsvBatchEngine
                 }
 
                 string cell = row[i] ?? string.Empty;
-                bool needsQuotes = cell.Contains(delimiter) || cell.Contains('"') || cell.Contains('\n') || cell.Contains('\r');
+                // A single-column file has no separator to guide delimiter detection.
+                // Protect both supported separators, including commas in call arguments.
+                bool needsQuotes = cell.Contains(delimiter) || cell.AsSpan().IndexOfAny(",;\"\r\n") >= 0;
                 if (needsQuotes)
                 {
                     sb.Append('"');

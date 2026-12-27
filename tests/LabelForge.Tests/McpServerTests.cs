@@ -88,6 +88,24 @@ public sealed class McpServerTests : IDisposable
     }
 
     [Fact]
+    public void FillFromCsv_ReportsEveryRowWithoutProducingAnUnresolvedCall()
+    {
+        var doc = new LabelDocument();
+        doc.Elements.Add(new TextElement { Text = "##@Label.Code(ID)##", X = 20, Y = 20 });
+        var tool = AiToolRegistry.Find(AiToolRegistry.CreateDefaultTools(), "fill_from_csv")!;
+        var args = new JsonObject { ["label"] = JsonNode.Parse(LabelDocumentJson.Serialize(doc)), ["csvText"] = "ID\nA\nB\n" };
+
+        AiToolResult result = tool.Execute(args, new AiToolContext(allowedRoots: [_rootDir]));
+
+        Assert.True(result.IsError);
+        Assert.Equal(0, result.Payload["totalLabels"]!.GetValue<int>());
+        Assert.Empty(result.Payload["zpl"]!.GetValue<string>());
+        JsonArray rows = result.Payload["failingRows"]!.AsArray();
+        Assert.Equal(2, rows.Count);
+        Assert.All(rows, row => Assert.Contains("@Label.Code(ID)", row!["errors"]![0]!.GetValue<string>()));
+    }
+
+    [Fact]
     public void AutomationCannotResolveALegacyCode128FlagOrOverwriteAnOutput()
     {
         const string legacy = """

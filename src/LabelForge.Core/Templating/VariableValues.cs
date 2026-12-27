@@ -76,33 +76,30 @@ public static class VariableValues
     }
 
     public static string? FromCsv(LabelDocument document, string innerExpression,
-        IReadOnlyDictionary<string, string>? csvPreviewValues)
-    {
-        if (csvPreviewValues is not null)
-        {
-            if (TemplateScanner.IsFunctionCall(innerExpression, document.Markers))
-            {
-                string callKey = TemplateScanner.FunctionCallKey(innerExpression, document.Markers);
-                if (csvPreviewValues.TryGetValue(callKey, out string? suppliedCall) && suppliedCall is not null)
-                {
-                    return suppliedCall;
-                }
+        IReadOnlyDictionary<string, string>? csvPreviewValues) =>
+        csvPreviewValues is null ? null : FromCsv(document.Markers, innerExpression, csvPreviewValues, out _);
 
-                string shortName = TemplateScanner.FunctionCallShortName(innerExpression, document.Markers);
-                if (shortName.Length > 0 &&
-                    csvPreviewValues.TryGetValue(shortName, out string? suppliedShort) &&
-                    suppliedShort is not null)
-                {
-                    return suppliedShort;
-                }
-            }
-            else
+    /// <summary>Resolve a marker against one CSV row. The full call takes precedence
+    /// even when its cell is empty. A missing key returns null and the expected column.</summary>
+    public static string? FromCsv(MarkerSyntax markers, string innerExpression,
+        IReadOnlyDictionary<string, string> values, out string column)
+    {
+        bool call = TemplateScanner.IsFunctionCall(innerExpression, markers);
+        column = call
+            ? TemplateScanner.FunctionCallKey(innerExpression, markers)
+            : markers.NameOf(innerExpression);
+        if (values.TryGetValue(column, out string? value))
+        {
+            return value;
+        }
+
+        if (call)
+        {
+            string alias = TemplateScanner.FunctionCallShortName(innerExpression, markers);
+            if (values.TryGetValue(alias, out value))
             {
-                string csvName = document.Markers.NameOf(innerExpression);
-                if (csvPreviewValues.TryGetValue(csvName, out string? supplied) && supplied is not null)
-                {
-                    return supplied;
-                }
+                column = alias;
+                return value;
             }
         }
 

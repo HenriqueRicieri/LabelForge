@@ -80,23 +80,9 @@ public static partial class TemplateModifier
             return string.Empty;
         }
 
-        if (innerExpression[0] == sep)
-        {
-            // Script function call such as "@Class.Method(ARG)@0": only a separator after
-            // the closing parenthesis introduces a trailing formatting modifier.
-            int closeParen = innerExpression.LastIndexOf(')');
-            if (closeParen < 0 || closeParen + 1 >= innerExpression.Length)
-            {
-                return string.Empty;
-            }
-
-            int trailingSep = innerExpression.IndexOf(sep, closeParen + 1);
-            return trailingSep >= 0 && trailingSep + 1 < innerExpression.Length
-                ? innerExpression[(trailingSep + 1)..].Trim()
-                : string.Empty;
-        }
-
-        int at = innerExpression.IndexOf(sep);
+        int at = innerExpression[0] == sep
+            ? TemplateScanner.FunctionModifierIndex(innerExpression, sep)
+            : innerExpression.IndexOf(sep);
         return at >= 0 && at + 1 < innerExpression.Length
             ? innerExpression[(at + 1)..].Trim()
             : string.Empty;

@@ -112,13 +112,23 @@ public static class TemplateScanner
     {
         ArgumentNullException.ThrowIfNull(inner);
         char sep = (syntax ?? Model.MarkerSyntax.Default).ModifierSeparator;
-        int closeParen = inner.LastIndexOf(')');
-        if (closeParen > 0 && closeParen + 1 < inner.Length && inner[closeParen + 1] == sep)
+        int at = FunctionModifierIndex(inner, sep);
+        return (at < 0 ? inner : inner[..at]).Trim();
+    }
+
+    // The modifier can itself have arguments, as in @Label.Code(Trim(ID))@SUBSTRING(2,4).
+    // Only a separator outside the argument lists can introduce a modifier.
+    internal static int FunctionModifierIndex(string inner, char separator)
+    {
+        int depth = 0;
+        for (int i = inner.Length - 1; i > 0; i--)
         {
-            return inner[..(closeParen + 1)].Trim();
+            if (inner[i] == ')') depth++;
+            else if (inner[i] == '(') depth--;
+            else if (depth == 0 && inner[i] == separator && inner.AsSpan(0, i).TrimEnd().EndsWith(")")) return i;
         }
 
-        return inner.Trim();
+        return -1;
     }
 
     /// <summary>Returns <c>Owner.Method</c> from a script call such as

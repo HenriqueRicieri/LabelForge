@@ -105,6 +105,13 @@ See [Project status](docs/STATUS.md) for verified revisions and known issues, th
 
 LabelForge runs headless for scripted printing and CSV batch jobs. It validates CSV rows before writing or sending ZPL.
 
+With `--data`, supply the result of each script call in the CSV. For
+`##@Label.Code(ID)@000##`, use the header `@Label.Code(ID)` or `Label.Code`.
+The full header wins, even for an empty cell. A value of `7` prints as `007`.
+On `main`, a missing column stops the batch with exit code 3. In `v0.10.0`,
+check the exported ZPL first. The same omission can produce `000` or leave
+the marker in the output. Omit `--data` to export the template with its markers.
+
 ```powershell
 LabelForge.App.exe print label.lfl --printer tcp:192.168.1.50:9100 --data rows.csv --copies 2
 LabelForge.App.exe print label.lfl --printer "ZDesigner ZD421" --data rows.csv

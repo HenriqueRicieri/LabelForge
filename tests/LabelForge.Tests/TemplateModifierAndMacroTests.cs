@@ -106,7 +106,7 @@ public sealed class TemplateModifierAndMacroTests
     }
 
     [Fact]
-    public void CsvBatchEngine_AppliesModifiersAndOptionalFunctionCallColumns()
+    public void CsvBatchEngine_RequiresFunctionResultsAndAppliesModifiersWithTheShortName()
     {
         var doc = new LabelDocument { WidthMm = 100, HeightMm = 60, Dpmm = 8 };
         doc.Elements.Add(new TextElement
@@ -118,13 +118,115 @@ public sealed class TemplateModifierAndMacroTests
 
         CsvTable csvWithoutMacro = CsvTable.Parse("PESO\n12.5\n");
         CsvBatchResult batch1 = CsvBatchEngine.BuildBatch(doc, csvWithoutMacro);
-        Assert.True(batch1.Success);
-        Assert.Contains("12,500", batch1.Zpl, StringComparison.Ordinal);
+        Assert.False(batch1.Success);
+        Assert.Empty(batch1.Zpl);
+        Assert.Equal("Missing CSV column '@Abate.maturidade(COD_MATURIDADE)'.",
+            Assert.Single(Assert.Single(batch1.FailingRows).Errors));
 
         CsvTable csvWithMacro = CsvTable.Parse("PESO;Abate.maturidade\n12.5;M\n");
         CsvBatchResult batch2 = CsvBatchEngine.BuildBatch(doc, csvWithMacro);
         Assert.True(batch2.Success);
         Assert.Contains("12,500 M", batch2.Zpl, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("label.code", "7", "007")]
+    [InlineData("Label.Code;!Label.Code(ID)", "7;8", "008")]
+    [InlineData("Label.Code;!Label.Code(ID)", "7;", "")]
+    public void CsvBatchEngine_UsesTheExactCallBeforeItsAliasEvenForEmptyCells(
+        string columns, string values, string expected)
+    {
+        var markers = new MarkerSyntax("{{", "}}", '!');
+        const string text = "Code[{{!Label.Code(ID)!000}}]";
+        var doc = new LabelDocument { Markers = markers, WidthMm = 100, HeightMm = 60, Dpmm = 8 };
+        doc.Elements.Add(new TextElement { Text = text, X = 20, Y = 20 });
+        CsvTable table = CsvTable.Parse($"{columns}\n{values}\n");
+
+        CsvBatchResult project = CsvBatchEngine.BuildBatch(doc, table);
+        CsvBatchResult raw = CsvBatchEngine.BuildRawZplBatch($"^XA^FD{text}^FS^XZ", table, markers);
+
+        Assert.True(project.Success);
+        Assert.True(raw.Success);
+        Assert.Contains($"Code[{expected}]", project.Zpl, StringComparison.Ordinal);
+        Assert.Contains($"Code[{expected}]", raw.Zpl, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData(';')]
+    [InlineData(',')]
+    public void TemplateCsv_RoundTripsFunctionArgumentsAndSampleValuesWithCommas(char delimiter)
+    {
+        const string key = "@Label.Price(ID,LOT)";
+        var doc = new LabelDocument { WidthMm = 100, HeightMm = 60, Dpmm = 8 };
+        doc.Elements.Add(new TextElement { Text = $"##{key}##", X = 20, Y = 20 });
+        doc.SampleValues[key] = "12,50";
+
+        CsvTable table = CsvTable.Parse(CsvBatchEngine.BuildTemplateCsv(doc, delimiter));
+
+        Assert.Equal([key], table.Headers);
+        Assert.Equal("12,50", Assert.Single(table.Rows).Values[key]);
+        Assert.Contains("^FD12,50^FS", CsvBatchEngine.BuildBatch(doc, table).Zpl, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void CsvBatchEngine_SubstringAfterACallUsesTheOriginalColumnInBothFormats()
+    {
+        const string key = "@Label.Code(Trim(ID))";
+        const string marker = "##@Label.Code(Trim(ID))@SUBSTRING(2,4)##";
+        var doc = new LabelDocument { WidthMm = 100, HeightMm = 60, Dpmm = 8 };
+        doc.Elements.Add(new TextElement { Text = marker, X = 20, Y = 20 });
+        string raw = $"^XA^FD{marker}^FS^XZ";
+        CsvTable table = CsvTable.Parse($"{key};Label.Code\nA123X;B456Y\n");
+
+        Assert.Equal([key], CsvTable.Parse(CsvBatchEngine.BuildTemplateCsv(doc)).Headers);
+        Assert.Equal([key], CsvTable.Parse(CsvBatchEngine.BuildTemplateCsvFromZpl(raw)).Headers);
+        Assert.Contains("^FD123^FS", CsvBatchEngine.BuildBatch(doc, table).Zpl, StringComparison.Ordinal);
+        Assert.Contains("^FD123^FS", CsvBatchEngine.BuildRawZplBatch(raw, table).Zpl, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void CsvBatchEngine_RejectsAnEmptyRawMarkerInsteadOfErasingIt()
+    {
+        CsvBatchResult batch = CsvBatchEngine.BuildRawZplBatch("^XA^FD####^FS^XZ", CsvTable.Parse("ITEM\nA\n"));
+        Assert.False(batch.Success);
+        Assert.Empty(batch.Zpl);
+        Assert.Single(batch.FailingRows);
+    }
+
+    [Fact]
+    public void TemplateCsv_CanStillOmitCallsAndSkipsManagedVariables()
+    {
+        const string text = "##@Label.Code(ID)## ##SEQ## ##ITEM## ##DATE##";
+        var doc = new LabelDocument();
+        doc.Elements.Add(new TextElement { Text = text });
+        doc.Variables["SEQ"] = new VariableDefinition { Kind = VariableKind.Counter };
+        doc.Variables["DATE"] = new VariableDefinition { Kind = VariableKind.Clock };
+
+        Assert.Equal(["ITEM", "@Label.Code(ID)"], CsvTable.Parse(CsvBatchEngine.BuildTemplateCsv(doc)).Headers);
+        Assert.Equal(["ITEM"], CsvTable.Parse(CsvBatchEngine.BuildTemplateCsv(doc, includeFunctionCalls: false)).Headers);
+        Assert.Equal(["SEQ", "ITEM", "DATE"], CsvTable.Parse(
+            CsvBatchEngine.BuildTemplateCsvFromZpl(text, includeFunctionCalls: false)).Headers);
+    }
+
+    [Fact]
+    public void CsvBatchEngine_ReportsOnlyMissingCallsOncePerRecordAndPreservesPartialTemplates()
+    {
+        const string text = "##@Label.Code(A)## ##@Label.Code(B)## ##@Label.Code(B)@000## ##@SET_PRINTER(2)##";
+        var doc = new LabelDocument { WidthMm = 100, HeightMm = 60, Dpmm = 8 };
+        doc.Elements.Add(new TextElement { Text = text, X = 20, Y = 20 });
+        CsvTable table = CsvTable.Parse("@Label.Code(A)\n7\n");
+
+        CsvRowResult row = Assert.Single(CsvBatchEngine.ValidateAllRows(doc, table));
+        CsvBatchResult raw = CsvBatchEngine.BuildRawZplBatch($"^XA^FD{text}^FS^XZ", table);
+        Assert.Equal("Missing CSV column '@Label.Code(B)'.", Assert.Single(row.Errors));
+        Assert.Equal(row.Errors, Assert.Single(raw.FailingRows).Errors);
+        Assert.Empty(raw.Zpl);
+        Assert.Equal(0, raw.TotalLabels);
+
+        LabelDocument partial = CsvBatchEngine.FillDocument(doc, table.Rows[0].Values);
+        Assert.Equal("7 ##@Label.Code(B)## ##@Label.Code(B)@000## ##@SET_PRINTER(2)##",
+            Assert.IsType<TextElement>(Assert.Single(partial.Elements)).Text);
+        Assert.Equal(text, Assert.IsType<TextElement>(Assert.Single(doc.Elements)).Text);
     }
 
     [Fact]
