@@ -125,6 +125,67 @@ public sealed class DocumentOpsTests
     }
 
     [Fact]
+    public void OptionalPropertiesCanBeSetEvenIfOmittedFromTheSavedJson()
+    {
+        var doc = new LabelDocument();
+        var text = new TextElement { Text = "##ID##" };
+        doc.Elements.Add(text);
+        var result = DocumentOps.Apply(doc, [new DocumentOp
+        {
+            Op = "update", Id = text.Id,
+            Properties = new JsonObject { ["fieldHexIndicator"] = "|", ["text"] = "##LOT##" },
+        }]);
+        Assert.True(result.Success);
+        var updated = Assert.IsType<TextElement>(Assert.Single(result.Document.Elements));
+        Assert.Equal('|', updated.FieldHexIndicator);
+        Assert.Equal("##LOT##", updated.Text);
+    }
+
+    [Fact]
+    public void APropertyTypoRejectsTheWholeBatchAndNamesTheProperty()
+    {
+        var doc = new LabelDocument();
+        var text = new TextElement { Text = "original" };
+        doc.Elements.Add(text);
+        var result = DocumentOps.Apply(doc,
+        [
+            new DocumentOp { Op = "update", Id = text.Id, Properties = new JsonObject { ["Text"] = "changed" } },
+            new DocumentOp { Op = "update", Id = text.Id, Properties = new JsonObject { ["FontHeigthDots"] = 60 } },
+        ]);
+        Assert.False(result.Success);
+        Assert.Contains("FontHeigthDots", Assert.Single(result.Errors).Message);
+        Assert.Equal("original", Assert.IsType<TextElement>(Assert.Single(result.Document.Elements)).Text);
+    }
+
+    [Theory]
+    [InlineData("update")]
+    [InlineData("remove")]
+    [InlineData("resize")]
+    [InlineData("rotate")]
+    [InlineData("ungroup")]
+    [InlineData("group")]
+    public void AGroupWithALockedMemberIsHeldForEveryEdit(string verb)
+    {
+        var doc = new LabelDocument();
+        var group = Guid.NewGuid();
+        var fixedText = new TextElement { Text = "fixed", IsLocked = true, GroupId = group };
+        var member = new TextElement { Text = "member", GroupId = group };
+        var extra = new TextElement { Text = "free" };
+        doc.Elements.Add(fixedText);
+        doc.Elements.Add(member);
+        doc.Elements.Add(extra);
+        string original = LabelDocumentJson.Serialize(doc);
+        var result = DocumentOps.Apply(doc, [new DocumentOp
+        {
+            Op = verb, Id = member.Id, Ids = [member.Id, extra.Id], HeightDots = 20, Orientation = "90",
+            Properties = new JsonObject { ["Text"] = "changed" },
+        }]);
+        Assert.False(result.Success);
+        Assert.Contains("locked", Assert.Single(result.Errors).Message, StringComparison.OrdinalIgnoreCase);
+        Assert.Equal(original, LabelDocumentJson.Serialize(result.Document));
+    }
+
+    [Fact]
     public void Apply_RejectsEditsToLockedElements()
     {
         var doc = new LabelDocument { WidthMm = 100, HeightMm = 50, Dpmm = 8 };

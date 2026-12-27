@@ -295,7 +295,7 @@ internal static class AiAssistantChecks
             Check("cancel leaves document unchanged", designer.Document.Elements.Count, initialCount);
 
             // 7. New document clears any pending proposal from the previous epoch.
-            fakeClient.Enqueue(new AiChatResponse("Adding temp element.",
+            var pending = new AiChatResponse("Adding temp element.",
             [
                 new AiToolCall("c4", "propose_edit", new JsonObject
                 {
@@ -315,9 +315,29 @@ internal static class AiAssistantChecks
                         },
                     },
                 }),
-            ]));
+            ]);
+            fakeClient.Enqueue(pending);
             fakeClient.Enqueue(new AiChatResponse("Proposed.", []));
-
+            assistant.PromptText = "Add a temporary field";
+            WaitForTask(assistant.SendPromptAsync());
+            designer.Document.Elements.Add(new LabelForge.Core.Model.TextElement { Text = "operator" });
+            designer.NotifyDocumentEdited();
+            string afterEdit = designer.SerializeDocument();
+            assistant.ApplyProposalCommand.Execute(null);
+            Check("editing the same label invalidates the proposed operation",
+                !assistant.HasPendingProposal && designer.SerializeDocument() == afterEdit, true);
+            var delayed = new TaskCompletionSource<AiChatResponse>(TaskCreationOptions.RunContinuationsAsynchronously);
+            fakeClient.Enqueue((_, ct) => delayed.Task.WaitAsync(ct));
+            fakeClient.Enqueue(new AiChatResponse("Proposed.", []));
+            assistant.PromptText = "Wait while the label changes";
+            Task waiting = assistant.SendPromptAsync();
+            designer.Document.Elements.Add(new LabelForge.Core.Model.TextElement { Text = "newer" });
+            designer.NotifyDocumentEdited();
+            delayed.SetResult(pending);
+            WaitForTask(waiting);
+            Check("a delayed response cannot offer a stale edit", assistant.HasPendingProposal, false);
+            fakeClient.Enqueue(pending);
+            fakeClient.Enqueue(new AiChatResponse("Proposed.", []));
             assistant.PromptText = "Add temp";
             WaitForTask(assistant.SendPromptAsync());
             Check("proposal created before New", assistant.HasPendingProposal, true);

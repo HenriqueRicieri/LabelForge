@@ -23,8 +23,7 @@ public partial class DesignerViewModel : IAiBridgeTarget
     private bool _canvasGestureActive;
     private bool _allowAiControl;
 
-    /// <summary>Monotonically incremented whenever the open document is replaced
-    /// (New, Open, Starter, Import). Live bridge requests carrying a stale epoch are rejected.</summary>
+    /// <summary>Advances on document replacement, edit, undo and redo, even during coalescing.</summary>
     public long DocumentEpoch { get; private set; } = 1;
 
     /// <summary>True while a pointer drag, resize, rotate, or draw gesture is active on the canvas.</summary>
@@ -280,6 +279,11 @@ public partial class DesignerViewModel : IAiBridgeTarget
 
     private AiBridgeResponse HandleApplyOps(JsonObject args)
     {
+        if (args["epoch"] is not JsonValue revision || !revision.TryGetValue<long>(out _))
+        {
+            return AiBridgeResponse.Fail("Read get_open_label and supply its epoch before editing.", "epoch_required");
+        }
+
         if (CheckBusyOrEpoch(args, checkBusy: true) is { } guardError)
         {
             return guardError;
@@ -457,6 +461,12 @@ public partial class DesignerViewModel : IAiBridgeTarget
             return AiBridgeResponse.Fail("Parameter 'path' is required.", "invalid_params");
         }
 
+        if (HasUnsavedChanges)
+        {
+            return AiBridgeResponse.Fail(
+                "Save or discard the open label in Designer before opening another file.", "unsaved_changes");
+        }
+
         if (!OpenLabelFile(path))
         {
             return AiBridgeResponse.Fail($"Could not open '{path}': {StatusText}", "open_failed");
@@ -510,10 +520,10 @@ public partial class DesignerViewModel : IAiBridgeTarget
 
     private AiBridgeResponse? CheckBusyOrEpoch(JsonObject args, bool checkBusy)
     {
-        if (checkBusy && IsGestureActive)
+        if (checkBusy && (IsGestureActive || _savingProject))
         {
             return AiBridgeResponse.Fail(
-                "A user canvas gesture is in progress. Retry once the gesture finishes.",
+                "A canvas gesture or save is in progress. Wait for it to finish and read the label again.",
                 "busy",
                 new JsonObject { ["epoch"] = DocumentEpoch });
         }
@@ -524,7 +534,7 @@ public partial class DesignerViewModel : IAiBridgeTarget
             requestedEpoch != DocumentEpoch)
         {
             return AiBridgeResponse.Fail(
-                $"Document epoch mismatch (expected {DocumentEpoch}, got {requestedEpoch}). The user replaced the label; call get_open_label first.",
+                $"Document epoch mismatch (expected {DocumentEpoch}, got {requestedEpoch}). The label changed. Call get_open_label first.",
                 "epoch_mismatch",
                 new JsonObject { ["epoch"] = DocumentEpoch, ["requested_epoch"] = requestedEpoch });
         }

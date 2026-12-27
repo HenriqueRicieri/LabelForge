@@ -121,7 +121,7 @@
     <value>Pide añadir campos, corregir avisos o ajustar el diseño...</value>
   </data>
   <data name="Ai.ProposalCleared" xml:space="preserve">
-    <value>Se descartó la propuesta pendiente porque se abrió otra etiqueta.</value>
+    <value>La etiqueta cambió. Repita la solicitud para revisar la versión actual.</value>
   </data>
   <data name="Ai.ProposalSummary" xml:space="preserve">
     <value>{0} edición(es) propuesta(s)</value>

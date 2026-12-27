@@ -121,7 +121,7 @@
     <value>Ask to add fields, fix findings, or adjust layout...</value>
   </data>
   <data name="Ai.ProposalCleared" xml:space="preserve">
-    <value>Pending assistant proposal was cleared because a different label was opened.</value>
+    <value>The label changed. Ask again to review the current version.</value>
   </data>
   <data name="Ai.ProposalSummary" xml:space="preserve">
     <value>{0} proposed edit(s)</value>

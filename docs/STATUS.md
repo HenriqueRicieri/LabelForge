@@ -15,6 +15,12 @@ The published Windows package still needs the
 
 ## Corrections on main
 
+- **Live editing.** `apply_ops` requires the reviewed `epoch`. An edit,
+  undo or redo invalidates older requests, including retries after a lost
+  reply. The assistant drops delayed suggestions for a changed label.
+  `open_file` refuses to replace unsaved work. Tests use local pipes and
+  a simulated assistant. A technician trial is still pending.
+
 - **Unsaved edits.** Designer compares the original project bytes before
   saving in place. An update asks about unsaved edits in both tabs and
   checks edits made during the download. A failed launch leaves recovery

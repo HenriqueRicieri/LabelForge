@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
@@ -229,9 +230,9 @@ public static class DocumentOps
         bool onlyUnlocking = op.Properties.Count == 1 &&
             TryGetBoolProperty(op.Properties, "IsLocked", out bool lockVal) &&
             !lockVal;
-        if (existing!.IsLocked && !onlyUnlocking)
+        if (Groups.IsHeld(doc, existing) && !onlyUnlocking)
         {
-            return $"Element '{existing.Id}' is locked and cannot be updated.";
+            return $"Element '{existing.Id}' or its group is locked and cannot be updated.";
         }
 
         JsonObject currentObj = (JsonObject)JsonNode.Parse(LabelDocumentJson.SerializeElement(existing))!;
@@ -240,7 +241,7 @@ public static class DocumentOps
             if (string.Equals(kv.Key, "$type", StringComparison.OrdinalIgnoreCase) ||
                 string.Equals(kv.Key, "Id", StringComparison.OrdinalIgnoreCase))
             {
-                continue;
+                return $"Property '{kv.Key}' cannot be changed.";
             }
 
             if (string.Equals(kv.Key, "Orientation", StringComparison.OrdinalIgnoreCase))
@@ -248,7 +249,8 @@ public static class DocumentOps
                 return "Use the 'rotate' operation instead of setting 'Orientation' directly in 'update'.";
             }
 
-            string targetKey = FindMatchingKey(currentObj, kv.Key) ?? kv.Key;
+            string? targetKey = LabelDocumentJson.EditableProperty(existing, kv.Key);
+            if (targetKey is null) return $"Unknown or read-only property '{kv.Key}'.";
             currentObj[targetKey] = kv.Value?.DeepClone();
         }
 
@@ -275,7 +277,7 @@ public static class DocumentOps
             return error;
         }
 
-        if (element!.IsLocked)
+        if (Groups.IsHeld(doc, element))
         {
             return $"Element '{element.Id}' is locked and cannot be removed.";
         }
@@ -292,9 +294,9 @@ public static class DocumentOps
             return error;
         }
 
-        if (Groups.IsHeld(doc, element!))
+        if (Groups.IsHeld(doc, element))
         {
-            return $"Element '{element!.Id}' is locked and cannot be moved.";
+            return $"Element '{element.Id}' is locked and cannot be moved.";
         }
 
         bool hasAbsolute = op.X.HasValue || op.Y.HasValue || op.XMm.HasValue || op.YMm.HasValue;
@@ -304,7 +306,7 @@ public static class DocumentOps
             return "'move' requires x/y, xMm/yMm, dx/dy, or dxMm/dyMm.";
         }
 
-        int newX = element!.X;
+        int newX = element.X;
         int newY = element.Y;
         if (op.X.HasValue) newX = op.X.Value;
         if (op.Y.HasValue) newY = op.Y.Value;
@@ -333,7 +335,7 @@ public static class DocumentOps
             return error;
         }
 
-        if (element!.IsLocked)
+        if (Groups.IsHeld(doc, element))
         {
             return $"Element '{element.Id}' is locked and cannot be resized.";
         }
@@ -377,7 +379,7 @@ public static class DocumentOps
             return error;
         }
 
-        if (element!.IsLocked)
+        if (Groups.IsHeld(doc, element))
         {
             return $"Element '{element.Id}' is locked and cannot be rotated.";
         }
@@ -562,7 +564,7 @@ public static class DocumentOps
     }
 
     private static bool TryFindElement(
-        LabelDocument doc, Guid? id, out Element? element, out string? error)
+        LabelDocument doc, Guid? id, [NotNullWhen(true)] out Element? element, out string? error)
     {
         if (id is not { } target || target == Guid.Empty)
         {
@@ -611,6 +613,11 @@ public static class DocumentOps
                 return false;
             }
 
+            if (Groups.IsHeld(doc, found))
+            {
+                error = $"Element '{id}' or its group is locked.";
+                return false;
+            }
             elements.Add(found);
         }
 
@@ -664,16 +671,4 @@ public static class DocumentOps
         return false;
     }
 
-    private static string? FindMatchingKey(JsonObject obj, string requested)
-    {
-        foreach (KeyValuePair<string, JsonNode?> kv in obj)
-        {
-            if (string.Equals(kv.Key, requested, StringComparison.OrdinalIgnoreCase))
-            {
-                return kv.Key;
-            }
-        }
-
-        return null;
-    }
 }

@@ -4,6 +4,14 @@ User-visible changes on `main` since `v0.3.0`, updated through 2026-12-27.
 
 ## Unreleased
 
+### Editing with an assistant
+
+- Live MCP clients must pass the current `epoch` to `apply_ops`. Read it from
+  `get_open_label` or the last successful edit. Undo, redo and edits to the
+  same file invalidate older proposals, including delayed assistant replies.
+- `open_file` protects unsaved work. Operation batches reject edits to held
+  groups and updates to unknown or read-only properties.
+
 ### Windows distribution
 
 - Added the original Rust notices for `compiler_builtins`, `core_arch` and

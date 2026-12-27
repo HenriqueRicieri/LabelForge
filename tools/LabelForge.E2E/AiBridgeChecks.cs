@@ -150,6 +150,8 @@ internal static class AiBridgeChecks
         d.RedoCommand.Execute(null);
         Pump();
         Check("redo restores apply_ops batch", d.Document.Elements.Count, beforeCount + 2);
+        Check("an edit, undo and redo advance the document epoch", d.DocumentEpoch > epoch1, true);
+        epoch1 = d.DocumentEpoch;
 
         // 4. select + get_selection round-trip.
         Element firstElem = d.Document.Elements[0];
@@ -232,6 +234,31 @@ internal static class AiBridgeChecks
         Check("open_file succeeds", openFileRes.IsError, false);
         Check("open_file restored saved elements", d.Document.Elements.Count, beforeCount + 2);
         Check("open_file bumped DocumentEpoch", d.DocumentEpoch > epochBeforeOpen, true);
+
+        long cleanEpoch = d.DocumentEpoch;
+        d.Document.Elements.Add(new TextElement { Text = "operator edit", FontHeightDots = 30 });
+        d.NotifyDocumentEdited();
+        string edited = d.SerializeDocument();
+        AiToolResult replace = RunWithPump(() => Task.FromResult(Tool("open_file").Execute(
+            new JsonObject { ["path"] = "bridge-saved.lfl" }, aiCtx)));
+        Check("open_file protects unsaved operator edits",
+            replace.IsError && replace.Payload["code"]?.GetValue<string>() == "unsaved_changes"
+            && d.SerializeDocument() == edited, true);
+        applyArgs["epoch"] = cleanEpoch;
+        AiToolResult changed = RunWithPump(() => Task.FromResult(Tool("apply_ops").Execute(applyArgs, aiCtx)));
+        Check("stale edits are rejected within the same label",
+            changed.IsError && changed.Payload["code"]?.GetValue<string>() == "epoch_mismatch", true);
+
+        applyArgs["epoch"] = d.DocumentEpoch;
+        AiToolResult fresh = RunWithPump(() => Task.FromResult(Tool("apply_ops").Execute(applyArgs, aiCtx)));
+        int afterOnce = d.Document.Elements.Count;
+        AiToolResult replay = RunWithPump(() => Task.FromResult(Tool("apply_ops").Execute(applyArgs, aiCtx)));
+        Check("retrying the same edit cannot add the elements twice",
+            !fresh.IsError && replay.IsError && d.Document.Elements.Count == afterOnce, true);
+        applyArgs.Remove("epoch");
+        AiToolResult missing = RunWithPump(() => Task.FromResult(Tool("apply_ops").Execute(applyArgs, aiCtx)));
+        Check("a live edit requires the reviewed epoch", missing.IsError && d.Document.Elements.Count == afterOnce, true);
+        d.NewDocumentCommand.Execute(null);
 
         // 10. Clicking Disconnect hides badge; disabling AllowAiControl refuses new connections.
         aiBadge.Command!.Execute(null);

@@ -111,7 +111,7 @@ internal sealed class GetOpenLabelTool(AiBridgeClientPool pool) : BridgeToolBase
 
     public override string Description =>
         "Read the label currently open in the running LabelForge Designer, including its .lfl JSON, " +
-        "document epoch (pass to apply_ops/select/save to guard against file switches), ZPL, selection and findings.";
+        "document epoch (required for apply_ops and updated on every edit), ZPL, selection and findings.";
 
     public override JsonObject InputSchema => new()
     {
@@ -208,7 +208,7 @@ internal sealed class ApplyOpsTool(AiBridgeClientPool pool) : BridgeToolBase(poo
     public override JsonObject InputSchema => new()
     {
         ["type"] = "object",
-        ["required"] = new JsonArray("ops"),
+        ["required"] = new JsonArray("ops", "epoch"),
         ["properties"] = new JsonObject
         {
             ["ops"] = new JsonObject
@@ -217,7 +217,7 @@ internal sealed class ApplyOpsTool(AiBridgeClientPool pool) : BridgeToolBase(poo
                 ["items"] = new JsonObject { ["type"] = "object" },
                 ["description"] = "List of DocumentOps operations (add, update, remove, move, resize, rotate, align, distribute, group, ungroup, set_label, set_sample).",
             },
-            ["epoch"] = new JsonObject { ["type"] = "integer", ["description"] = "Optional document epoch from get_open_label; rejected if the user switched labels." },
+            ["epoch"] = new JsonObject { ["type"] = "integer", ["description"] = "Latest epoch from get_open_label or the last successful edit. Refresh after any change." },
             ["include_image"] = new JsonObject { ["type"] = "boolean", ["description"] = "Include rendered preview PNG in the response (default true)." },
             ["element_outlines"] = new JsonObject { ["type"] = "boolean", ["description"] = "Draw numbered element outlines on the preview PNG." },
             ["pipe_name"] = new JsonObject { ["type"] = "string", ["description"] = "Optional target window pipe_name from list_windows." },
@@ -237,11 +237,9 @@ internal sealed class ApplyOpsTool(AiBridgeClientPool pool) : BridgeToolBase(poo
             ["include_image"] = JsonArgHelpers.GetBool(arguments, "include_image", true),
             ["element_outlines"] = JsonArgHelpers.GetBool(arguments, "element_outlines", false),
         };
-        if (GetLong(arguments, "epoch") is long epoch)
-        {
-            req["epoch"] = epoch;
-        }
-
+        if (GetLong(arguments, "epoch") is not long epoch)
+            return AiToolResult.Error("Read get_open_label and pass its current epoch to apply_ops.");
+        req["epoch"] = epoch;
         return Forward("apply_ops", arguments, req);
     }
 }
@@ -278,7 +276,8 @@ internal sealed class OpenFileTool(AiBridgeClientPool pool) : BridgeToolBase(poo
     public override string Name => "open_file";
 
     public override string Description =>
-        "Open a .lfl label file (confined to configured --root directories) in the running LabelForge Designer window.";
+        "Open a .lfl file inside a configured --root in Designer. Refuses to replace unsaved edits. " +
+        "Ask the operator to save or discard them in Designer first.";
 
     public override JsonObject InputSchema => new()
     {

@@ -13,6 +13,10 @@ public static class LabelDocumentJson
 {
     public const int CurrentSchemaVersion = 2;
 
+    internal static string? EditableProperty(Element element, string key) =>
+        Options.GetTypeInfo(element.GetType()).Properties.FirstOrDefault(p =>
+            p.Set is not null && string.Equals(p.Name, key, StringComparison.OrdinalIgnoreCase))?.Name;
+
     private static readonly JsonSerializerOptions Options = new()
     {
         WriteIndented = true,

@@ -12,6 +12,7 @@ using LabelForge.Ai;
 using LabelForge.Ai.Assistant;
 using LabelForge.App.Localization;
 using LabelForge.Core.Checks;
+using LabelForge.Core.Io;
 using LabelForge.Core.Model;
 using LabelForge.Core.Rendering;
 using LabelForge.Core.Settings;
@@ -337,7 +338,8 @@ public sealed partial class AiAssistantViewModel : ViewModelBase, IDisposable
         }
 
         string modelId = SelectedModel?.Id ?? AiModelCatalog.DefaultModelFor(SelectedProvider.Kind);
-        LabelDocument snapshot = _getDocument();
+        // The worker may still be rendering while the operator edits the canvas.
+        LabelDocument snapshot = LabelDocumentJson.Deserialize(LabelDocumentJson.Serialize(_getDocument()));
         long epoch = _getEpoch();
         LabelCheckOptions checkOptions = _getCheckOptions();
         bool includeSamples = IncludeSampleValues;
@@ -371,6 +373,11 @@ public sealed partial class AiAssistantViewModel : ViewModelBase, IDisposable
                     cancellationToken: ct),
                 ct).ConfigureAwait(true);
 
+            if (epoch != _getEpoch())
+            {
+                StatusNote = Localizer.T("Ai.ProposalCleared");
+                return;
+            }
             if (result.WasCancelled)
             {
                 StatusNote = Localizer.T("Ai.Cancelled");

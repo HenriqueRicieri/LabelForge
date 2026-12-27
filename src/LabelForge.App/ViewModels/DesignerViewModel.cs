@@ -610,6 +610,7 @@ public partial class DesignerViewModel : ViewModelBase
     private void RecordUndo(string? coalesceKey = null)
     {
         string snapshot = LabelDocumentJson.Serialize(Document);
+        bool changed = _history.Current is { } previous && previous != snapshot;
         long now = Environment.TickCount64;
 
         bool coalesce = coalesceKey is not null
@@ -629,7 +630,8 @@ public partial class DesignerViewModel : ViewModelBase
         _lastCoalesceKey = coalesceKey;
         UpdateUndoState();
         UpdateDirty(snapshot);
-        Assistant?.RefreshDisclosure();
+        if (changed) BumpDocumentEpoch();
+        else Assistant?.RefreshDisclosure();
     }
 
     private void RestoreSnapshot(string snapshot)
@@ -654,6 +656,7 @@ public partial class DesignerViewModel : ViewModelBase
 
         // Restoring must not count as a new edit; a subsequent edit starts fresh.
         UpdateDirty(snapshot);
+        BumpDocumentEpoch();
         _lastRecordTicks = 0;
         _lastCoalesceKey = null;
         NotifyPrintSettingsChanged();

@@ -46,23 +46,24 @@ including [project compatibility](STATUS.md#project-compatibility) and
    alongside TCP. Keep target, data, quantity and Send visible at 1024 x 640.
   Test a missing queue, cancellation and uncertain delivery without a
   duplicate send. Reuse the [delivery rules](STATUS.md#corrections-on-main).
-2. **Test assisted troubleshooting with one technician.** Compare time to a
-   verified correction with and without MCP. Require review, undo and explicit
-   human control of printing before expanding the workflow.
-3. **Choose one Designer layout.** Keep the split view opt-in. Compare editing
+2. **Choose one Designer layout.** Keep the split view opt-in. Compare editing
    an existing field with source open and closed, a long record and creation
    from scratch. Target a 25% reduction in median edit time with no inspector
    tab switches or mistakes identifying the job. Check keyboard navigation,
    accessibility, languages, themes and mixed display scaling. Keep the
    classic default until this is demonstrated. This decision is independent
    of the corrective release.
-4. **Trace a mismatch offline.** Link a captured job and the comparison to
+3. **Trace a mismatch offline.** Link a captured job and the comparison to
    the first changed field, record and ZPL location. Test whether a technician
    can distinguish changed data, changed placement and a printer-only issue.
-5. **Try a read-only label library.** Browse, search and validate nested
+4. **Try a read-only label library.** Browse, search and validate nested
    folders together. Include duplicate names and broken files. Identify new,
    resolved, persistent and inconclusive findings per file and record, even
    when the total falls.
+5. **Test assisted troubleshooting with one technician.** Compare time to a
+   verified correction with and without MCP. Check the [live editing
+   safeguards](STATUS.md#corrections-on-main), undo and explicit human
+   control of printing before expanding the workflow.
 
 ## Deferred work
 

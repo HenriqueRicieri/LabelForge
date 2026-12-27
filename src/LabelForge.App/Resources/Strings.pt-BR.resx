@@ -121,7 +121,7 @@
     <value>Peça para adicionar campos, corrigir alertas ou ajustar o layout...</value>
   </data>
   <data name="Ai.ProposalCleared" xml:space="preserve">
-    <value>A proposta pendente do assistente foi limpa porque outra etiqueta foi aberta.</value>
+    <value>A etiqueta mudou. Faça o pedido de novo para revisar a versão atual.</value>
   </data>
   <data name="Ai.ProposalSummary" xml:space="preserve">
     <value>{0} edição(ões) proposta(s)</value>
