@@ -53,6 +53,11 @@ User-visible changes on `main` since `v0.3.0`, updated through 2026-12-27.
 
 ### Printing
 
+- Viewer can now send the reviewed bytes directly to a Windows RAW queue.
+  Choose a queue explicitly and check the data and total. Removing a queue
+  never redirects the job. Cancel during the queue check to send nothing.
+  If a write is interrupted, verify the printer before reviewing a retry.
+
 - An interrupted TCP write or incomplete Windows RAW job now reports
   uncertain delivery in the app and history. CLI exits with `5` in this
   case. Check the printer before retrying.

@@ -3099,8 +3099,32 @@
   <data name="Viewer.Preview" xml:space="preserve">
     <value>Vista previa</value>
   </data>
+  <data name="Viewer.QueueTitle" xml:space="preserve">
+    <value>Windows RAW</value>
+  </data>
+  <data name="Viewer.QueueHint" xml:space="preserve">
+    <value>Elige una cola que acepte ZPL sin procesar. Windows no confirma la impresión de la etiqueta.</value>
+  </data>
+  <data name="Viewer.QueueRefresh" xml:space="preserve">
+    <value>Actualizar</value>
+  </data>
+  <data name="Viewer.QueueChecking" xml:space="preserve">
+    <value>Consultando colas instaladas...</value>
+  </data>
+  <data name="Viewer.QueueEmpty" xml:space="preserve">
+    <value>No hay colas instaladas. Agrega una impresora en Windows y actualiza la lista.</value>
+  </data>
+  <data name="Viewer.QueueMissing" xml:space="preserve">
+    <value>La cola {0} no está disponible. Elige otra o actualiza la lista. No se envió nada.</value>
+  </data>
+  <data name="Viewer.QueueError" xml:space="preserve">
+    <value>No se pudieron consultar las colas. No se envió nada. {0}</value>
+  </data>
+  <data name="Viewer.QueueCancelled" xml:space="preserve">
+    <value>Se canceló antes del envío a Windows.</value>
+  </data>
   <data name="Viewer.Print.Tip" xml:space="preserve">
-    <value>Revise todos los formatos, los datos y el destino antes de enviar a la impresora de red</value>
+    <value>Revise todos los formatos, los datos y el destino antes de imprimir</value>
   </data>
   <data name="Viewer.EditReceivedCopy" xml:space="preserve">
     <value>Editar una copia</value>

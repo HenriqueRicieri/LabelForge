@@ -51,7 +51,8 @@ public partial class MainViewModel : ViewModelBase
         LabelForge.Core.Printing.PrintLogStore? printLogStore = null,
         string? aiBridgePipePrefix = null,
         LabelForge.Core.Settings.IAiSecretStore? aiSecretStore = null,
-        LabelForge.Ai.Assistant.IAiChatClientFactory? aiChatClientFactory = null)
+        LabelForge.Ai.Assistant.IAiChatClientFactory? aiChatClientFactory = null,
+        Services.IWindowsPrintQueues? viewerQueues = null)
     {
         LabelForge.Core.Printing.PrintLogStore sharedPrintLogs = printLogStore ?? new LabelForge.Core.Printing.PrintLogStore();
         Designer = new DesignerViewModel(
@@ -61,7 +62,8 @@ public partial class MainViewModel : ViewModelBase
             virtualPrinterStore,
             sharedPrintLogs,
             () => Designer.KeepPrintLogZpl,
-            () => Designer.GetViewerFieldCompletions());
+            () => Designer.GetViewerFieldCompletions(),
+            windowsQueues: viewerQueues);
         Viewer.ImportIntoDesignerRequested += async (zpl, name, sources) =>
         {
             if (!await CanReplaceDesignerAsync())

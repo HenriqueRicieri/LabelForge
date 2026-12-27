@@ -18,9 +18,10 @@ using LabelForge.Core.Printing;
 /// What reaches the printer, and what can be sent again later: every check compares the
 /// bytes a loopback printer received with the file, the preview values or the first run.
 /// </summary>
-internal static class PrintJobChecks
+internal static partial class PrintJobChecks
 {
-    public static void Run(MainWindow window, MainViewModel vm, string scratch, Action<string, object?, object?> check)
+    public static void Run(MainWindow window, MainViewModel vm, string scratch, TestPrintQueues queues,
+        Action<string, object?, object?> check)
     {
         string dir = Path.Combine(scratch, "print-jobs-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(dir);
@@ -58,6 +59,7 @@ internal static class PrintJobChecks
             FlyoutText(window, "PrintTotalText"), "Prints 7 labels, from 2 formats");
 
         CheckViewerReview(window, viewer, d.PrintLogs, dir, check);
+        CheckWindowsQueues(window, vm, queues, check);
 
         // The designer: real jobs keep the markers, a test print fills them.
         vm.SelectedTab = MainViewModel.DesignerTab;

@@ -198,6 +198,7 @@ public partial class ViewerViewModel : ViewModelBase
 
     public void ShutDown()
     {
+        InvalidatePrintReview();
         _renderCts?.Cancel();
         Localizer.Instance.LanguageChanged -= OnLanguageChanged;
         NetworkPrinter.PropertyChanged -= OnPrinterChanged;
@@ -553,8 +554,10 @@ public partial class ViewerViewModel : ViewModelBase
         LabelForge.Core.Printing.PrintLogStore? printLogStore = null,
         Func<bool>? keepPrintLogZpl = null,
         Func<IReadOnlyList<FieldSuggestionItem>>? fieldCompletions = null,
-        IZplRenderer? offlineRenderer = null)
+        IZplRenderer? offlineRenderer = null,
+        Services.IWindowsPrintQueues? windowsQueues = null)
     {
+        _windowsQueues = windowsQueues ?? (OperatingSystem.IsWindows() ? new Services.WindowsPrintQueues() : null);
         _renderer = offlineRenderer ?? new BinaryKitsRenderer();
         _comparisonRenderer = comparisonRenderer ?? (() => new LabelaryRenderer());
         _printLogs = printLogStore ?? new LabelForge.Core.Printing.PrintLogStore();

@@ -3099,8 +3099,32 @@
   <data name="Viewer.Preview" xml:space="preserve">
     <value>Preview</value>
   </data>
+  <data name="Viewer.QueueTitle" xml:space="preserve">
+    <value>Windows RAW</value>
+  </data>
+  <data name="Viewer.QueueHint" xml:space="preserve">
+    <value>Choose a queue that accepts raw ZPL. Windows cannot confirm that the label printed.</value>
+  </data>
+  <data name="Viewer.QueueRefresh" xml:space="preserve">
+    <value>Refresh</value>
+  </data>
+  <data name="Viewer.QueueChecking" xml:space="preserve">
+    <value>Checking installed queues...</value>
+  </data>
+  <data name="Viewer.QueueEmpty" xml:space="preserve">
+    <value>No installed queues. Add a printer in Windows and refresh.</value>
+  </data>
+  <data name="Viewer.QueueMissing" xml:space="preserve">
+    <value>Queue {0} is unavailable. Choose another queue or refresh. Nothing sent.</value>
+  </data>
+  <data name="Viewer.QueueError" xml:space="preserve">
+    <value>Could not check queues. Nothing sent. {0}</value>
+  </data>
+  <data name="Viewer.QueueCancelled" xml:space="preserve">
+    <value>Cancelled before sending to Windows.</value>
+  </data>
   <data name="Viewer.Print.Tip" xml:space="preserve">
-    <value>Review all formats, data and destination before sending to a network printer</value>
+    <value>Review all formats, data and destination before printing</value>
   </data>
   <data name="Viewer.EditReceivedCopy" xml:space="preserve">
     <value>Edit a copy</value>

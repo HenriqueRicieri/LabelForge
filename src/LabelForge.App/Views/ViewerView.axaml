@@ -68,8 +68,24 @@
                     <Button.Flyout>
                         <Flyout Placement="Bottom" Opened="OnPrintFlyoutOpened" Closed="OnPrintFlyoutClosed">
                             <ScrollViewer MaxHeight="540" HorizontalScrollBarVisibility="Disabled">
-                                <StackPanel Spacing="6" Width="368">
-                                    <Grid ColumnDefinitions="*,144" RowDefinitions="Auto,Auto" ColumnSpacing="8" RowSpacing="3">
+                                <StackPanel Spacing="5" Width="392">
+                                    <StackPanel Orientation="Horizontal" Spacing="20" IsVisible="{Binding SupportsWindowsQueues}"
+                                                IsEnabled="{Binding PrintTargetEnabled}">
+                                        <RadioButton GroupName="ViewerTransport" Content="TCP/IP" IsChecked="{Binding UseTcp, Mode=TwoWay}" />
+                                        <RadioButton Name="UseWindowsQueue" GroupName="ViewerTransport" Content="{loc:T Viewer.QueueTitle}"
+                                                     IsChecked="{Binding UseWindowsQueue, Mode=TwoWay}" />
+                                    </StackPanel>
+                                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8" IsVisible="{Binding UseWindowsQueue}"
+                                          IsEnabled="{Binding PrintTargetEnabled}">
+                                        <ComboBox Name="ViewerQueue" ItemsSource="{Binding WindowsQueues}" IsEnabled="{Binding !LoadingQueues}"
+                                                  SelectedItem="{Binding SelectedWindowsQueue, Mode=TwoWay}"
+                                                  HorizontalAlignment="Stretch" PlaceholderText="{loc:T Print.WindowsPlaceholder}"
+                                                  AutomationProperties.Name="{loc:T Print.WindowsPlaceholder}" />
+                                        <Button Grid.Column="1" Content="{loc:T Viewer.QueueRefresh}" Command="{Binding RefreshQueuesCommand}" />
+                                    </Grid>
+                                    <TextBlock Text="{loc:T Viewer.QueueHint}" IsVisible="{Binding UseWindowsQueue}" TextWrapping="Wrap"
+                                               FontSize="12" Opacity="0.8" />
+                                    <Grid ColumnDefinitions="*,144" RowDefinitions="Auto,Auto" ColumnSpacing="8" RowSpacing="3" IsVisible="{Binding UseTcp}">
                                         <TextBlock Text="{loc:T Print.PrinterAddress}" FontSize="12" Opacity="0.8" />
                                         <TextBlock Grid.Column="1" Text="{loc:T Print.Port}" FontSize="12" Opacity="0.8" />
                                         <TextBox Grid.Row="1" Text="{Binding NetworkPrinter.Host}" IsEnabled="{Binding !NetworkPrinter.IsBusy}"
@@ -79,16 +95,16 @@
                                                        IsEnabled="{Binding !NetworkPrinter.IsBusy}" Minimum="1" Maximum="65535"
                                                        Increment="1" FormatString="0" ParsingNumberStyle="None" />
                                     </Grid>
-                                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+                                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6" IsVisible="{Binding UseTcp}">
                                         <CheckBox IsChecked="{Binding NetworkPrinter.CheckBeforeSending}" IsEnabled="{Binding !NetworkPrinter.IsBusy}">
                                             <TextBlock Text="{loc:T Print.CheckBeforeSending}" TextWrapping="Wrap" FontSize="12" />
                                         </CheckBox>
                                         <Button Grid.Column="1" Content="{loc:T Print.CheckStatus}" Command="{Binding NetworkPrinter.CheckStatusCommand}" />
                                     </Grid>
-                                    <TextBlock Text="{loc:T Print.CheckBeforeSending.Hint}" TextWrapping="Wrap" FontSize="12" Opacity="0.8" />
+                                    <TextBlock Text="{loc:T Print.CheckBeforeSending.Hint}" TextWrapping="Wrap" FontSize="12" Opacity="0.8" IsVisible="{Binding UseTcp}" />
                                     <Separator />
                                     <Button Content="{loc:T Viewer.ReviewJob}" Command="{Binding RefreshPrintSummaryCommand}"
-                                            IsVisible="{Binding ReviewNeeded}" IsEnabled="{Binding !NetworkPrinter.IsBusy}"
+                                            IsVisible="{Binding ReviewNeeded}" IsEnabled="{Binding PrintTargetEnabled}"
                                             HorizontalAlignment="Stretch" />
                                     <TextBlock Name="PrintTotalText" Text="{Binding PrintTotalText}" FontWeight="SemiBold" FontSize="13"
                                                TextWrapping="Wrap" IsVisible="{Binding !ReviewNeeded}" />
@@ -105,11 +121,13 @@
                                                  TextWrapping="Wrap" ScrollViewer.VerticalScrollBarVisibility="Auto" />
                                     </Expander>
                                     <CheckBox IsChecked="{Binding AllowSamplePrint}" IsVisible="{Binding UsesSampleData}"
-                                              IsEnabled="{Binding !NetworkPrinter.IsBusy}">
+                                              IsEnabled="{Binding PrintTargetEnabled}">
                                         <TextBlock Text="{loc:T Viewer.AllowSamplePrint}" TextWrapping="Wrap" FontSize="12" />
                                     </CheckBox>
                                     <Button Content="{loc:T Print.SendToPrinter}" Command="{Binding PrintCommand}"
-                                            IsEnabled="{Binding !NetworkPrinter.IsBusy}" HorizontalAlignment="Stretch" />
+                                            IsVisible="{Binding !CheckingQueue}" HorizontalAlignment="Stretch" />
+                                    <Button Content="{loc:T Common.Cancel}" Command="{Binding CancelQueueCheckCommand}"
+                                            IsVisible="{Binding CheckingQueue}" HorizontalAlignment="Stretch" />
                                     <TextBlock Text="{Binding NetworkPrinter.StatusText}" FontSize="12" TextWrapping="Wrap"
                                                IsVisible="{Binding NetworkPrinter.StatusText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
                                 </StackPanel>

@@ -3099,8 +3099,32 @@
   <data name="Viewer.Preview" xml:space="preserve">
     <value>Prévia</value>
   </data>
+  <data name="Viewer.QueueTitle" xml:space="preserve">
+    <value>Windows RAW</value>
+  </data>
+  <data name="Viewer.QueueHint" xml:space="preserve">
+    <value>Escolha uma fila que aceite ZPL bruto. O Windows não confirma a impressão da etiqueta.</value>
+  </data>
+  <data name="Viewer.QueueRefresh" xml:space="preserve">
+    <value>Atualizar</value>
+  </data>
+  <data name="Viewer.QueueChecking" xml:space="preserve">
+    <value>Consultando filas instaladas...</value>
+  </data>
+  <data name="Viewer.QueueEmpty" xml:space="preserve">
+    <value>Nenhuma fila instalada. Adicione uma impressora no Windows e atualize a lista.</value>
+  </data>
+  <data name="Viewer.QueueMissing" xml:space="preserve">
+    <value>A fila {0} está indisponível. Escolha outra fila ou atualize a lista. Nada foi enviado.</value>
+  </data>
+  <data name="Viewer.QueueError" xml:space="preserve">
+    <value>Não foi possível consultar as filas. Nada foi enviado. {0}</value>
+  </data>
+  <data name="Viewer.QueueCancelled" xml:space="preserve">
+    <value>Cancelado antes do envio ao Windows.</value>
+  </data>
   <data name="Viewer.Print.Tip" xml:space="preserve">
-    <value>Revise todos os formatos, os dados e o destino antes de enviar à impressora de rede</value>
+    <value>Revise todos os formatos, os dados e o destino antes de imprimir</value>
   </data>
   <data name="Viewer.EditReceivedCopy" xml:space="preserve">
     <value>Editar uma cópia</value>

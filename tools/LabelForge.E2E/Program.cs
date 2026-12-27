@@ -77,6 +77,7 @@ if (Directory.Exists(recoveryDir))
 // The offline engine stands in for it, so what is exercised is the comparison rather
 // than the service.
 string aiBridgePrefix = $"LabelForge.Ai.E2E.{Guid.NewGuid():N}.";
+var viewerQueues = new TestPrintQueues();
 MainViewModel CreateShell() => new MainViewModel(
     new LabelForge.Core.Media.UserMediaStore(presetsPath),
     new LabelForge.Core.Fields.FieldCatalogStore(catalogsPath),
@@ -89,6 +90,7 @@ MainViewModel CreateShell() => new MainViewModel(
     virtualPrinterStore: new LabelForge.Core.Printing.VirtualPrinterStore(Path.Combine(scratchRoot, "e2e-virtual-printer")),
     printLogStore: new LabelForge.Core.Printing.PrintLogStore(Path.Combine(scratchRoot, "e2e-print-log.jsonl")),
     aiBridgePipePrefix: aiBridgePrefix,
+    viewerQueues: viewerQueues,
     aiSecretStore: new LabelForge.Core.Settings.InMemoryAiSecretStore());
 ViewerViewModel CreateViewer(Func<IZplRenderer> comparison, IZplRenderer? offline = null) => new(
     comparison,
@@ -660,7 +662,7 @@ if (args.FirstOrDefault() == "printer-status")
 }
 if (args.FirstOrDefault() == "print-jobs")
 {
-    PrintJobChecks.Run(window, vm, scratchRoot, (label, found, wanted) => Check(label, found, wanted));
+    PrintJobChecks.Run(window, vm, scratchRoot, viewerQueues, (label, found, wanted) => Check(label, found, wanted));
     Console.WriteLine($"{graded} print job checks graded, {disagreed.Count} disagreed");
     vm.Designer.ShutDown();
     window.Close();

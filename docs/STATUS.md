@@ -59,7 +59,10 @@ The published Windows package still needs the
   received jobs retain their bytes. A missing column in either format
   blocks the whole send. Changing the document, row, format or destination
   invalidates the review. Viewer and CLI report unknown quantities when
-  they cannot resolve `^PQ`. Printer output still needs a physical check.
+  they cannot resolve `^PQ`. A simulated Windows spooler verified missing
+  queues, cancellation, edits during delivery, duplicate clicks, retained
+  bytes and partial writes. Both transports fit the native print panel at
+  1024 x 640. A real Windows queue and paper output still need a check.
 - **Literal field data.** All nine Code 128 examples from the review
   decoded offline to the intended values after raw ZPL batch export.
   The equivalent `.lfl` control still passed. A local receiver verified
