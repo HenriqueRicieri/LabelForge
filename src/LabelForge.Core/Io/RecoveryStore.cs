@@ -74,6 +74,8 @@ public sealed class RecoveryStore : IDisposable
 
     public string SnapshotPath => _snapshotPath;
 
+    public string? LastReadError { get; private set; }
+
     /// <summary>
     /// Writes the current document over this session's snapshot.
     /// </summary>
@@ -136,6 +138,7 @@ public sealed class RecoveryStore : IDisposable
     public IReadOnlyList<RecoverySnapshot> FindAbandoned()
     {
         var found = new List<RecoverySnapshot>();
+        LastReadError = null;
         try
         {
             if (!Directory.Exists(_directory))
@@ -151,14 +154,19 @@ public sealed class RecoveryStore : IDisposable
                     continue;
                 }
 
-                if (Read(path) is { } snapshot)
+                if (Read(path, out string? error) is { } snapshot)
                 {
                     found.Add(snapshot);
                 }
+                else if (error is not null)
+                {
+                    LastReadError ??= $"{Path.GetFileName(path)}: {error}";
+                }
             }
         }
-        catch (Exception)
+        catch (Exception ex)
         {
+            LastReadError ??= ex.Message;
             return found;
         }
 
@@ -176,9 +184,13 @@ public sealed class RecoveryStore : IDisposable
             var claim = TryClaim(candidate.SnapshotPath);
             if (claim is null) continue;
             // Another session may have finished with this snapshot since the scan.
-            if (Read(candidate.SnapshotPath) is not { } current)
+            if (Read(candidate.SnapshotPath, out string? error) is not { } current)
             {
                 claim.Dispose();
+                if (error is not null)
+                {
+                    LastReadError ??= $"{Path.GetFileName(candidate.SnapshotPath)}: {error}";
+                }
                 continue;
             }
             _offerLock = claim;
@@ -306,20 +318,26 @@ public sealed class RecoveryStore : IDisposable
         }
     }
 
-    private static RecoverySnapshot? Read(string path)
+    private static RecoverySnapshot? Read(string path, out string? error)
     {
+        error = null;
         try
         {
             Envelope? envelope =
                 JsonSerializer.Deserialize<Envelope>(File.ReadAllText(path), Options);
 
-            return string.IsNullOrWhiteSpace(envelope?.Lfl)
-                ? null
-                : new RecoverySnapshot(
-                    path, envelope.Lfl, envelope.OriginalPath, File.GetLastWriteTimeUtc(path), envelope.ProtectedInputs);
+            if (string.IsNullOrWhiteSpace(envelope?.Lfl))
+            {
+                error = "The snapshot is empty or has no document.";
+                return null;
+            }
+
+            return new RecoverySnapshot(
+                path, envelope.Lfl, envelope.OriginalPath, File.GetLastWriteTimeUtc(path), envelope.ProtectedInputs);
         }
-        catch (Exception)
+        catch (Exception ex)
         {
+            error = ex.Message;
             return null;
         }
     }

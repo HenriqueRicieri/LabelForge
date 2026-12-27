@@ -240,6 +240,19 @@ public sealed class RecoveryStoreTests : IDisposable
         Assert.Empty(next.FindAbandoned());
     }
 
+    [Fact]
+    public void ACorruptSnapshot_IsReportedWithoutThrowing()
+    {
+        Directory.CreateDirectory(_directory);
+        File.WriteAllText(Path.Combine(_directory, "broken.recovery.json"), "{ not json");
+
+        using var next = new RecoveryStore(_directory, "next");
+
+        Assert.Null(next.ClaimLatest());
+        Assert.NotNull(next.LastReadError);
+        Assert.Contains("broken.recovery.json", next.LastReadError);
+    }
+
     /// <summary>Nothing to recover from is the ordinary case and must be silent.</summary>
     [Fact]
     public void AMissingDirectory_IsNotAFailure() =>
