@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "runtimeIdentifier": "win-x64",
-  "reviewed": "2026-12-06",
+  "reviewed": "2026-12-26",
   "packages": [
     {
       "id": "Microsoft.NETCore.App.Runtime.win-x64",
@@ -394,18 +394,31 @@
       "source": "https://static.rust-lang.org/dist/2026-06-03/rustc-nightly-x86_64-pc-windows-msvc.tar.xz#rustc-nightly-x86_64-pc-windows-msvc/LICENSE-MIT"
     },
     {
+      "path": "Rust-compiler-builtins-LICENSE.txt",
+      "sha256": "ab6eec6caf0fa5775e411c7a8bc6a45c4ef2956b0980b157ab74fc5cd62a928b",
+      "source": "https://static.rust-lang.org/dist/2026-06-03/rust-src-nightly.tar.xz#rust-src-nightly/rust-src/lib/rustlib/src/rust/library/compiler-builtins/LICENSE.txt"
+    },
+    {
+      "path": "Rust-core_arch-LICENSE-MIT.txt",
+      "sha256": "29662666b44dff84977b46e05642cdef910bc3a93a17b5fd86e632bafa59cf21",
+      "source": "https://static.rust-lang.org/dist/2026-06-03/rust-src-nightly.tar.xz#rust-src-nightly/rust-src/lib/rustlib/src/rust/library/stdarch/crates/core_arch/LICENSE-MIT"
+    },
+    {
+      "path": "Rust-core_simd-LICENSE-MIT.txt",
+      "sha256": "eb07d497d26e6d68fbc76e793f5e5c9cfa197df2a580e47383569c287a55edf9",
+      "source": "https://static.rust-lang.org/dist/2026-06-03/rust-src-nightly.tar.xz#rust-src-nightly/rust-src/lib/rustlib/src/rust/library/portable-simd/crates/core_simd/LICENSE-MIT"
+    },
+    {
       "path": "Velopack-NATIVE-NOTICES.txt",
       "sha256": "4db9d68e0c74d7eb5cb953230fb1f2d1fb540dd16829d5531cf2331de8c51281",
       "source": "Native inventory from pinned Velopack 1.2.0 source; per-component origins and original byte hashes in native-manifest.json."
     },
     {
       "path": "native-manifest.json",
-      "sha256": "42b2dc16620259616bc37e9ea3e83b4cff091f830056bfc700b50f368c1c06a4",
+      "sha256": "6ec296af2a6cdc92c3a7a6b5c9039ba6fa96871e60d0b4c8112fe199bbd6c4c8",
       "source": "Native inventory from pinned Velopack 1.2.0 source; per-component origins and original byte hashes in native-manifest.json."
     }
   ],
-  "remainingReview": [
-    "Establish the Rust compiler/standard-library revision used for the prebuilt Velopack 1.2.0 helpers and reconcile its exact notices; the release-date snapshot is supplemental."
-  ],
+  "remainingReview": [],
   "nativeInventory": "native-manifest.json"
 }

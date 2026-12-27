@@ -4,6 +4,12 @@ User-visible changes on `main` since `v0.3.0`, updated through 2026-12-26.
 
 ## Unreleased
 
+### Windows distribution
+
+- Added the original Rust notices for `compiler_builtins`, `core_arch` and
+  `core_simd` to the Windows package. The [native inventory](licenses/native-manifest.json)
+  now records the compiler and library revision for the Velopack 1.2.0 helpers.
+
 ### File protection
 
 - CLI export rejects an `--output` that points to the project, ZPL source

@@ -1,6 +1,6 @@
 # Third-Party Notices
 
-Reviewed 2026-12-06 against the self-contained Windows x64 publish. LabelForge
+Reviewed 2026-12-26 against the self-contained Windows x64 publish. LabelForge
 redistributes the components listed below. Their original copyright, license and
 vendor notice texts travel in the `licenses` directory beside the application.
 [The inventory](licenses/manifest.json) records exact package versions, source
@@ -8,9 +8,8 @@ URLs and SHA-256 hashes for those texts.
 
 `scripts/check-third-party-notices.ps1` compares that inventory with the published
 `LabelForge.App.deps.json` and checks copied notice bytes. Packaging runs this check
-before creating the installer; dependency/version changes require another review.
+before creating the installer. Dependency changes require another review.
 The native helpers added by Velopack have a separate inventory described below.
-Their exact Rust standard-library revision remains a release review item.
 
 ## Native Windows installer helpers
 
@@ -36,25 +35,31 @@ WebView2 SDK 1.0.3800.47 byte-for-byte. Its original
 [notice](licenses/WebView2Loader-NOTICE.txt) are included. LabelForge does not
 bundle the WebView2 browser runtime.
 
-[Rust library notices](licenses/Rust-COPYRIGHT-library.html),
-[MIT](licenses/Rust-LICENSE-MIT.txt) and [Apache](licenses/Rust-LICENSE-APACHE.txt)
-come from the official 2026-06-03 nightly distribution, the Velopack release date.
-This is supplemental coverage, not proof of the compiler used for the prebuilt
-helpers. The [upstream Windows build workflow at the reviewed commit](https://github.com/velopack/velopack/blob/f2edcbcafb81da5b3c884aaea330e225ad91d8b6/.github/workflows/build-rust.yml)
-uses an unpinned `nightly-x86_64-pc-windows-msvc` toolchain and `build-std` for
-the x86 helpers. Its [successful 2026-06-03 Windows job](https://github.com/velopack/velopack/actions/runs/26919411102/job/79416485334)
-has an expired HTTP 410 log; the build artifacts had one-day retention.
-The published vpk 1.2.0 assets do not include helper PDBs. The pinned binaries
-contain nightly `rust-src` paths but no compiler commit/date string found in
-their printable bytes. Establishing the actual compiler/library revision and
-reconciling its notices remains open. A rebuild with a pinned toolchain or a
-verifiable upstream build record would close it. The Rust 1.98.1 tools used for
-metadata analysis are unrelated to that original compilation.
-
 `scripts/check-velopack-notices.ps1` rejects changes to the pinned packer or any
 of the three helper inputs. Packaging calls the verified packer entry point
 directly. The runtime notice check also verifies every original native text
-segment and the supplemental notice files before packing.
+segment and the notice files before packing.
+
+### Rust standard library
+
+The [Velopack 1.2.0 release](https://github.com/velopack/velopack/releases/tag/1.2.0)
+includes an x86 static library in `velopack_libc_1.2.0.zip`. Its
+`compiler_builtins` object records `rustc 1.98.0-nightly (d595fce01 2026-06-02)`.
+The [Windows build](https://github.com/velopack/velopack/blob/f2edcbcafb81da5b3c884aaea330e225ad91d8b6/.github/workflows/build-rust.yml#L22-L39)
+produced that library and all three helpers in a single Cargo invocation
+with `build-std`. The [release workflow](https://github.com/velopack/velopack/blob/f2edcbcafb81da5b3c884aaea330e225ad91d8b6/.github/workflows/release.yml#L39-L75)
+selects the vpk and C packages from the same build run. This links the
+compiler marker to the reviewed inputs through the upstream build process.
+The individual executables do not carry that marker.
+
+The [Rust channel manifest](https://static.rust-lang.org/dist/2026-06-03/channel-rust-nightly.toml)
+identifies revision `d595fce01043347bf7f80e85b76dcc41b59a3e6e` for both
+`rustc` and `rust-src`. The distribution supplies the [library notices](licenses/Rust-COPYRIGHT-library.html),
+[MIT](licenses/Rust-LICENSE-MIT.txt) and [Apache](licenses/Rust-LICENSE-APACHE.txt)
+texts. The matching source archive supplies the additional
+[compiler-builtins](licenses/Rust-compiler-builtins-LICENSE.txt),
+[core_arch](licenses/Rust-core_arch-LICENSE-MIT.txt) and
+[core_simd](licenses/Rust-core_simd-LICENSE-MIT.txt) notices.
 
 ## Runtime packages
 

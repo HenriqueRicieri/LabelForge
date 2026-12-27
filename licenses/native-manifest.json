@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "reviewed": "2026-09-26",
+  "reviewed": "2026-12-26",
   "tool": {
     "id": "vpk",
     "version": "1.2.0",
@@ -6795,17 +6795,44 @@
   },
   "rustStandardLibrary": {
     "version": "1.98.0-nightly (d595fce01 2026-06-02)",
+    "commit": "d595fce01043347bf7f80e85b76dcc41b59a3e6e",
     "url": "https://static.rust-lang.org/dist/2026-06-03/rustc-nightly-x86_64-pc-windows-msvc.tar.xz",
     "sha256": "dfbbe0b6d3bffcb34f6005e9dd893021ba4d882a3e9db3e1162dec80d3707843",
-    "scope": "Supplemental release-date Rust standard-library notices. The compiler version of the prebuilt Velopack helpers is not established.",
+    "channel": {
+      "url": "https://static.rust-lang.org/dist/2026-06-03/channel-rust-nightly.toml",
+      "sha256": "ad834afc9e3d704c6cdaf0a3b0e1fecd012463a4fa3c02f6d72d56471102ca20"
+    },
+    "rustSrc": {
+      "url": "https://static.rust-lang.org/dist/2026-06-03/rust-src-nightly.tar.xz",
+      "sha256": "a3d1f3efb5d6a9fdd73e172a8c755c72428b0dc12ed798eb5204105286c8764c"
+    },
+    "evidence": {
+      "windowsJob": "https://github.com/velopack/velopack/actions/runs/26919411102/job/79416485334",
+      "vpk": {
+        "url": "https://github.com/velopack/velopack/releases/download/1.2.0/vpk.1.2.0.nupkg",
+        "sha256": "3e458a676be46d1122e522312db18411f36ea8c70e586f81a676695d43f89dbc"
+      },
+      "companion": {
+        "url": "https://github.com/velopack/velopack/releases/download/1.2.0/velopack_libc_1.2.0.zip",
+        "sha256": "547262ed7a1ab1ff62f580aa53851ede2f1a451ac61b8974eb7bc01117488835",
+        "member": "lib-static/velopack_libc_win_x86_msvc.lib",
+        "memberSha256": "3ec30b91202ebb7f152b67ff2d9e2e3aeec43483bb8bc826d0bfad94dac89623"
+      },
+      "method": "The x86 static library records the rustc version in compiler_builtins. The pinned Windows workflow built that library and all three helper inputs in one Cargo invocation with build-std. The channel manifest identifies the matching rustc and rust-src revision."
+    },
+    "registryCrates": [
+      "cfg-if-1.0.4",
+      "hashbrown-0.17.1",
+      "rustc-demangle-0.1.27"
+    ],
     "notices": [
       "Rust-COPYRIGHT-library.html",
       "Rust-LICENSE-APACHE.txt",
-      "Rust-LICENSE-MIT.txt"
-    ],
-    "status": "Supplemental snapshot, not exact compiler provenance. Original build logs unavailable (GitHub HTTP 410); release-date nightly notices do not prove the helper standard-library revision."
+      "Rust-LICENSE-MIT.txt",
+      "Rust-compiler-builtins-LICENSE.txt",
+      "Rust-core_arch-LICENSE-MIT.txt",
+      "Rust-core_simd-LICENSE-MIT.txt"
+    ]
   },
-  "remainingReview": [
-    "Establish the Rust compiler/standard-library revision used for the prebuilt Velopack 1.2.0 helpers and reconcile its exact notices; the release-date snapshot is supplemental."
-  ]
+  "remainingReview": []
 }

@@ -223,8 +223,6 @@ and the exact WebView2 static loader. Packaging verifies
 the pinned vpk 1.2.0 packer and its three x86 helper inputs, then calls that verified
 entry point directly; a newer global shim does not select a different packer.
 `-VelopackDirectory` accepts an extracted reviewed tool package when needed.
-The exact Rust compiler/standard-library provenance remains a release check;
-release-date Rust notices are supplemental. See [third-party notices](../THIRD-PARTY-NOTICES.md).
 
 Velopack rejects versions already present in its output directory. To rebuild a local
 candidate, use a fresh folder with `-OutputDirectory artifacts/releases/candidate-name`.
@@ -237,6 +235,39 @@ installation, upgrade and publication as separate steps. Follow the
 Setup shows `scripts/installer-splash.png` while it installs. It is generated from
 the app icon by `scripts/make-installer-splash.ps1`; rerun that script after the
 icon or the name changes and commit the new image.
+
+### Checking the Velopack Rust notices
+
+The [Rust review](../THIRD-PARTY-NOTICES.md#rust-standard-library) applies to
+the pinned x86 inputs in [the native inventory](../licenses/native-manifest.json).
+To repeat it with Python 3.11 or newer, run the following from the repository
+root. The first command downloads five pinned files into `artifacts/velopack-rust`.
+The second works offline. Use `--cache <folder>` for an existing set of files.
+
+```powershell
+python scripts/verify-velopack-rust.py --download
+python scripts/verify-velopack-rust.py
+```
+
+The script checks package hashes, the compiler marker in the x86 static
+library, the Rust channel and archive revisions, and the original notice
+bytes. It reads the archives without running their contents. Normal packaging
+uses the local inventory and does not run this download step.
+
+On a Velopack change, first confirm that the
+[Windows workflow](https://github.com/velopack/velopack/blob/f2edcbcafb81da5b3c884aaea330e225ad91d8b6/.github/workflows/build-rust.yml#L22-L39)
+still builds the helpers and library together. Trace the artifacts through
+[packaging](https://github.com/velopack/velopack/blob/f2edcbcafb81da5b3c884aaea330e225ad91d8b6/.github/workflows/build-packages.yml#L34-L91)
+and [release](https://github.com/velopack/velopack/blob/f2edcbcafb81da5b3c884aaea330e225ad91d8b6/.github/workflows/release.yml#L39-L75)
+at the new revision. Recheck the target and features. For 1.2.0, the command
+below ran in the matching `rust-src` archive's `lib/rustlib/src/rust/library`
+directory with the 2026-06-03 nightly Cargo and rustc. Its registry entries
+are recorded in `rustStandardLibrary.registryCrates`. The verifier uses that
+reviewed list, so refresh it when the toolchain or target changes.
+
+```powershell
+cargo tree --frozen --target i686-win7-windows-msvc -e normal,build -p core -p alloc -p std -p panic_abort --features std/backtrace,std/panic-unwind
+```
 
 ### Windows installation test
 

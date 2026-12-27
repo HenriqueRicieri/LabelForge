@@ -123,13 +123,29 @@ For current source behavior see [corrections on main](#corrections-on-main).
 
 ## Verification
 
+### Windows helper notices on 2026-12-26
+
+The published vpk 1.2.0 packer and all three x86 helper inputs matched the
+[native inventory](../licenses/native-manifest.json). The companion static
+library identifies Rust revision `d595fce01` for that build. The
+[notice check](DEVELOPMENT.md#checking-the-velopack-rust-notices) matched
+18 source notice files after adding three distinct texts for
+`compiler_builtins`, `core_arch` and `core_simd`. See the
+[evidence and scope](../THIRD-PARTY-NOTICES.md#rust-standard-library).
+
+In the local unsigned `0.10.1-qa.notices` build, the portable ZIP and full
+update package both matched the same 270 publish files byte for byte,
+including all six Rust notices. Setup contained the full package unchanged.
+This check read the installer without running it.
+
 ### Installation, updates and recovery on 2026-12-26
 
-- The [Windows job at `0b3775b`](https://github.com/HenriqueRicieri/LabelForge/actions/runs/51997021076/job/160768148521)
-  installed a separate QA build, upgraded from `v0.10.0`, rolled back and
-  uninstalled. It checked the registered open command and used explicit
-  packages. The [current installation test](DEVELOPMENT.md#windows-installation-test)
-  also opens projects through the Windows shell.
+- The [Windows job at `63eafbf`](https://github.com/HenriqueRicieri/LabelForge/actions/runs/52035994480/job/160893449410)
+  opened different projects through the Windows shell after clean installation,
+  upgrade from `v0.10.0` and rollback. It verified the executable, window
+  title, recent files and clean exit. All ten protected files matched their
+  expected hashes after uninstall. The [test](DEVELOPMENT.md#windows-installation-test)
+  used explicit update packages from a separate QA build and the published release.
 - Two native Windows sessions used the assemblies from the unsigned
   `0.10.1-qa.0b3775b` portable ZIP. Cancelling Code 128 review preserved
   the label and recovery file. After a restart, the reviewed copy retained
@@ -140,6 +156,13 @@ For current source behavior see [corrections on main](#corrections-on-main).
   ignored a prerelease, selected the full QA package when listed as stable
   and rejected a damaged copy. The QA client also declined equal and older
   versions. No update was applied by this test.
+- With installation paths and versions simulated, the actual
+  [v0.9.0](https://github.com/HenriqueRicieri/LabelForge/releases/tag/v0.9.0)
+  client queried GitHub and downloaded the published
+  [v0.10.0](https://github.com/HenriqueRicieri/LabelForge/releases/tag/v0.10.0)
+  full package into an isolated folder. Its size and SHA-256 matched the
+  release. The `v0.10.0` and `0.10.1-qa.notices` clients received no offer
+  from the same live feed. The updater was never started.
 
 Repeat the [release checks](ROADMAP.md#release-checks) on the final files,
 including Explorer launch, live update detection and recovery.
@@ -190,9 +213,9 @@ It produced no GitHub Release.
   and reopened Viewer history. The receiver saw the original bytes on
   all 15 sends. All ten Viewer history entries matched.
 - This rehearsal inspected Setup without running it. It did not test
-  installation, update, rollback, physical printing or upstream encoding. The
-  [Velopack helper provenance review](DEVELOPMENT.md#windows-packaging)
-  also remains open.
+  installation, update, rollback, physical printing or upstream encoding.
+  The [helper notice review](#windows-helper-notices-on-2026-12-26) followed
+  this rehearsal.
 
 <details>
 <summary>SHA-256 for this local build only</summary>

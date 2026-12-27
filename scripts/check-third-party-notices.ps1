@@ -72,6 +72,9 @@ foreach ($component in @($manifest.packages) + @($manifest.fonts)) {
     }
 }
 
+if (-not $files.ContainsKey($manifest.nativeInventory)) {
+    throw "Unlisted native inventory: $($manifest.nativeInventory)"
+}
 $native = Get-Content -LiteralPath (Join-Path $root "licenses\$($manifest.nativeInventory)") -Raw | ConvertFrom-Json
 $bundleBytes = [System.IO.File]::ReadAllBytes((Join-Path $root "licenses\$($native.bundle)"))
 $hasher = [System.Security.Cryptography.SHA256]::Create()
@@ -87,9 +90,11 @@ try {
         }
     }
 } finally { $hasher.Dispose() }
-foreach ($component in @($native.webview2Loader, $native.rustStandardLibrary)) {
+foreach ($name in @('webview2Loader', 'rustStandardLibrary')) {
+    $component = $native.$name
+    if (-not $component.notices) { throw "No notices assigned to $name" }
     foreach ($notice in $component.notices) {
-        if (-not $files.ContainsKey($notice)) { throw "Unlisted supplemental native notice: $notice" }
+        if (-not $files.ContainsKey($notice)) { throw "Unlisted notice for ${name}: $notice" }
     }
 }
 
