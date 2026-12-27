@@ -60,11 +60,7 @@ public partial class App : Application
 
             // Ending the session removes its crash snapshot, which is the only thing that
             // distinguishes a shutdown from a crash on the next start.
-            desktop.ShutdownRequested += (_, _) =>
-            {
-                main.Viewer.ShutDown();
-                main.Designer.ShutDown();
-            };
+            desktop.ShutdownRequested += (_, _) => main.ShutDown();
         }
 
         base.OnFrameworkInitializationCompleted();

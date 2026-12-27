@@ -55,6 +55,8 @@ public sealed class RecoveryStore : IDisposable
     private readonly string _snapshotPath;
     private readonly string _lockPath;
     private FileStream? _lock;
+    private FileStream? _offerLock;
+    private RecoverySnapshot? _offered;
     private bool _disposed;
 
     public static string DefaultDirectory => UserDataPaths.FilePath("recovery");
@@ -110,6 +112,7 @@ public sealed class RecoveryStore : IDisposable
     /// </summary>
     public void Clear()
     {
+        if (_lock is null) return;
         try
         {
             if (File.Exists(_snapshotPath))
@@ -162,26 +165,66 @@ public sealed class RecoveryStore : IDisposable
         return found.OrderByDescending(s => s.SavedAtUtc).ToArray();
     }
 
+    /// <summary>Hold one offer until a decision or shutdown. A plain directory scan,
+    /// such as the migration check, must not claim work on behalf of an editor.</summary>
+    public RecoverySnapshot? ClaimLatest()
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        if (_offered is not null) return _offered;
+        foreach (RecoverySnapshot candidate in FindAbandoned())
+        {
+            var claim = TryClaim(candidate.SnapshotPath);
+            if (claim is null) continue;
+            // Another session may have finished with this snapshot since the scan.
+            if (Read(candidate.SnapshotPath) is not { } current)
+            {
+                claim.Dispose();
+                continue;
+            }
+            _offerLock = claim;
+            return _offered = current;
+        }
+        return null;
+    }
+
+    private static FileStream? TryClaim(string path)
+    {
+        try
+        {
+            return new FileStream(path[..^SnapshotExtension.Length] + LockExtension,
+                FileMode.OpenOrCreate, FileAccess.Write, FileShare.None);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return null;
+        }
+    }
+
     /// <summary>Removes a snapshot the user has finished with, whether it was recovered
     /// or thrown away. Both are decisions; only an undecided one is worth keeping.</summary>
     public void Discard(string snapshotPath)
     {
+        if (!snapshotPath.EndsWith(SnapshotExtension, StringComparison.OrdinalIgnoreCase)
+            || !FileIdentity.SamePath(Path.GetDirectoryName(Path.GetFullPath(snapshotPath))!, _directory))
+            return;
+        bool offered = _offered?.SnapshotPath == snapshotPath;
+        using var claim = offered ? _offerLock : TryClaim(snapshotPath);
+        if (claim is null) return;
         try
         {
-            if (File.Exists(snapshotPath))
-            {
-                File.Delete(snapshotPath);
-            }
-
-            string owner = snapshotPath[..^SnapshotExtension.Length] + LockExtension;
-            if (File.Exists(owner))
-            {
-                File.Delete(owner);
-            }
+            File.Delete(snapshotPath);
         }
-        catch (Exception)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             // Same reasoning as Clear: a leftover file is a nuisance, never a loss.
+        }
+        finally
+        {
+            if (offered)
+            {
+                _offerLock = null;
+                _offered = null;
+            }
         }
     }
 
@@ -211,7 +254,11 @@ public sealed class RecoveryStore : IDisposable
         }
 
         _disposed = true;
-        _lock?.Dispose();
+        _offerLock?.Dispose();
+        _offerLock = null;
+        _offered = null;
+        if (_lock is null) return;
+        _lock.Dispose();
         _lock = null;
 
         try
@@ -230,7 +277,7 @@ public sealed class RecoveryStore : IDisposable
 
     private void TakeLock() =>
         _lock ??= new FileStream(
-            _lockPath, FileMode.Create, FileAccess.Write, FileShare.Read);
+            _lockPath, FileMode.OpenOrCreate, FileAccess.Write, FileShare.None);
 
     /// <summary>True when nothing holds the snapshot's lock, which means the session that
     /// wrote it is gone. A snapshot with no lock file at all counts as abandoned: the

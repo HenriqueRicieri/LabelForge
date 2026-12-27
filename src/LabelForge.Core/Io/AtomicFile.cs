@@ -76,9 +76,17 @@ public static class AtomicFile
         try
         {
             await write(temporary).ConfigureAwait(false);
-            beforeCommit?.Invoke();
-            cancellationToken.ThrowIfCancellationRequested();
-            Commit(temporary, path);
+            if (beforeCommit is null) Finish();
+            else LocalStoreFile.WithLock(path, Finish);
+
+            void Finish()
+            {
+                // Two editor windows must not both pass the same disk check and
+                // then commit different versions over each other.
+                beforeCommit?.Invoke();
+                cancellationToken.ThrowIfCancellationRequested();
+                Commit(temporary, path);
+            }
         }
         catch
         {

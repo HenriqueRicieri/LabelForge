@@ -46,7 +46,12 @@ internal static class UpdateChecks
             return Gate?.Task ?? Task.CompletedTask;
         }
 
-        public void ApplyAndRestart(AppUpdate update) => Applies++;
+        public bool FailRestart { get; set; }
+        public void PrepareRestart(AppUpdate update)
+        {
+            if (FailRestart) throw new IOException("Updater could not start");
+            Applies++;
+        }
     }
 
     public static void Run(string scratch, Action<string, object?, object?> check)
@@ -183,6 +188,68 @@ internal static class UpdateChecks
         about.Close();
         window.Close();
         Pump(200);
+
+        CheckRestart("viewer-before", duringDownload: false, fail: false);
+        CheckRestart("viewer-during", duringDownload: true, fail: false);
+        CheckRestart("restart-failure", duringDownload: false, fail: true);
+
+        void CheckRestart(string name, bool duringDownload, bool fail)
+        {
+            var source = new FakeUpdates { IsInstalled = true, Next = fake.Next, FailRestart = fail };
+            var snapshots = new RecoveryStore(recovery, name);
+            var shell = new MainViewModel(
+                new LabelForge.Core.Media.UserMediaStore(Path.Combine(dir, "media.json")),
+                new LabelForge.Core.Fields.FieldCatalogStore(Path.Combine(dir, "fields.json")),
+                snapshots, () => new LabelForge.Core.Rendering.BinaryKitsRenderer(),
+                new LabelForge.Core.Settings.UserSettingsStore(Path.Combine(dir, "settings.json")),
+                recentFilesPath: Path.Combine(dir, "recent.json"), updates: source, crashLogs: crashLogs,
+                userPrinterStore: new LabelForge.Core.Printers.UserPrinterStore(Path.Combine(dir, "printers.json")),
+                virtualPrinterStore: new LabelForge.Core.Printing.VirtualPrinterStore(Path.Combine(dir, "virtual-printer")),
+                printLogStore: new LabelForge.Core.Printing.PrintLogStore(Path.Combine(dir, "history.jsonl")),
+                aiSecretStore: new LabelForge.Core.Settings.InMemoryAiSecretStore());
+            var owner = new MainWindow { DataContext = shell };
+            owner.Show();
+            Pump(200);
+            var panel = owner.GetVisualDescendants().OfType<DesignerView>().Single();
+            shell.Viewer.LoadZpl("^XA^FDoriginal^FS^XZ");
+            const string edit = "^XA^FDuncommitted^FS^XZ";
+            if (duringDownload) source.Gate = new TaskCompletionSource();
+            else if (!fail) shell.Viewer.ZplText = edit;
+            var updating = panel.CheckForUpdatesAsync(owner);
+            Pump(300);
+            Answer(owner, primary: true);
+            if (duringDownload)
+            {
+                shell.Viewer.ZplText = edit;
+                source.Gate!.SetResult();
+                Pump(300);
+            }
+            if (!fail)
+            {
+                var prompt = owner.OwnedWindows.OfType<UnsavedChangesWindow>().FirstOrDefault(w => w.IsVisible);
+                check($"updates: {name} asks about Viewer edits", prompt is not null, true);
+                prompt?.GetLogicalDescendants().OfType<Button>().First(b => b.Name == "CancelButton")
+                    .RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                Pump(200);
+                check($"updates: {name} Cancel prevents restart and keeps the edit",
+                    updating.IsCompletedSuccessfully && source.Applies == 0 && source.Downloads == (duringDownload ? 1 : 0)
+                    && shell.Viewer.IsDirty && shell.Viewer.ZplText == edit, true);
+            }
+            else
+            {
+                check("updates: the restart error is shown", Heading(owner), "Could not restart into the update");
+                Answer(owner, primary: true);
+                shell.Designer.Document.Elements.Add(new TextElement { Text = "after restart error", FontHeightDots = 28 });
+                shell.Designer.NotifyDocumentEdited();
+                Pump(600);
+                check("updates: a failed restart keeps recovery active", File.Exists(snapshots.SnapshotPath), true);
+            }
+
+            shell.Viewer.LoadZpl("");
+            shell.Designer.NewDocumentCommand.Execute(null);
+            owner.Close();
+            shell.ShutDown();
+        }
     }
 
     private static string? Heading(Window owner) =>

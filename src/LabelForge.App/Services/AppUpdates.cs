@@ -30,8 +30,8 @@ public interface IAppUpdates
 
     Task DownloadAsync(AppUpdate update, Action<int>? progress, CancellationToken cancellationToken = default);
 
-    /// <summary>Applies a downloaded update and restarts the app; does not return.</summary>
-    void ApplyAndRestart(AppUpdate update);
+    /// <summary>Starts the updater, which waits for the app to finish closing.</summary>
+    void PrepareRestart(AppUpdate update);
 }
 
 /// <summary>
@@ -77,12 +77,11 @@ public sealed class VelopackAppUpdates : IAppUpdates
             ? manager.DownloadUpdatesAsync(info, progress, cancellationToken)
             : Task.CompletedTask;
 
-    public void ApplyAndRestart(AppUpdate update)
+    public void PrepareRestart(AppUpdate update)
     {
-        if (_manager.Value is { } manager && update.Handle is UpdateInfo info)
-        {
-            manager.ApplyUpdatesAndRestart(info.TargetFullRelease);
-        }
+        if (_manager.Value is not { } manager || update.Handle is not UpdateInfo info)
+            throw new InvalidOperationException("The downloaded update is unavailable.");
+        manager.WaitExitThenApplyUpdates(info.TargetFullRelease, silent: false, restart: true);
     }
 }
 

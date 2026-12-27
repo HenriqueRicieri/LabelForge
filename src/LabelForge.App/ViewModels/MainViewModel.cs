@@ -16,6 +16,16 @@ public partial class MainViewModel : ViewModelBase
 
     public const int ViewerTab = 1;
 
+    private bool _shutDown;
+
+    public void ShutDown()
+    {
+        if (_shutDown) return;
+        _shutDown = true;
+        Viewer.ShutDown();
+        Designer.ShutDown();
+    }
+
     /// <param name="userMediaStore">Where the user's own media presets live.</param>
     /// <param name="fieldCatalogStore">Where the imported field catalogs live.</param>
     /// <param name="recoveryStore">Where crash snapshots live.</param>

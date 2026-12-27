@@ -34,6 +34,45 @@ public sealed class RecoveryStoreTests : IDisposable
         return LabelDocumentJson.Serialize(document);
     }
 
+    [Fact]
+    public void OnlyOneWindowHoldsAnOfferAndLeavingItUndecidedReleasesIt()
+    {
+        CrashRemnant("closed", Lfl("recover me"));
+        using var first = new RecoveryStore(_directory, "first");
+        using var other = new RecoveryStore(_directory, "other");
+        var offered = Assert.IsType<RecoverySnapshot>(first.ClaimLatest());
+        Assert.Null(other.ClaimLatest());
+        other.Discard(offered.SnapshotPath);
+        Assert.True(File.Exists(offered.SnapshotPath));
+        first.Release();
+        Assert.Equal(offered.SnapshotPath, other.ClaimLatest()?.SnapshotPath);
+        other.Discard(offered.SnapshotPath);
+        Assert.False(File.Exists(offered.SnapshotPath));
+    }
+
+    [Fact]
+    public void ASecondSessionCannotDeleteLiveWork()
+    {
+        using var first = new RecoveryStore(_directory, "first");
+        using var second = new RecoveryStore(_directory, "second");
+        Assert.Null(first.Save(Lfl("live"), null));
+        second.Discard(first.SnapshotPath);
+        Assert.True(File.Exists(first.SnapshotPath));
+    }
+
+    [Fact]
+    public void AFailedAttemptToTakeTheSameLockCannotClearTheOwnersFile()
+    {
+        using var first = new RecoveryStore(_directory, "same");
+        Assert.Null(first.Save(Lfl("keep"), null));
+        using (var second = new RecoveryStore(_directory, "same"))
+        {
+            Assert.NotNull(second.Save(Lfl("other"), null));
+        }
+        Assert.True(File.Exists(first.SnapshotPath));
+        Assert.Contains("keep", File.ReadAllText(first.SnapshotPath));
+    }
+
     /// <summary>A session that died leaves its snapshot behind, and that is what makes it
     /// findable: nothing else records that the crash happened.</summary>
     [Fact]

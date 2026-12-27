@@ -15,6 +15,11 @@ The published Windows package still needs the
 
 ## Corrections on main
 
+- **Unsaved edits.** Designer compares the original project bytes before
+  saving in place. An update asks about unsaved edits in both tabs and
+  checks edits made during the download. A failed launch leaves recovery
+  active. One window holds a recovery offer until it is answered or that
+  window closes. These cases used a simulated updater.
 - **Local data.** Windows using the same settings file merge changes to
   different preferences. Named locks coordinate short updates to local
   lists, printer captures and history between instances of this build.

@@ -349,16 +349,28 @@ public partial class DesignerView
         }
     }
 
-    private static Task<bool> SaveAsync(DesignerViewModel vm, TopLevel owner) =>
-        vm.CurrentFilePath is { } path ? vm.SaveToAsync(path) : SaveAsAsync(vm, owner);
+    private static async Task<bool> SaveAsync(DesignerViewModel vm, TopLevel owner)
+    {
+        if (vm.CurrentFilePath is not { } path) return await SaveAsAsync(vm, owner);
+        if (await vm.SaveToAsync(path)) return true;
+        if (vm.SaveConflict is not { } conflict || owner is not Window window) return false;
 
-    private static async Task<bool> SaveAsAsync(DesignerViewModel vm, TopLevel top)
+        var prompt = new UnsavedChangesWindow(Path.GetFileName(path), conflict);
+        var answer = await prompt.ShowDialog<UnsavedChangesChoice>(window);
+        if (answer == UnsavedChangesChoice.Save) return await SaveAsAsync(vm, owner, copy: true);
+        if (answer == UnsavedChangesChoice.DontSave && conflict.AllowReload)
+            await vm.OpenLabelFileAsync(path);
+        // A reload during Close or New returns to the label for review.
+        return false;
+    }
+
+    private static async Task<bool> SaveAsAsync(DesignerViewModel vm, TopLevel top, bool copy = false)
     {
         var file = await top.StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
         {
             Title = Localizer.T("Picker.SaveLabel"),
             DefaultExtension = "lfl",
-            SuggestedFileName = "label.lfl",
+            SuggestedFileName = copy ? Path.GetFileNameWithoutExtension(vm.DocumentName) + "-copy.lfl" : "label.lfl",
             FileTypeChoices = [LflType],
         });
 

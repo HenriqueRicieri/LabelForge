@@ -52,7 +52,8 @@ This overview describes `main`. For differences from the published Windows build
 
 ### Offline ZPL viewer and comparison
 
-- Designer and Viewer each mark unsaved edits with an asterisk. Closing the window checks both tabs. Opening a file, a capture or a history entry prompts before replacing edited work.
+- Designer and Viewer each mark unsaved edits with an asterisk. Closing the window or installing an update checks both tabs. Opening a file, a capture or a history entry prompts before replacing edited work.
+- On `main`, a project that changed on disk can be reloaded or saved as a separate copy. A recovered document without a verified original must be saved to a different file.
 - On `main`, if a local ZPL file changed on disk, Viewer offers **Save a copy**, **Reload** or **Cancel**. Reload discards your edits. Save a separate copy when converting the file to UTF-8 or exporting a format from an imported file.
 - Syntax-highlighted ZPL editor with hover explanations for standard commands, offline `^`/`~` command and `##` catalog/modifier autocomplete (`Ctrl+Space`), lossless one-click `Format` (undoable with `Ctrl+Z`), `Save`/`Save As` (`Ctrl+S`), and clickable `Go to line...` diagnostics.
 - Live offline rendering through the internal SkiaSharp-backed `LabelForge.ZplEngine`, auto-sizing from `^PW`/`^LL`, multi-label `^XA` block selector, PNG and PDF export, and CSV row preview (`Data...` with template CSV export).

@@ -349,6 +349,10 @@ internal static class UnsavedChangesChecks
         var next = NewShell("next-start");
         check("unsaved: work ended without an answer is offered next start",
             next.Designer.HasRecoveryOffer, true);
+        var other = NewShell("second-window");
+        check("unsaved: only one window offers a particular crash snapshot",
+            other.Designer.HasRecoveryOffer, false);
+        other.ShutDown();
         next.Designer.RecoverDocumentCommand.Execute(null);
         Pump(200);
         check("unsaved: recovered work starts marked", next.WindowTitle, "Untitled* - LabelForge");
@@ -389,6 +393,7 @@ internal static class UnsavedChangesChecks
         restarted.Designer.ShutDown();
 
         CheckSourceProtection(NewShell("sources"), dir, check);
+        CheckDesignerConflicts(NewShell("conflicts"), dir, check);
 
         const string legacy = """
             {"SchemaVersion":1,"Document":{"Elements":[
@@ -647,6 +652,33 @@ internal static class UnsavedChangesChecks
         window.Close();
         Pump(200);
         designer.ShutDown();
+    }
+
+    private static void CheckDesignerConflicts(MainViewModel vm, string dir, Action<string, object?, object?> check)
+    {
+        DesignerViewModel d = vm.Designer;
+        string path = Path.Combine(dir, "concurrent.lfl");
+        string copy = Path.Combine(dir, "kept.lfl");
+        AddText(d, "first");
+        check("conflict: initial project saved", Finish(d.SaveToAsync(path)), true);
+        string initial = File.ReadAllText(path);
+        string outside = initial.Replace("first", "other", StringComparison.Ordinal);
+        DateTime stamp = File.GetLastWriteTimeUtc(path);
+        AddText(d, "second");
+        File.WriteAllText(path, outside);
+        File.SetLastWriteTimeUtc(path, stamp);
+        check("conflict: a same-length edit in another window survives Save",
+            !Finish(d.SaveToAsync(path)) && File.ReadAllText(path) == outside && d.HasUnsavedChanges, true);
+        check("conflict: Save As keeps the pending edit",
+            Finish(d.SaveToAsync(copy)) && File.ReadAllText(copy).Contains("second") && !d.HasUnsavedChanges, true);
+        check("conflict: the saved copy can be opened", d.OpenLabelFile(copy), true);
+        AddText(d, "third");
+        File.Delete(copy);
+        check("conflict: saving an opened label cannot silently recreate a removed file",
+            !Finish(d.SaveToAsync(copy)) && !File.Exists(copy) && d.HasUnsavedChanges, true);
+        d.AcceptDiscard();
+        vm.Viewer.ShutDown();
+        d.ShutDown();
     }
 
     private static bool Finish(Task<bool> task)

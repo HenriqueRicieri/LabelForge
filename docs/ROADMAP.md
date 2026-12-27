@@ -21,7 +21,8 @@ including [project compatibility](STATUS.md#project-compatibility) and
   [installation and rollback](DEVELOPMENT.md#windows-installation-test) of
   a separate unsigned build. Verify the actual release files on an isolated
   Windows profile. Check Explorer launch, update detection, legacy migration,
-  recovery and rollback. Include v1 projects, a cancelled Code 128 review, a
+  recovery and rollback. Check both panes during download and verify
+  recovery after a failed restart. Include v1 projects, a cancelled Code 128 review, a
   recovered copy and a v2 project that the old application must refuse.
   Verify that independent windows preserve different preference changes,
   histories and presets. Record the commit, checksums, failures and remaining limitations.

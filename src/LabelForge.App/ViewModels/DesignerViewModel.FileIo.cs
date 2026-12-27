@@ -57,6 +57,9 @@ public partial class DesignerViewModel
     /// <summary>The document as last opened or saved; null when it has never matched
     /// a file, as with recovered work, which stays modified until it is saved.</summary>
     private string? _savedState;
+    private byte[]? _savedProjectBytes;
+    private bool _savingProject;
+    internal SaveConflictException? SaveConflict { get; private set; }
 
     /// <summary>Set once the user has chosen to throw the changes away, so shutting down
     /// clears the recovery snapshot instead of keeping it for the next start.</summary>
@@ -99,16 +102,49 @@ public partial class DesignerViewModel
     public async Task<bool> SaveToAsync(string path)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
-        var document = Document;
-        string lfl = SerializeDocument();
+        if (_savingProject) return false;
+        _savingProject = true;
+        SaveConflict = null;
         try
         {
-            DocumentSources inputs = CurrentFilePath is { } current && FileIdentity.SamePath(path, current)
-                ? _importSources.Including(_csvPath) : Sources;
-            await AtomicFile.WriteAllTextAsync(path, lfl, beforeCommit: () => inputs.CheckDestination(path));
+            return await SaveProjectAsync(path);
+        }
+        finally
+        {
+            _savingProject = false;
+        }
+    }
+
+    private async Task<bool> SaveProjectAsync(string path)
+    {
+        var document = Document;
+        string lfl = SerializeDocument();
+        byte[] content = Encoding.UTF8.GetBytes(lfl);
+        byte[]? baseline = _savedProjectBytes;
+        try
+        {
+            bool inPlace = CurrentFilePath is { } current && FileIdentity.SamePath(path, current);
+            bool recovered = _savedState is null;
+            DocumentSources inputs = inPlace ? _importSources.Including(_csvPath) : Sources;
+            await AtomicFile.WriteAllBytesAsync(path, content, beforeCommit: () =>
+            {
+                inputs.CheckDestination(path);
+                if (!inPlace) return;
+                if (baseline is null)
+                {
+                    // Recovery has the editor contents, not the original disk version.
+                    if (recovered) throw new SaveConflictException("SaveConflict.Source");
+                    if (File.Exists(path)) throw new IOException(Localizer.T("SaveConflict.Source"));
+                    return;
+                }
+                if (!File.Exists(path)) throw new SaveConflictException("SaveConflict.Deleted");
+                if (!File.ReadAllBytes(path).AsSpan().SequenceEqual(baseline))
+                    throw new SaveConflictException("SaveConflict.Changed", allowReload: true);
+            });
         }
         catch (Exception ex)
         {
+            SaveConflict = ex as SaveConflictException;
             Notify(Localizer.F("Status.CouldNotSave", ex.Message));
             return false;
         }
@@ -119,6 +155,7 @@ public partial class DesignerViewModel
         }
 
         _savedState = lfl;
+        _savedProjectBytes = content;
         _discardAccepted = false;
         CurrentFilePath = path;
         UpdateDirty(SerializeDocument());
@@ -152,7 +189,7 @@ public partial class DesignerViewModel
 
     private void OfferRecovery()
     {
-        _pendingRecovery = _recovery.FindAbandoned().FirstOrDefault();
+        _pendingRecovery = _recovery.ClaimLatest();
         if (_pendingRecovery is null)
         {
             return;
@@ -275,13 +312,19 @@ public partial class DesignerViewModel
                 return;
             }
 
-            SaveRecovery(lfl);
+            var error = SaveRecovery(lfl);
+            if (error is not null && !_snapshotWarningShown)
+                Notify(Localizer.F("Recovery.WriteError", error));
+            _snapshotWarningShown = error is not null;
         }
-        catch (Exception)
+        catch (Exception ex)
         {
-            // The safety net failing must never take the editor with it.
+            if (!_snapshotWarningShown) Notify(Localizer.F("Recovery.WriteError", ex.Message));
+            _snapshotWarningShown = true;
         }
     }
+
+    private bool _snapshotWarningShown;
 
     /// <summary>Called when the document reaches a file of its own, and on shutdown. The
     /// snapshot's existence is what says work was lost, so it has to go the moment that
@@ -325,6 +368,8 @@ public partial class DesignerViewModel
     /// <summary>Replaces the document (new file or opened .lfl) and resets history.</summary>
     public void LoadDocument(LabelDocument document, string? path)
     {
+        _savedProjectBytes = null;
+        SaveConflict = null;
         _drawingElement = null;
         CancelInsert();
 
@@ -782,7 +827,10 @@ public partial class DesignerViewModel
 
         try
         {
-            LoadDocument(LabelDocumentJson.Deserialize(File.ReadAllText(path)), path);
+            byte[] source = File.ReadAllBytes(path);
+            using var reader = new StreamReader(new MemoryStream(source));
+            LoadDocument(LabelDocumentJson.Deserialize(reader.ReadToEnd()), path);
+            _savedProjectBytes = source;
             StatusText = Localizer.F("Status.Opened", Path.GetFileName(path));
             RegisterRecentFile(path);
             return true;

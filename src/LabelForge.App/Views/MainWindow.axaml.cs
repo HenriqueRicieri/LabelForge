@@ -105,6 +105,42 @@ public partial class MainWindow : Window
         return true;
     }
 
+    internal sealed record ReviewedEdits(string Label, string? LabelPath, string? Zpl, string? ZplPath)
+    {
+        internal static ReviewedEdits Capture(MainViewModel vm) =>
+            new(vm.Designer.SerializeDocument(), vm.Designer.CurrentFilePath,
+                vm.Viewer.IsDirty ? vm.Viewer.ZplText : null, vm.Viewer.OpenedFilePath);
+    }
+
+    /// <summary>Both close and update need answers for the current contents of both panes.
+    /// A decision before a download is valid only for the version that was reviewed.</summary>
+    internal async Task<bool> ConfirmEditorsAsync(MainViewModel vm, ReviewedEdits? approved = null)
+    {
+        int originalTab = vm.SelectedTab;
+        try
+        {
+            if (vm.Designer.HasUnsavedChanges && (approved is null ||
+                approved.Label != vm.Designer.SerializeDocument() || approved.LabelPath != vm.Designer.CurrentFilePath))
+            {
+                vm.SelectedTab = MainViewModel.DesignerTab;
+                if (!await DesignerView.ConfirmSessionAsync(vm.Designer, this)) return false;
+            }
+
+            string label = vm.Designer.SerializeDocument();
+            if (vm.Viewer.IsDirty && (approved is null ||
+                approved.Zpl != vm.Viewer.ZplText || approved.ZplPath != vm.Viewer.OpenedFilePath))
+            {
+                vm.SelectedTab = MainViewModel.ViewerTab;
+                if (!await ViewerView.ConfirmDiscardAsync(vm.Viewer, this)) return false;
+            }
+            return label == vm.Designer.SerializeDocument();
+        }
+        finally
+        {
+            vm.SelectedTab = originalTab;
+        }
+    }
+
     private async Task ConfirmCloseAsync(MainViewModel vm)
     {
         if (_askingToClose)
@@ -115,28 +151,7 @@ public partial class MainWindow : Window
         _askingToClose = true;
         try
         {
-            int originalTab = vm.SelectedTab;
-            if (vm.Designer.HasUnsavedChanges)
-            {
-                vm.SelectedTab = MainViewModel.DesignerTab;
-                if (!await DesignerView.ConfirmSessionAsync(vm.Designer, this))
-                {
-                    vm.SelectedTab = originalTab;
-                    return;
-                }
-            }
-
-            string approvedLabel = vm.Designer.SerializeDocument();
-            if (vm.Viewer.IsDirty)
-            {
-                vm.SelectedTab = MainViewModel.ViewerTab;
-                if (!await ViewerView.ConfirmDiscardAsync(vm.Viewer, this)
-                    || approvedLabel != vm.Designer.SerializeDocument())
-                {
-                    vm.SelectedTab = originalTab;
-                    return;
-                }
-            }
+            if (!await ConfirmEditorsAsync(vm)) return;
 
             // Only commit the discard after both answers. A second Cancel must
             // leave the Designer recovery snapshot eligible for shutdown.

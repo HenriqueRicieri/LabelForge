@@ -532,14 +532,15 @@ public partial class DesignerView
                 Localizer.F("Updates.AvailableBody", updates.CurrentVersion),
                 Localizer.T("Updates.InstallNow"), Localizer.T("Updates.Later"))
             .ShowDialog<bool>(owner);
-        if (!install || !await ConfirmDiscardAsync(owner))
+        if (!install || owner is not MainWindow { DataContext: MainViewModel shell } window
+            || shell.Designer != vm || !await window.ConfirmEditorsAsync(shell))
         {
             return;
         }
 
         // What the question above was answered about. The download takes a while and the
         // label stays editable, so anything typed meanwhile is asked about again.
-        string answered = LabelForge.Core.Io.LabelDocumentJson.Serialize(vm.Document);
+        var answered = MainWindow.ReviewedEdits.Capture(shell);
 
         try
         {
@@ -553,28 +554,29 @@ public partial class DesignerView
             return;
         }
 
-        if (LabelForge.Core.Io.LabelDocumentJson.Serialize(vm.Document) != answered &&
-            !await ConfirmDiscardAsync(owner))
+        if (!window.IsVisible || window.DataContext != shell || !await window.ConfirmEditorsAsync(shell, answered))
         {
             vm.StatusText = Localizer.T("Updates.RestartCancelled");
             return;
         }
 
-        // The restart ends the process without the window closing, so the session is ended
-        // here: the question above was answered, and a snapshot left behind would greet the
-        // updated app with an offer to recover work nobody lost.
-        vm.AcceptDiscard();
-        vm.ShutDown();
+        // First start the updater in wait-for-exit mode. A launch failure leaves both
+        // editors, recovery and the assistant running in the existing session.
         try
         {
-            updates.ApplyAndRestart(update);
+            updates.PrepareRestart(update);
         }
         catch (Exception ex)
         {
-            // The session is already ended, so the crash snapshot is off from here on.
             await Tell(owner, Localizer.T("Updates.RestartErrorHeading"),
                 ex.Message + Localizer.T("Updates.RestartErrorSuffix"));
+            return;
         }
+
+        vm.AcceptDiscard();
+        shell.ShutDown();
+        if (Application.Current?.ApplicationLifetime is Avalonia.Controls.ApplicationLifetimes.IClassicDesktopStyleApplicationLifetime desktop)
+            desktop.Shutdown();
     }
 
     private static Task Tell(Window owner, string heading, string body) =>

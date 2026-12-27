@@ -2034,6 +2034,9 @@
   <data name="Recovery.Offer" xml:space="preserve">
     <value>LabelForge se cerró inesperadamente con cambios sin guardar en {0} ({1}).</value>
   </data>
+  <data name="Recovery.WriteError" xml:space="preserve">
+    <value>No se pudo crear la copia de recuperación. Guarde el trabajo manualmente. {0}</value>
+  </data>
   <data name="Recovery.ReadError" xml:space="preserve">
     <value>No se pudo leer el archivo recuperado: {0}</value>
   </data>

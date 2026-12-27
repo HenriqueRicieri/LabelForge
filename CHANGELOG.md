@@ -103,6 +103,11 @@ User-visible changes on `main` since `v0.3.0`, updated through 2026-12-27.
 
 ### Unsaved changes
 
+- Designer checks the saved project bytes before replacing an open file.
+  Save a copy or reload when the original has changed elsewhere.
+- Updating checks both editors again if either changed during the download.
+  A failed updater launch leaves recovery active. Only one window offers
+  each recovery snapshot at a time.
 - Viewer now marks edited ZPL in the title. Closing checks both tabs, and
   switching a document through print history, virtual captures or the other
   editor asks before replacing unsaved work.
