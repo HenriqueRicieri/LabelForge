@@ -50,6 +50,13 @@ public partial class DesignerView
             return;
         }
 
+        if (e.Key == Key.F && e.KeyModifiers == KeyModifiers.Control)
+        {
+            ShowFieldSearch();
+            e.Handled = true;
+            return;
+        }
+
         if (e.Key == Key.Escape && vm.IsPlacing)
         {
             if (!Canvas.CancelPendingDraw())
@@ -60,9 +67,17 @@ public partial class DesignerView
             return;
         }
 
+        if (e.Key == Key.Escape && FieldSearchBar.IsVisible)
+        {
+            CloseFieldSearch();
+            e.Handled = true;
+            return;
+        }
+
         if (e.Key == Key.F2 && e.KeyModifiers == KeyModifiers.None && vm.IsSingleSelection)
         {
-            FocusSelectedField();
+            if (FieldSearchBar.IsVisible) EditFoundField();
+            else FocusSelectedField();
             e.Handled = true;
             return;
         }

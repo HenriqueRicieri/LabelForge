@@ -50,6 +50,7 @@ public sealed class TextPropertiesViewModel : ElementPropertiesViewModel
                 }
 
                 OnPropertyChanged(nameof(FontHeight));
+                OnPropertyChanged(nameof(FontHeightInDots));
                 OnPropertyChanged(nameof(FontWidth));
                 OnPropertyChanged(nameof(IsFontWidthAutomatic));
                 OnPropertyChanged(nameof(MinFontHeight));
@@ -82,6 +83,7 @@ public sealed class TextPropertiesViewModel : ElementPropertiesViewModel
             {
                 _text.FontHeightDots = v;
                 OnPropertyChanged(nameof(FontHeight));
+                OnPropertyChanged(nameof(FontHeightInDots));
                 OnPropertyChanged(nameof(MinFontHeight));
                 if (IsFontWidthAutomatic)
                 {
@@ -142,12 +144,20 @@ public sealed class TextPropertiesViewModel : ElementPropertiesViewModel
     public decimal MinFontWidth => FromDots(Math.Min(
         _text.FontWidthDots > 0 ? _text.FontWidthDots : _text.FontHeightDots, 10));
 
+    // Keep device font sizes beside physical positions without changing the inspector's units.
+    public decimal FontHeightInDots
+    {
+        get => _text.FontHeightDots;
+        set => FontHeight = FromDots((int)value);
+    }
+
     public decimal FontHeight
     {
         get => FromDots(_text.FontHeightDots);
         set => Edit(_text.FontHeightDots, Math.Max(ToDots(value), 10), v =>
         {
             _text.FontHeightDots = v;
+            OnPropertyChanged(nameof(FontHeightInDots));
             OnPropertyChanged(nameof(MinFontHeight));
             if (IsFontWidthAutomatic)
             {

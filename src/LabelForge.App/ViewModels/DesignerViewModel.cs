@@ -172,6 +172,8 @@ public partial class DesignerViewModel : ViewModelBase
 
     /// <summary>Per-type property editor for the selection; DataTemplates pick the view.</summary>
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanEditFoundField))]
+    [NotifyPropertyChangedFor(nameof(SelectedTextProperties))]
     public partial ElementPropertiesViewModel? SelectionProperties { get; set; }
 
     public bool HasQuickContent => IsSingleSelection && HasEditableContent(SelectedElement);
@@ -433,13 +435,11 @@ public partial class DesignerViewModel : ViewModelBase
                     text.Append("   ");
                 }
 
-                double dotsPerCm = Document.Dpmm * 10.0;
+                // Use the property editor's rounding for a half-thousandth of a cm.
+                string Length(int dots) => ElementPropertiesViewModel.Centimeters(dots, Document.Dpmm)
+                    .ToString("0.###", CultureInfo.InvariantCulture);
                 text.Append(Localization.Localizer.F(
-                    "Readout.Selection",
-                    (box.X / dotsPerCm).ToString("0.###", CultureInfo.InvariantCulture),
-                    (box.Y / dotsPerCm).ToString("0.###", CultureInfo.InvariantCulture),
-                    (box.Width / dotsPerCm).ToString("0.###", CultureInfo.InvariantCulture),
-                    (box.Height / dotsPerCm).ToString("0.###", CultureInfo.InvariantCulture)));
+                    "Readout.Selection", Length(box.X), Length(box.Y), Length(box.Width), Length(box.Height)));
             }
         }
 
@@ -575,6 +575,8 @@ public partial class DesignerViewModel : ViewModelBase
 
     private void OnPanelEdited(string property)
     {
+        RefreshReadout();
+        OnPropertyChanged(nameof(CanEditFoundField));
         // Key on the edited element and property so typing in one field coalesces, but
         // moving to another field or another element starts a fresh undo step.
         RecordUndo($"panel:{Selection.Primary?.Id}:{property}");

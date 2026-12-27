@@ -42,6 +42,7 @@ public partial class DesignerViewModel
     public string OutlineHeader => Localizer.F("Outline.Header", Outline.Count);
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanEditFoundField))]
     public partial string OutlineFindText { get; set; } = string.Empty;
 
     [ObservableProperty]
@@ -55,10 +56,19 @@ public partial class DesignerViewModel
             return;
         }
 
-        FindOutline(next: false);
+        FindOutline(0);
     }
 
-    public void FindNextOutline() => FindOutline(next: true);
+    public void FindNextOutline() => FindOutline(1);
+
+    public void FindPreviousOutline() => FindOutline(-1);
+
+    public bool CanEditFoundField => SelectionProperties is not null &&
+        SelectedOutlineRow is { IsGroupHeader: false } row && ReferenceEquals(row.Element, SelectedElement) &&
+        !Groups.IsHeld(Document, row.Element) &&
+        (string.IsNullOrWhiteSpace(OutlineFindText) || OutlineMatches(row, OutlineFindText.Trim()));
+
+    public TextPropertiesViewModel? SelectedTextProperties => SelectionProperties as TextPropertiesViewModel;
 
     /// <summary>Steps through ungrouped content fields in the order shown by Elements.</summary>
     public ElementOutlineViewModel? SelectAdjacentQuickField(int direction)
@@ -86,7 +96,14 @@ public partial class DesignerViewModel
         return fields[index];
     }
 
-    private void FindOutline(bool next)
+    // Prefer the field explicitly named by the operator over an incidental occurrence
+    // in a caption or another field's marker. Keep list order for ties in both directions.
+    private ElementOutlineViewModel[] MatchingOutlineRows(string query) =>
+        Outline.Where(row => !row.IsGroupHeader && OutlineMatches(row, query))
+            .OrderByDescending(row => string.Equals(row.Element.Name, query, StringComparison.OrdinalIgnoreCase))
+            .ToArray();
+
+    private void FindOutline(int direction)
     {
         string query = OutlineFindText.Trim();
         if (query.Length == 0)
@@ -95,9 +112,7 @@ public partial class DesignerViewModel
             return;
         }
 
-        ElementOutlineViewModel[] matches = Outline
-            .Where(row => !row.IsGroupHeader && OutlineMatches(row, query))
-            .ToArray();
+        ElementOutlineViewModel[] matches = MatchingOutlineRows(query);
         if (matches.Length == 0)
         {
             OutlineFindStatus = Localizer.T("Outline.NoMatches");
@@ -105,13 +120,15 @@ public partial class DesignerViewModel
         }
 
         int current = Array.IndexOf(matches, SelectedOutlineRow);
-        int index = next && current >= 0 ? (current + 1) % matches.Length : 0;
+        int index = direction == 0 ? 0 : current < 0 ? direction < 0 ? matches.Length - 1 : 0
+            : (current + direction + matches.Length) % matches.Length;
         SelectField(matches[index].Element, toggle: false);
         OutlineFindStatus = $"{index + 1}/{matches.Length}";
     }
 
     private void UpdateOutlineFindStatus()
     {
+        OnPropertyChanged(nameof(CanEditFoundField));
         string query = OutlineFindText.Trim();
         if (query.Length == 0)
         {
@@ -119,9 +136,7 @@ public partial class DesignerViewModel
             return;
         }
 
-        ElementOutlineViewModel[] matches = Outline
-            .Where(row => !row.IsGroupHeader && OutlineMatches(row, query))
-            .ToArray();
+        ElementOutlineViewModel[] matches = MatchingOutlineRows(query);
         int current = Array.IndexOf(matches, SelectedOutlineRow);
         OutlineFindStatus = matches.Length == 0
             ? Localizer.T("Outline.NoMatches")

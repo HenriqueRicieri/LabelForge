@@ -34,6 +34,14 @@ public partial class DesignerView : UserControl
         OutlinePane.QuickContentEditor.AddHandler(KeyDownEvent, OnQuickContentKeyDown, RoutingStrategies.Tunnel);
         InspectorPane.PositionXInput.LostFocus += (_, _) => NormalizePositionInput(InspectorPane.PositionXInput, horizontal: true);
         InspectorPane.PositionYInput.LostFocus += (_, _) => NormalizePositionInput(InspectorPane.PositionYInput, horizontal: false);
+        QuickPositionX.LostFocus += (_, _) => NormalizePositionInput(QuickPositionX, horizontal: true);
+        QuickPositionY.LostFocus += (_, _) => NormalizePositionInput(QuickPositionY, horizontal: false);
+        FieldSearchBar.SizeChanged += (_, _) =>
+        {
+            double width = FieldSearchBar.Bounds.Width;
+            QuickYPanel.IsVisible = width >= 850;
+            FoundFieldName.MaxWidth = Math.Clamp(width - 1024, 0, 280);
+        };
 
         // The recent-files submenu is rebuilt in code: a handful of items, and it
         // sidesteps binding ancestor lookups inside menu popups.

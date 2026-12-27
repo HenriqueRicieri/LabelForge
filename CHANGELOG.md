@@ -4,6 +4,15 @@ User-visible changes on `main` since `v0.3.0`, updated through 2026-12-27.
 
 ## Unreleased
 
+### Designer
+
+- Added **Find** (Ctrl+F) for field names and content. Step through matches
+  in either direction and adjust coordinates and scalable font height in
+  place. In narrow split windows, closing the source during a search gives
+  the outline's space to the canvas. Closing search restores the layout.
+- Editing a property now updates the selection readout immediately. The
+  readout and position controls use the same centimeter rounding.
+
 ### Editing with an assistant
 
 - Live MCP clients must pass the current `epoch` to `apply_ops`. Read it from

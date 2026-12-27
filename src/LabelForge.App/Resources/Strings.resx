@@ -594,6 +594,33 @@
   <data name="Elements.Edit.Tip" xml:space="preserve">
     <value>Edit selected field (F2)</value>
   </data>
+  <data name="FieldSearch.Open" xml:space="preserve">
+    <value>Find</value>
+  </data>
+  <data name="FieldSearch.Tip" xml:space="preserve">
+    <value>Find a field by name or content (Ctrl+F). Enter advances, Shift+Enter goes back. F2 opens Properties.</value>
+  </data>
+  <data name="FieldSearch.Previous" xml:space="preserve">
+    <value>Previous match (Shift+Enter)</value>
+  </data>
+  <data name="FieldSearch.Next" xml:space="preserve">
+    <value>Next match (Enter)</value>
+  </data>
+  <data name="FieldSearch.X" xml:space="preserve">
+    <value>Horizontal position</value>
+  </data>
+  <data name="FieldSearch.Y" xml:space="preserve">
+    <value>Vertical position</value>
+  </data>
+  <data name="FieldSearch.Font" xml:space="preserve">
+    <value>Font height (dots)</value>
+  </data>
+  <data name="FieldSearch.Edit" xml:space="preserve">
+    <value>Edit (F2)</value>
+  </data>
+  <data name="FieldSearch.Close" xml:space="preserve">
+    <value>Close search (Esc)</value>
+  </data>
   <data name="Elements.FindA11y" xml:space="preserve">
     <value>Find element</value>
   </data>

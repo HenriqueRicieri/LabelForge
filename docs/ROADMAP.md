@@ -43,8 +43,9 @@ including [project compatibility](STATUS.md#project-compatibility) and
 
 ## Next
 
-1. **Choose one Designer layout.** Keep the split view opt-in. Compare editing
-   an existing field with source open and closed, a long record and creation
+1. **Choose one Designer layout.** Keep the split view opt-in. Test the
+   [field finder](STATUS.md#corrections-on-main) with source open and closed,
+   a long record and creation
    from scratch. Target a 25% reduction in median edit time with no inspector
    tab switches or mistakes identifying the job. Check keyboard navigation,
    accessibility, languages, themes and mixed display scaling. Keep the

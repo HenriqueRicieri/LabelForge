@@ -56,6 +56,7 @@ public partial class DesignerView
                 if (change.Property != Expander.IsExpandedProperty || _shortWorkspace) return;
                 _sourceExpanded = SourcePane.ZplPanel.IsExpanded;
                 RememberLayout();
+                if (FieldSearchBar.IsVisible) UpdateWorkspaceLayout();
             };
         }
 
@@ -164,7 +165,11 @@ public partial class DesignerView
         if (_hybrid)
         {
             StackPanelsMenu.IsEnabled = available >= 942;
-            bool split = StackPanelsMenu.IsEnabled && !StackPanelsMenu.IsChecked;
+            // While searching with source closed, the toolbar can locate fields for us.
+            // Borrow the list's width without changing the user's saved layout.
+            bool compactSearch = FieldSearchBar.IsVisible && !SourcePane.ZplPanel.IsExpanded &&
+                available < 1360 && !OutlinePane.IsKeyboardFocusWithin;
+            bool split = StackPanelsMenu.IsEnabled && !StackPanelsMenu.IsChecked && !compactSearch;
             if (OutlineDock.IsVisible != split)
             {
                 if (OutlinePane.IsKeyboardFocusWithin)

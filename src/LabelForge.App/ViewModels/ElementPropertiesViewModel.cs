@@ -196,7 +196,10 @@ public abstract class ElementPropertiesViewModel : ObservableObject
     /// <summary>Keep three decimal places so a single dot survives the display
     /// round trip at 600 dpi.</summary>
     protected decimal FromDots(int dots) =>
-        UseDots ? dots : decimal.Round((decimal)Units.DotsToMm(dots, _document.Dpmm) / 10m, 3);
+        UseDots ? dots : Centimeters(dots, _document.Dpmm);
+
+    internal static decimal Centimeters(int dots, int dpmm) =>
+        decimal.Round((decimal)Units.DotsToMm(dots, dpmm) / 10m, 3);
 
     /// <summary>Convert the typed physical length once, at the model boundary.
     /// Minimum dot sizes remain enforced by the individual element editors.</summary>

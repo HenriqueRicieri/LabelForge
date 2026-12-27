@@ -15,6 +15,13 @@ The published Windows package still needs the
 
 ## Corrections on main
 
+- **Finding and editing a field.** Ctrl+F works in the classic and optional
+  split layouts. With two identical markers, the exact field name wins.
+  Automated checks moved text to 1 cm at 8 dots/mm, set a 40-dot font
+  height, then restored the selection and original ZPL with two undo steps.
+  Native checks covered reduced and maximized windows. These checks do
+  not measure operator speed or justify changing the default layout.
+
 - **Live editing.** `apply_ops` requires the reviewed `epoch`. An edit,
   undo or redo invalidates older requests, including retries after a lost
   reply. The assistant drops delayed suggestions for a changed label.

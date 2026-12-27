@@ -118,7 +118,8 @@ public partial class DesignerOutline : UserControl
 
         if (e.Key == Key.Enter)
         {
-            vm.FindNextOutline();
+            if (e.KeyModifiers.HasFlag(KeyModifiers.Shift)) vm.FindPreviousOutline();
+            else vm.FindNextOutline();
             ScrollToFoundOutline();
             e.Handled = true;
         }

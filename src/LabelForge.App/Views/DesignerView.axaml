@@ -949,6 +949,8 @@
                             Padding="8,3" FontSize="12" ToolTip.Tip="{loc:T Toolbar.Undo.Tip}" />
                     <Button Name="QuickRedoButton" Content="{loc:T Toolbar.Redo}" Command="{Binding RedoCommand}"
                             Padding="8,3" FontSize="12" ToolTip.Tip="{loc:T Toolbar.Redo.Tip}" />
+                    <Button Name="FindFieldButton" Content="{loc:T FieldSearch.Open}" Click="OnFindField"
+                            Padding="8,3" FontSize="12" ToolTip.Tip="{loc:T FieldSearch.Tip}" />
                     <Border Width="1" Margin="4,3" Background="{DynamicResource AppSeparator}" />
                 </StackPanel>
                 <TextBlock Grid.Column="1" Text="{Binding SetupSummary}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
@@ -960,6 +962,55 @@
                         Click="OnOpenLabelSetup" />
                 <Button Name="ShowInspectorButton" Grid.Column="4" Content="{loc:T Toolbar.ShowInspector}" Margin="8,0,0,0"
                         Click="OnToggleInspector" ToolTip.Tip="{loc:T Toolbar.ShowInspector.Tip}" />
+            </Grid>
+        </Border>
+        <Border Name="FieldSearchBar" Grid.Row="3" IsVisible="False" Padding="12,6"
+                Background="{DynamicResource AppToolbarBackground}">
+            <Grid ColumnDefinitions="*,Auto,Auto,Auto,Auto,Auto,Auto" ColumnSpacing="6" MaxWidth="1390">
+                <TextBox Name="FieldSearchInput" Text="{Binding OutlineFindText, Mode=TwoWay}" FontSize="12"
+                         PlaceholderText="{loc:T Elements.FindPlaceholder}" AutomationProperties.Name="{loc:T Elements.FindA11y}"
+                         ToolTip.Tip="{loc:T FieldSearch.Tip}" KeyDown="OnFieldSearchKeyDown" />
+                <TextBlock Grid.Column="1" Text="{Binding OutlineFindStatus}" VerticalAlignment="Center" FontSize="12" />
+                <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="3">
+                    <Button Name="PreviousMatch" Click="OnPreviousMatch" Padding="9,3" Content="↑"
+                            AutomationProperties.Name="{loc:T FieldSearch.Previous}" ToolTip.Tip="{loc:T FieldSearch.Previous}" />
+                    <Button Name="NextMatch" Click="OnNextMatch" Padding="9,3" Content="↓"
+                            AutomationProperties.Name="{loc:T FieldSearch.Next}" ToolTip.Tip="{loc:T FieldSearch.Next}" />
+                </StackPanel>
+                <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="8" IsVisible="{Binding CanEditFoundField}">
+                    <TextBlock VerticalAlignment="Center" FontSize="12" Text="X" />
+                    <NumericUpDown Name="QuickPositionX" Width="82" Minimum="-9999" FontSize="12" ShowButtonSpinner="False"
+                                   Value="{Binding SelectionProperties.X, FallbackValue=0}"
+                                   Increment="{Binding SelectionProperties.PositionIncrement, FallbackValue=0.1}"
+                                   FormatString="{Binding SelectionProperties.PositionFormat, FallbackValue=0.###}"
+                                   AutomationProperties.Name="{loc:T FieldSearch.X}" />
+                    <StackPanel Name="QuickYPanel" Orientation="Horizontal" Spacing="8">
+                        <TextBlock VerticalAlignment="Center" FontSize="12" Text="Y" />
+                        <NumericUpDown Name="QuickPositionY" Width="82" Minimum="-9999" FontSize="12" ShowButtonSpinner="False"
+                                       Value="{Binding SelectionProperties.Y, FallbackValue=0}"
+                                       Increment="{Binding SelectionProperties.PositionIncrement, FallbackValue=0.1}"
+                                       FormatString="{Binding SelectionProperties.PositionFormat, FallbackValue=0.###}"
+                                       AutomationProperties.Name="{loc:T FieldSearch.Y}" />
+                    </StackPanel>
+                    <TextBlock VerticalAlignment="Center" FontSize="12" Text="{Binding SelectionProperties.UnitSuffix, FallbackValue=''}" />
+                    <StackPanel Orientation="Horizontal" Spacing="6"
+                                IsVisible="{Binding SelectedTextProperties.IsScalableFont, FallbackValue=false}">
+                        <Border Width="1" Margin="2,4" Background="{DynamicResource AppSeparator}" />
+                        <TextBlock Text="{loc:T FieldSearch.Font}" FontSize="12" VerticalAlignment="Center" />
+                        <NumericUpDown Name="QuickFontHeight" Width="72" Minimum="0" Maximum="32000" FormatString="0"
+                                       FontSize="12" ShowButtonSpinner="False" ParsingNumberStyle="None"
+                                       Value="{Binding SelectedTextProperties.FontHeightInDots, FallbackValue=0}"
+                                       Tag="{Binding SelectedTextProperties.FontHeightInDots, Mode=OneWay, FallbackValue=0}"
+                                       LostFocus="OnMeasuredInputLostFocus" AutomationProperties.Name="{loc:T FieldSearch.Font}" />
+                    </StackPanel>
+                </StackPanel>
+                <Button Name="EditFoundFieldButton" Grid.Column="4" Click="OnEditFoundField" Content="{loc:T FieldSearch.Edit}"
+                        Padding="8,3" FontSize="12" IsEnabled="{Binding CanEditFoundField}" />
+                <TextBlock Grid.Column="5" Text="{Binding SelectedOutlineRow.Display, FallbackValue=''}"
+                           Name="FoundFieldName" MaxWidth="280" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"
+                           IsVisible="{Binding CanEditFoundField}" Margin="8,0" FontSize="12" />
+                <Button Name="CloseFieldSearchButton" Grid.Column="6" Click="OnCloseFieldSearch" Content="×" Padding="9,3"
+                        AutomationProperties.Name="{loc:T FieldSearch.Close}" ToolTip.Tip="{loc:T FieldSearch.Close}" />
             </Grid>
         </Border>
         <Grid Name="WorkspaceGrid" Grid.Row="4" ColumnDefinitions="88,*,4,320">
