@@ -851,25 +851,20 @@ internal sealed class SaveLabelTool : IAiTool
             LabelDocument doc = LabelDocumentJson.Deserialize(json);
             string resolvedLfl = context.ResolveAllowedPath(path);
 
-            string? dir = Path.GetDirectoryName(resolvedLfl);
-            if (!string.IsNullOrEmpty(dir))
-            {
-                Directory.CreateDirectory(dir);
-            }
-
-            AtomicFile.WriteAllText(resolvedLfl, LabelDocumentJson.Serialize(doc));
-            var written = new JsonArray { resolvedLfl };
-
+            string lflText = LabelDocumentJson.Serialize(doc);
+            string? zplPath = null;
+            byte[]? zplBytes = null;
             if (JsonArgHelpers.GetBool(arguments, "exportZpl"))
             {
-                string zplPath = Path.ChangeExtension(resolvedLfl, ".zpl");
+                zplPath = Path.ChangeExtension(resolvedLfl, ".zpl");
                 string zpl = new ZplGenerator().Generate(doc);
-                AtomicFile.WriteAllBytes(zplPath, ZplTextFile.ToBytes(zpl));
-                written.Add(zplPath);
+                zplBytes = ZplTextFile.ToBytes(zpl);
             }
 
             bool wantPng = JsonArgHelpers.GetBool(arguments, "exportPng");
             bool wantPdf = JsonArgHelpers.GetBool(arguments, "exportPdf");
+            byte[]? pngBytes = null;
+            byte[]? pdfBytes = null;
             if (wantPng || wantPdf)
             {
                 string previewZpl = new ZplGenerator().GenerateExportImage(doc);
@@ -883,18 +878,42 @@ internal sealed class SaveLabelTool : IAiTool
 
                 if (wantPng)
                 {
-                    string pngPath = Path.ChangeExtension(resolvedLfl, ".png");
-                    AtomicFile.WriteAllBytes(pngPath, render.Png);
-                    written.Add(pngPath);
+                    pngBytes = render.Png;
                 }
 
                 if (wantPdf)
                 {
-                    string pdfPath = Path.ChangeExtension(resolvedLfl, ".pdf");
-                    byte[] pdf = PdfExporter.FromPng(render.Png, doc.WidthMm, doc.HeightMm, doc.EffectiveCornerRadiusMm);
-                    AtomicFile.WriteAllBytes(pdfPath, pdf);
-                    written.Add(pdfPath);
+                    pdfBytes = PdfExporter.FromPng(render.Png, doc.WidthMm, doc.HeightMm, doc.EffectiveCornerRadiusMm);
                 }
+            }
+
+            string? dir = Path.GetDirectoryName(resolvedLfl);
+            if (!string.IsNullOrEmpty(dir))
+            {
+                Directory.CreateDirectory(dir);
+            }
+
+            AtomicFile.WriteAllText(resolvedLfl, lflText);
+            var written = new JsonArray { resolvedLfl };
+
+            if (zplPath is not null && zplBytes is not null)
+            {
+                AtomicFile.WriteAllBytes(zplPath, zplBytes);
+                written.Add(zplPath);
+            }
+
+            if (pngBytes is not null)
+            {
+                string pngPath = Path.ChangeExtension(resolvedLfl, ".png");
+                AtomicFile.WriteAllBytes(pngPath, pngBytes);
+                written.Add(pngPath);
+            }
+
+            if (pdfBytes is not null)
+            {
+                string pdfPath = Path.ChangeExtension(resolvedLfl, ".pdf");
+                AtomicFile.WriteAllBytes(pdfPath, pdfBytes);
+                written.Add(pdfPath);
             }
 
             return AiToolResult.Ok(new JsonObject { ["writtenFiles"] = written });
