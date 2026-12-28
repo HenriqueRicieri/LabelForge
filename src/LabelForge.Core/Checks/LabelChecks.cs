@@ -286,15 +286,7 @@ public static class LabelChecks
 
         foreach (Element element in document.Elements.Where(e => e.IsVisible && !e.DoNotPrint))
         {
-            string? content = element switch
-            {
-                TextElement t => t.Text,
-                BarcodeElement b => b.Data,
-                QrCodeElement q => q.Data,
-                DataMatrixElement dm => dm.Data,
-                Pdf417Element p => p.Data,
-                _ => null,
-            };
+            string? content = ElementContent(element);
 
             if (string.IsNullOrEmpty(content))
             {
@@ -326,15 +318,7 @@ public static class LabelChecks
 
         foreach (Element element in document.Elements.Where(e => e.IsVisible && !e.DoNotPrint))
         {
-            string? content = element switch
-            {
-                TextElement t => t.Text,
-                BarcodeElement b => b.Data,
-                QrCodeElement q => q.Data,
-                DataMatrixElement dm => dm.Data,
-                Pdf417Element p => p.Data,
-                _ => null,
-            };
+            string? content = ElementContent(element);
 
             if (string.IsNullOrEmpty(content))
             {
@@ -547,15 +531,7 @@ public static class LabelChecks
         var ids = new List<Guid>();
         foreach (Element element in document.Elements)
         {
-            string? content = element switch
-            {
-                TextElement t => t.Text,
-                BarcodeElement b => b.Data,
-                QrCodeElement q => q.Data,
-                DataMatrixElement dm => dm.Data,
-                Pdf417Element p => p.Data,
-                _ => null,
-            };
+            string? content = ElementContent(element);
 
             if (string.IsNullOrEmpty(content))
             {
@@ -581,4 +557,14 @@ public static class LabelChecks
 
         return ids.ToArray();
     }
+
+    private static string? ElementContent(Element element) => element switch
+    {
+        TextElement t => t.Text,
+        BarcodeElement b => b.Data,
+        QrCodeElement q => q.Data,
+        DataMatrixElement dm => dm.Data,
+        Pdf417Element p => p.Data,
+        _ => null,
+    };
 }

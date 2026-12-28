@@ -5,7 +5,6 @@ using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.LogicalTree;
-using Avalonia.Threading;
 using Avalonia.VisualTree;
 using LabelForge.App.ViewModels;
 using LabelForge.App.Views;
@@ -50,11 +49,11 @@ internal static class UnsavedChangesChecks
         var vm = NewShell("unsaved");
         var window = new MainWindow { DataContext = vm, Width = 1200, Height = 760 };
         window.Show();
-        Pump(400);
+        E2EPump.Pump(400);
         DesignerViewModel d = vm.Designer;
 
         d.NewDocumentCommand.Execute(null);
-        Pump(300);
+        E2EPump.Pump(300);
         check("unsaved: a new label is titled Untitled", window.Title, "Untitled - LabelForge");
 
         AddText(d, "keep me");
@@ -98,7 +97,7 @@ internal static class UnsavedChangesChecks
         AddText(d, "undone later");
         check("unsaved: an edit after saving marks it again", window.Title, "saved-check.lfl* - LabelForge");
         d.UndoCommand.Execute(null);
-        Pump(300);
+        E2EPump.Pump(300);
         check("unsaved: undoing back to the saved label clears the mark",
             window.Title, "saved-check.lfl - LabelForge");
         check("unsaved: an unmodified label opens New without asking",
@@ -115,7 +114,7 @@ internal static class UnsavedChangesChecks
         };
         d.Document.Elements.Add(parked);
         d.NotifyDocumentEdited();
-        Pump(600);
+        E2EPump.Pump(600);
         check("unsaved: a standing warning is showing", string.IsNullOrEmpty(d.PlacementWarning), false);
         d.CurrentFilePath = readOnly;
         Press(window, Avalonia.Input.Key.S, RawInputModifiers.Control, PhysicalKey.S, "s");
@@ -125,7 +124,7 @@ internal static class UnsavedChangesChecks
         d.WidthMm = 100;
         d.WidthMm = 120;
         Press(window, Avalonia.Input.Key.S, RawInputModifiers.Control, PhysicalKey.S, "s");
-        Pump(800);
+        E2EPump.Pump(800);
         check("unsaved: a failed save survives the render after it",
             d.WorkspaceStatus.StartsWith("Could not save", StringComparison.Ordinal), true);
         check("unsaved: a failed save leaves the old file", File.ReadAllText(readOnly), "previous");
@@ -134,7 +133,7 @@ internal static class UnsavedChangesChecks
         d.WidthMm = 100;
         d.Document.Elements.Remove(parked);
         d.NotifyDocumentEdited();
-        Pump(300);
+        E2EPump.Pump(300);
 
         // Save in the question itself, the default button: it writes the label and the
         // action goes ahead. A Save that fails must not go ahead, or the work it was meant
@@ -143,7 +142,7 @@ internal static class UnsavedChangesChecks
         d.CurrentFilePath = viaPrompt;
         AddText(d, "saved from the question");
         Press(window, Avalonia.Input.Key.N, RawInputModifiers.Control, PhysicalKey.N, "n");
-        Pump(200);
+        E2EPump.Pump(200);
         Click(Prompt(window), "SaveButton");
         PumpUntil(() => d.Document.Elements.Count == 0, 5000);
         check("unsaved: Save in the question writes the label",
@@ -154,10 +153,10 @@ internal static class UnsavedChangesChecks
         File.SetAttributes(readOnly, FileAttributes.ReadOnly);
         d.CurrentFilePath = readOnly;
         Press(window, Avalonia.Input.Key.N, RawInputModifiers.Control, PhysicalKey.N, "n");
-        Pump(200);
+        E2EPump.Pump(200);
         Click(Prompt(window), "SaveButton");
         PumpUntil(() => d.StatusText.StartsWith("Could not save", StringComparison.Ordinal), 5000);
-        Pump(300);
+        E2EPump.Pump(300);
         check("unsaved: a Save that fails does not go ahead",
             d.Document.Elements.OfType<TextElement>().Any(t => t.Text == "must survive"), true);
         check("unsaved: a Save that fails says why",
@@ -167,25 +166,25 @@ internal static class UnsavedChangesChecks
         // The other ways of replacing the label: Open Recent and another label of an
         // imported file. Both have to ask, and Cancel has to leave everything as it was.
         d.OpenLabelFile(path);
-        Pump(300);
+        E2EPump.Pump(300);
         AddText(d, "recent guard");
         var recent = window.GetVisualDescendants().OfType<DesignerView>().Single()
             .FindControl<MenuItem>("RecentMenu")!.Items.OfType<MenuItem>().First();
         recent.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
-        Pump(200);
+        E2EPump.Pump(200);
         check("unsaved: Open Recent asks first", Prompt(window) is not null, true);
         Click(Prompt(window), "CancelButton");
         check("unsaved: Cancel keeps the label Open Recent would replace",
             d.Document.Elements.Count, 2);
 
         d.ImportZplDocument(TwoLabels, "two-labels.zpl");
-        Pump(300);
+        E2EPump.Pump(300);
         AddText(d, "picker guard");
         var picker = window.GetVisualDescendants().OfType<ComboBox>()
             .Single(c => c.Name == "ImportedBlockPicker");
         var first = d.SelectedImportedBlock;
         picker.SelectedIndex = 1;
-        Pump(200);
+        E2EPump.Pump(200);
         check("unsaved: picking another imported label asks first", Prompt(window) is not null, true);
         Click(Prompt(window), "CancelButton");
         check("unsaved: Cancel keeps the imported label on the canvas",
@@ -196,28 +195,28 @@ internal static class UnsavedChangesChecks
         // label lets go of it, or picking a block there would re-import the old file over
         // whatever is open now.
         d.NewDocumentCommand.Execute(null);
-        Pump(200);
+        E2EPump.Pump(200);
         check("unsaved: a new label lets go of the imported file",
             d.HasImportedBlocks || d.ImportedFrom.Length > 0, false);
         d.ImportZplDocument(TwoLabels, "two-labels.zpl");
-        Pump(200);
+        E2EPump.Pump(200);
         d.OpenLabelFile(path);
-        Pump(200);
+        E2EPump.Pump(200);
         check("unsaved: opening a label lets go of the imported file",
             d.HasImportedBlocks || d.ImportedFrom.Length > 0, false);
         d.ImportZplDocument(TwoLabels, "two-labels.zpl");
-        Pump(200);
+        E2EPump.Pump(200);
         check("unsaved: an import still offers its other labels", d.HasImportedBlocks, true);
         AddText(d, "picker guard");
 
         // The title follows the tab on show.
         vm.SelectedTab = MainViewModel.ViewerTab;
-        Pump(200);
+        E2EPump.Pump(200);
         check("unsaved: the viewer's sample leaves the title plain", window.Title, "LabelForge");
         string zpl = Path.Combine(dir, "viewer-check.zpl");
         File.WriteAllText(zpl, TwoLabels);
         vm.Viewer.OpenFile(zpl);
-        Pump(200);
+        E2EPump.Pump(200);
         check("unsaved: the viewer names its file", window.Title, "viewer-check.zpl - LabelForge");
 
         var viewer = vm.Viewer;
@@ -230,13 +229,13 @@ internal static class UnsavedChangesChecks
         viewer.ZplText = TwoLabels;
         check("unsaved: reverting clears the mark", window.Title, "viewer-check.zpl - LabelForge");
         viewer.ZplText = edited;
-        Pump(350);
+        E2EPump.Pump(350);
         viewer.SelectedLabelIndex = 1;
         viewer.LoadCsvText("LOT\nA\nB\n", "before-cancel.csv");
         viewer.NextCsvRecordCommand.Execute(null);
         var capture = viewer.VirtualPrinter.Captures.First();
         capture.OpenCommand.Execute(null);
-        Pump(150);
+        E2EPump.Pump(150);
         check("unsaved: capture asks before replacing Viewer", Prompt(window) is not null, true);
         Click(Prompt(window), "CancelButton");
         check("unsaved: cancelled capture retains the active CSV record",
@@ -248,7 +247,7 @@ internal static class UnsavedChangesChecks
         var selected = d.SelectedElement;
         string before = d.SerializeDocument();
         viewer.ImportIntoDesignerCommand.Execute(null);
-        Pump(150);
+        E2EPump.Pump(150);
         check("unsaved: handoff asks before replacing Designer", Prompt(window) is not null, true);
         Click(Prompt(window), "CancelButton");
         check("unsaved: cancelled import preserves Designer selection and session",
@@ -256,7 +255,7 @@ internal static class UnsavedChangesChecks
             && vm.SelectedTab == MainViewModel.ViewerTab, true);
         vm.SelectedTab = MainViewModel.DesignerTab;
         d.OpenInViewerCommand.Execute(null);
-        Pump(150);
+        E2EPump.Pump(150);
         check("unsaved: handoff asks before replacing Viewer", Prompt(window) is not null, true);
         Click(Prompt(window), "CancelButton");
         check("unsaved: cancelled handoff retains the Viewer edit", viewer.ZplText == edited, true);
@@ -269,7 +268,7 @@ internal static class UnsavedChangesChecks
         d.PrintLogs.Record("Viewer", zpl, "test", 1, TwoLabels);
         var history = new PrintLogWindow(d);
         _ = history.ShowDialog(window);
-        Pump(200);
+        E2EPump.Pump(200);
         var entries = history.FindControl<ListBox>("EntriesList")!;
         foreach (var entry in entries.Items.OfType<PrintLogEntry>())
         {
@@ -282,7 +281,7 @@ internal static class UnsavedChangesChecks
         }
 
         history.Close();
-        Pump(200);
+        E2EPump.Pump(200);
         var output = new MemoryStream(new byte[512]);
         var pending = new TaskCompletionSource<Stream>();
         var write = viewer.SaveStreamAsync("copy.zpl", () => pending.Task);
@@ -298,7 +297,7 @@ internal static class UnsavedChangesChecks
         using (var locked = File.Open(zpl, FileMode.Open, FileAccess.Read, FileShare.Read))
         {
             capture.OpenCommand.Execute(null);
-            Pump(200);
+            E2EPump.Pump(200);
             Click(Prompt(window), "SaveButton");
             PumpUntil(() => viewer.StatusText.Contains("viewer-check.zpl"), 3000);
             check("unsaved: failed save blocks capture and retains original bytes",
@@ -312,7 +311,7 @@ internal static class UnsavedChangesChecks
 
         // Closing from the viewer tab still asks, in front of the label it is about.
         window.Close();
-        Pump(300);
+        E2EPump.Pump(300);
         check("unsaved: closing with unsaved work asks first", Prompt(window) is not null, true);
         check("unsaved: the question is asked on the Designer tab", vm.SelectedTab, MainViewModel.DesignerTab);
         Click(Prompt(window), "CancelButton");
@@ -320,7 +319,7 @@ internal static class UnsavedChangesChecks
         check("unsaved: Cancel restores the active editor selection", editor.SelectedText, "second");
 
         window.Close();
-        Pump(300);
+        E2EPump.Pump(300);
         Click(Prompt(window), "DontSaveButton");
         check("unsaved: closing asks about both sessions", Text(Prompt(window), "QuestionText"),
             "Save changes to viewer-check.zpl?");
@@ -330,7 +329,7 @@ internal static class UnsavedChangesChecks
         if (window.IsVisible)
         {
             window.Close();
-            Pump(200);
+            E2EPump.Pump(200);
             Click(Prompt(window), "DontSaveButton");
             Click(Prompt(window), "SaveButton");
             PumpUntil(() => !window.IsVisible, 5000);
@@ -354,7 +353,7 @@ internal static class UnsavedChangesChecks
             other.Designer.HasRecoveryOffer, false);
         other.ShutDown();
         next.Designer.RecoverDocumentCommand.Execute(null);
-        Pump(200);
+        E2EPump.Pump(200);
         check("unsaved: recovered work starts marked", next.WindowTitle, "Untitled* - LabelForge");
         next.Designer.AcceptDiscard();
         next.Designer.ShutDown();
@@ -369,27 +368,27 @@ internal static class UnsavedChangesChecks
         var restarted = NewShell("restarted");
         var restartedWindow = new MainWindow { DataContext = restarted, Width = 1200, Height = 760 };
         restartedWindow.Show();
-        Pump(400);
+        E2EPump.Pump(400);
         restarted.Designer.NewDocumentCommand.Execute(null);
         AddText(restarted.Designer, "typed since");
         Button recover = restartedWindow.GetVisualDescendants().OfType<Button>()
             .Single(b => b.Name == "RecoverButton");
         recover.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-        Pump(300);
+        E2EPump.Pump(300);
         check("unsaved: Recover over unsaved work asks first", Prompt(restartedWindow) is not null, true);
         Click(Prompt(restartedWindow), "CancelButton");
         check("unsaved: Cancel keeps the work Recover would replace",
             restarted.Designer.Document.Elements.OfType<TextElement>().Single().Text, "typed since");
         check("unsaved: Cancel keeps the recovery offer", restarted.Designer.HasRecoveryOffer, true);
         recover.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-        Pump(300);
+        E2EPump.Pump(300);
         Click(Prompt(restartedWindow), "DontSaveButton");
-        Pump(300);
+        E2EPump.Pump(300);
         check("unsaved: Don't Save then recovers",
             restarted.Designer.Document.Elements.OfType<TextElement>().Single().Text, "recover me");
         restarted.Designer.AcceptDiscard();
         restartedWindow.Close();
-        Pump(300);
+        E2EPump.Pump(300);
         restarted.Designer.ShutDown();
 
         CheckSourceProtection(NewShell("sources"), dir, check);
@@ -412,7 +411,7 @@ internal static class UnsavedChangesChecks
 
         var resumed = NewShell("review-resumed").Designer;
         resumed.RecoverDocumentCommand.Execute(null);
-        Pump(300);
+        E2EPump.Pump(300);
         check("project: a reviewed copy survives another restart without a second decision",
             resumed.HasUnsavedChanges && resumed.CurrentFilePath is null &&
             resumed.GeneratedZpl.Contains(",N,Y^FD246810"), true);
@@ -428,7 +427,7 @@ internal static class UnsavedChangesChecks
         Directory.CreateDirectory(Path.Combine(recovery, "blocked.recovery.json"));
         var blocked = NewShell("blocked").Designer;
         blocked.RecoverDocumentCommand.Execute(null);
-        Pump(300);
+        E2EPump.Pump(300);
         check("project: a failed recovery handoff keeps the readable snapshot",
             blocked.HasUnsavedChanges && blocked.HasRecoveryOffer && File.Exists(previous.SnapshotPath), true);
         blocked.AcceptDiscard();
@@ -437,14 +436,14 @@ internal static class UnsavedChangesChecks
 
         var handoff = NewShell("handoff-fresh");
         handoff.Designer.NewDocumentCommand.Execute(null);
-        Pump(350);
+        E2EPump.Pump(350);
         handoff.Designer.Document.Elements.Add(new TextElement
         {
             X = 30, Y = 30, Text = "fresh handoff", FontHeightDots = 30,
         });
         handoff.Designer.NotifyDocumentEdited();
         handoff.Designer.OpenInViewerCommand.Execute(null);
-        Pump(50);
+        E2EPump.Pump(50);
         check("handoff: a fresh edit reaches Viewer before the preview debounce",
             handoff.Viewer.ZplText.Contains("fresh handoff", StringComparison.Ordinal), true);
         handoff.Designer.AcceptDiscard();
@@ -456,7 +455,7 @@ internal static class UnsavedChangesChecks
     {
         var window = new MainWindow { DataContext = vm, Width = 1024, Height = 640 };
         window.Show();
-        Pump(300);
+        E2EPump.Pump(300);
         var designer = vm.Designer;
         var initial = designer.Document;
         Window? Review() => window.OwnedWindows.OfType<Code128ReviewWindow>().FirstOrDefault(w => w.IsVisible);
@@ -464,7 +463,7 @@ internal static class UnsavedChangesChecks
         check("project: non-interactive open refuses an ambiguous flag",
             !designer.OpenLabelFile(path) && ReferenceEquals(initial, designer.Document) && Review() is null, true);
         designer.RecoverDocumentCommand.Execute(null);
-        Pump(250);
+        E2EPump.Pump(250);
         check("project: recovery asks about Mod 10 before replacing anything",
             Review() is not null && designer.HasRecoveryOffer && ReferenceEquals(initial, designer.Document), true);
         check("project: the safe choice starts focused",
@@ -473,7 +472,7 @@ internal static class UnsavedChangesChecks
         check("project: cancelling keeps the original snapshot and current label",
             designer.HasRecoveryOffer && ReferenceEquals(initial, designer.Document), true);
         designer.RecoverDocumentCommand.Execute(null);
-        Pump(250);
+        E2EPump.Pump(250);
         Click(Review(), "WithoutDigitButton");
         check("project: release behavior changes only the Code 128 flag",
             designer.Document.Elements.OfType<BarcodeElement>().Select(b => b.AddCheckDigit).SequenceEqual([false, true]), true);
@@ -485,7 +484,7 @@ internal static class UnsavedChangesChecks
         check("project: release behavior saves a compatible copy", Finish(designer.SaveToAsync(copy))
             && File.ReadAllText(copy).Contains("\"SchemaVersion\": 1"), true);
         designer.OpenRecentCommand.Execute(path);
-        Pump(250);
+        E2EPump.Pump(250);
         check("project: recent file prompts with the saved copy still open", Review() is not null
             && designer.CurrentFilePath == copy, true);
         Click(Review(), "WithDigitButton");
@@ -498,7 +497,7 @@ internal static class UnsavedChangesChecks
             designer.OpenLabelFile(mod10) && Review() is null && !designer.HasUnsavedChanges, true);
 
         var opened = vm.OpenStartupFileAsync(new StartupFile(path, StartupFileKind.Label));
-        Pump(250);
+        E2EPump.Pump(250);
         if (Review() is { } fromShell)
         {
             Press(fromShell, Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, null);
@@ -507,15 +506,15 @@ internal static class UnsavedChangesChecks
             opened.IsCompletedSuccessfully && !opened.Result && Review() is null && designer.CurrentFilePath == mod10, true);
 
         var fromLog = vm.OpenPrintLogFileAsync(new PrintLogEntry(DateTimeOffset.UtcNow, "Designer", path, "test", 1, 1, "test"));
-        Pump(250);
+        E2EPump.Pump(250);
         bool prompted = Review() is not null;
         Review()?.Close();
-        Pump(250);
+        E2EPump.Pump(250);
         check("project: closing the review from print history makes no choice",
             prompted && fromLog.IsCompletedSuccessfully && fromLog.Result is null && designer.CurrentFilePath == mod10, true);
 
         var duringEdit = designer.OpenLabelFileAsync(path);
-        Pump(250);
+        E2EPump.Pump(250);
         AddText(designer, "edit while reviewing");
         Click(Review(), "WithoutDigitButton");
         check("project: a delayed decision never replaces a newer edit",
@@ -523,7 +522,7 @@ internal static class UnsavedChangesChecks
             designer.GeneratedZpl.Contains("edit while reviewing"), true);
 
         var again = designer.OpenLabelFileAsync(path);
-        Pump(250);
+        E2EPump.Pump(250);
         Click(Review(), "WithDigitButton");
         check("project: an explicit choice is required again for the unchanged original",
             again.IsCompletedSuccessfully && again.Result == true, true);
@@ -535,14 +534,14 @@ internal static class UnsavedChangesChecks
         PumpUntil(() => Protects(path), 3000);
         check("project: the running session protects the reviewed source", Protects(path), true);
         var second = designer.OpenLabelFileAsync(duplicate);
-        Pump(250);
+        E2EPump.Pump(250);
         Click(Review(), "WithDigitButton");
         PumpUntil(() => Protects(duplicate), 3000);
         check("project: identical documents keep the latest source after a crash",
             second.IsCompletedSuccessfully && second.Result == true && Protects(duplicate), true);
         designer.ShutDown();
         window.Close();
-        Pump(200);
+        E2EPump.Pump(200);
         Click(Prompt(window), "DontSaveButton");
     }
 
@@ -551,7 +550,7 @@ internal static class UnsavedChangesChecks
         var window = new MainWindow { DataContext = vm, Width = 1100, Height = 720 };
         window.Show();
         vm.SelectedTab = MainViewModel.ViewerTab;
-        Pump(300);
+        E2EPump.Pump(300);
         var viewer = vm.Viewer;
         var designer = vm.Designer;
         string source = Path.Combine(dir, "original.zpl");
@@ -629,7 +628,7 @@ internal static class UnsavedChangesChecks
             !Finish(viewer.SaveFileAsync(csv)) && File.ReadAllText(csv) == "NAME\nMilk\n", true);
         viewer.OpenFile(source);
         viewer.ImportIntoDesignerCommand.Execute(null);
-        Pump(300);
+        E2EPump.Pump(300);
         designer.SelectedImportedBlock = designer.ImportedBlocks.Last();
         check("sources: saving a selected format cannot replace the imported original",
             !Finish(designer.SaveToAsync(source)) && File.ReadAllText(source) == original, true);
@@ -656,7 +655,7 @@ internal static class UnsavedChangesChecks
         byte[] project = File.ReadAllBytes(native);
         check("sources: export cannot replace the active project", RefusesExport(designer.Sources, native), true);
         designer.OpenInViewerCommand.Execute(null);
-        Pump(300);
+        E2EPump.Pump(300);
         check("sources: a round trip between editors keeps the original protected",
             !Finish(viewer.SaveFileAsync(source)) && File.ReadAllText(source) == original, true);
         check("sources: generated ZPL cannot replace its native project",
@@ -665,7 +664,7 @@ internal static class UnsavedChangesChecks
         check("sources: Save As does not drop protection for the import",
             !Finish(viewer.SaveFileAsync(source)) && File.ReadAllText(source) == original, true);
         window.Close();
-        Pump(200);
+        E2EPump.Pump(200);
         designer.ShutDown();
     }
 
@@ -706,7 +705,7 @@ internal static class UnsavedChangesChecks
     {
         d.Document.Elements.Add(new TextElement { X = 30, Y = 30, Text = text, FontHeightDots = 30 });
         d.NotifyDocumentEdited();
-        Pump(400);
+        E2EPump.Pump(400);
     }
 
     private static bool NewWithoutPrompt(Window window, DesignerViewModel d)
@@ -726,7 +725,7 @@ internal static class UnsavedChangesChecks
     {
         prompt?.GetLogicalDescendants().OfType<Button>().FirstOrDefault(b => b.Name == button)
             ?.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-        Pump(300);
+        E2EPump.Pump(300);
     }
 
     private static int Snapshots(string directory) => Directory.Exists(directory)
@@ -736,7 +735,7 @@ internal static class UnsavedChangesChecks
     private static void Press(Window target, Key key, RawInputModifiers modifiers, PhysicalKey physical, string? symbol)
     {
         target.KeyPress(key, modifiers, physical, symbol);
-        Pump(300);
+        E2EPump.Pump(300);
     }
 
     private static void PumpUntil(Func<bool> done, int timeoutMilliseconds)
@@ -744,18 +743,7 @@ internal static class UnsavedChangesChecks
         var timer = Stopwatch.StartNew();
         while (!done() && timer.ElapsedMilliseconds < timeoutMilliseconds)
         {
-            Pump(20);
-        }
-    }
-
-    private static void Pump(int milliseconds)
-    {
-        var timer = Stopwatch.StartNew();
-        while (timer.ElapsedMilliseconds < milliseconds)
-        {
-            Dispatcher.UIThread.RunJobs();
-            AvaloniaHeadlessPlatform.ForceRenderTimerTick();
-            Thread.Sleep(20);
+            E2EPump.Pump(20);
         }
     }
 }

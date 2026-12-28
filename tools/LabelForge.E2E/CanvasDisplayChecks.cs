@@ -1,11 +1,9 @@
-using System.Diagnostics;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.Media.Imaging;
 using Avalonia.Styling;
-using Avalonia.Threading;
 using Avalonia.VisualTree;
 using LabelForge.App.Controls;
 using LabelForge.App.ViewModels;
@@ -39,14 +37,14 @@ internal static class CanvasDisplayChecks
             canvas.ResetView();
             canvas.SetZoom(1);
             outlines.IsChecked = false;
-            Pump(700);
+            E2EPump.Pump(700);
             string document = designer.SerializeDocument();
             string zpl = designer.GeneratedZpl;
             bool undo = designer.CanUndo;
             var underlay = designer.Underlay;
             using var before = Capture(window);
             outlines.IsChecked = true;
-            Pump(150);
+            E2EPump.Pump(150);
             using var after = Capture(window);
             check($"{theme}: View toggles element outlines", canvas.ShowElementOutlines);
             check($"{theme}: outlines reveal white elements", ChangedAt(80, 110));
@@ -60,7 +58,7 @@ internal static class CanvasDisplayChecks
             using (var frame = window.CaptureRenderedFrame())
                 frame!.Save(Path.Combine(AppContext.BaseDirectory, $"designer-element-outlines-{theme}.png"), PngBitmapEncoderOptions.Default);
             outlines.IsChecked = false;
-            Pump(150);
+            E2EPump.Pump(150);
             using var restored = Capture(window);
             var whiteEdge = canvas.TranslatePoint(canvas.DotsToView(80, 110), window)!.Value;
             check($"{theme}: disabling outlines restores the preview", !DifferentNear(before, restored, whiteEdge));
@@ -73,7 +71,7 @@ internal static class CanvasDisplayChecks
         Application.Current.RequestedThemeVariant = originalTheme;
         designer.NewDocumentCommand.Execute(null);
         canvas.ResetView();
-        Pump(200);
+        E2EPump.Pump(200);
     }
 
     private static void CheckDotGrid(MainWindow window, DesignerViewModel designer, DesignerCanvas canvas,
@@ -92,7 +90,7 @@ internal static class CanvasDisplayChecks
                 Text = "Aa", FontHeightDots = 60,
             });
             designer.NotifyDocumentEdited();
-            Pump(500);
+            E2EPump.Pump(500);
             string document = designer.SerializeDocument();
             string zpl = designer.GeneratedZpl;
             bool undo = designer.CanUndo;
@@ -104,10 +102,10 @@ internal static class CanvasDisplayChecks
                 var scroll = canvas.GetScrollInfo();
                 canvas.SetScrollOffsets(scroll.Horizontal.Offset + 13.25, scroll.Vertical.Offset + 17.75);
                 menu.IsChecked = false;
-                Pump(100);
+                E2EPump.Pump(100);
                 using var before = Capture(window);
                 menu.IsChecked = true;
-                Pump(100);
+                E2EPump.Pump(100);
                 using var after = Capture(window);
                 Point middle = canvas.ViewToLabel(new Point(canvas.Bounds.Width / 2, canvas.Bounds.Height / 2))!.Value;
                 double x = Math.Floor(middle.X), y = Math.Floor(middle.Y);
@@ -129,7 +127,7 @@ internal static class CanvasDisplayChecks
             check($"{theme} {density} dpmm: dot grid preserves label and undo", designer.SerializeDocument() == document && designer.CanUndo == undo);
             check($"{theme} {density} dpmm: dot grid preserves ZPL and underlay", designer.GeneratedZpl == zpl && ReferenceEquals(underlay, designer.Underlay));
             menu.IsChecked = false;
-            Pump(100);
+            E2EPump.Pump(100);
             check($"{theme} {density} dpmm: View disables the dot grid", !canvas.ShowPrinterDotGrid);
             menu.IsChecked = true;
         }
@@ -152,16 +150,5 @@ internal static class CanvasDisplayChecks
             for (int x = cx - 2; x <= cx + 2; x++)
                 if (before.GetPixel(x, y) != after.GetPixel(x, y)) return true;
         return false;
-    }
-
-    private static void Pump(int milliseconds)
-    {
-        var timer = Stopwatch.StartNew();
-        while (timer.ElapsedMilliseconds < milliseconds)
-        {
-            Dispatcher.UIThread.RunJobs();
-            AvaloniaHeadlessPlatform.ForceRenderTimerTick();
-            Thread.Sleep(20);
-        }
     }
 }

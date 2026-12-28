@@ -11,15 +11,6 @@ public sealed record ZplAnnotation(
     string Category,
     IReadOnlyList<string> Markers);
 
-/// <summary>Location of a diagnostic token inside a ZPL source string.</summary>
-public sealed record ZplDiagnosticLocation(
-    string Token,
-    string Message,
-    string Severity,
-    int Line,
-    int Offset,
-    int Length);
-
 /// <summary>
 /// Deterministic ZPL command explainer built over <see cref="ZplCommandReader"/>.
 /// Walks a ZPL document once, attaches concise one-line descriptions to every standard

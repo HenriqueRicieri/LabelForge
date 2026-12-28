@@ -4,7 +4,6 @@ using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.Media.Imaging;
-using Avalonia.Threading;
 using Avalonia.VisualTree;
 using LabelForge.App.Controls;
 using LabelForge.App.ViewModels;
@@ -70,12 +69,12 @@ internal static class SelectionScaleChecks
                 window.MouseDown(At(400, 320), MouseButton.Left);
                 canvas.RemoveHandler(InputElement.PointerPressedEvent, Remember);
                 window.MouseMove(At(600, 480), RawInputModifiers.LeftMouseButton | RawInputModifiers.Alt);
-                Pump(120);
+                E2EPump.PumpFrequent(120);
                 check($"{(lostCapture ? "Capture loss" : "Escape")} starts with resized fields", Boxes(200, 160, 160, 120, 520, 360, 80, 120));
                 if (lostCapture) pointer?.Capture(null);
                 else window.KeyPress(Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, null);
                 window.MouseUp(At(600, 480), MouseButton.Left);
-                Pump(200);
+                E2EPump.PumpFrequent(200);
                 check($"{(lostCapture ? "Capture loss" : "Escape")} restores all scaled fields without undo", designer.SerializeDocument() == original && !designer.CanUndo);
             }
 
@@ -85,7 +84,7 @@ internal static class SelectionScaleChecks
             window.MouseMove(At(600, 480), RawInputModifiers.LeftMouseButton | RawInputModifiers.Alt);
             window.MouseMove(At(400, 320), RawInputModifiers.LeftMouseButton | RawInputModifiers.Alt);
             window.MouseUp(At(400, 320), MouseButton.Left);
-            Pump(200);
+            E2EPump.PumpFrequent(200);
             check("Returning a scale gesture to its start leaves no edit", designer.SerializeDocument() == original && !designer.CanUndo);
 
             Load();
@@ -94,7 +93,7 @@ internal static class SelectionScaleChecks
             window.MouseMove(At(600, 480), RawInputModifiers.LeftMouseButton | RawInputModifiers.Alt);
             designer.Selection.Set(designer.Document.Elements[0]);
             window.MouseUp(At(600, 480), MouseButton.Left);
-            Pump(200);
+            E2EPump.PumpFrequent(200);
             check("Changing selection cancels the scale gesture", designer.SerializeDocument() == original && !designer.CanUndo);
 
             Load();
@@ -102,7 +101,7 @@ internal static class SelectionScaleChecks
             window.MouseMove(At(600, 480), RawInputModifiers.LeftMouseButton | RawInputModifiers.Alt);
             designer.NewDocumentCommand.Execute(null);
             window.MouseUp(At(600, 480), MouseButton.Left);
-            Pump(200);
+            E2EPump.PumpFrequent(200);
             check("Changing documents cancels selection scaling", designer.Document.Elements.Count == 0 && !designer.CanUndo);
 
             Load(group: true, locked: true);
@@ -119,7 +118,7 @@ internal static class SelectionScaleChecks
             designer.Selection.SetMany(dense.Elements);
             canvas.ResetView();
             canvas.SetZoom(0.5);
-            Pump(500);
+            E2EPump.PumpFrequent(500);
             original = designer.SerializeDocument();
             DotRect denseBounds = LabelForge.Core.Editing.SelectionScale.GetBounds(dense.Elements.ToArray());
             Point corner = At(denseBounds.X + denseBounds.Width, denseBounds.Y + denseBounds.Height);
@@ -166,7 +165,7 @@ internal static class SelectionScaleChecks
             designer.NewDocumentCommand.Execute(null);
             window.MouseMove(new Point(5, 5));
             canvas.ResetView();
-            Pump(200);
+            E2EPump.PumpFrequent(200);
         }
 
         void Load(bool group = false, bool locked = false, bool guides = false, int density = 8, double pitch = 0)
@@ -183,7 +182,7 @@ internal static class SelectionScaleChecks
             window.MouseMove(new Point(5, 5));
             canvas.ResetView();
             canvas.SetZoom(0.5);
-            Pump(300);
+            E2EPump.PumpFrequent(300);
         }
 
         bool Boxes(int x1, int y1, int w1, int h1, int x2, int y2, int w2, int h2) =>
@@ -197,34 +196,23 @@ internal static class SelectionScaleChecks
             if (!snap) modifiers |= RawInputModifiers.Alt;
             window.MouseDown(At(x1, y1), MouseButton.Left, modifiers);
             window.MouseMove(At(x2, y2), RawInputModifiers.LeftMouseButton | modifiers);
-            Pump(120);
+            E2EPump.PumpFrequent(120);
             if (capture is not null)
             {
                 using var frame = window.CaptureRenderedFrame();
                 frame!.Save(Path.Combine(AppContext.BaseDirectory, capture), PngBitmapEncoderOptions.Default);
             }
             window.MouseUp(At(x2, y2), MouseButton.Left, modifiers);
-            Pump(200);
+            E2EPump.PumpFrequent(200);
         }
 
         bool Until(Func<bool> condition)
         {
             var timer = Stopwatch.StartNew();
-            while (!condition() && timer.Elapsed < TimeSpan.FromSeconds(5)) Pump(30);
+            while (!condition() && timer.Elapsed < TimeSpan.FromSeconds(5)) E2EPump.PumpFrequent(30);
             return condition();
         }
 
         Point At(double x, double y) => canvas.TranslatePoint(canvas.DotsToView(x, y), window)!.Value;
-    }
-
-    private static void Pump(int milliseconds)
-    {
-        var timer = Stopwatch.StartNew();
-        while (timer.ElapsedMilliseconds < milliseconds)
-        {
-            Dispatcher.UIThread.RunJobs();
-            AvaloniaHeadlessPlatform.ForceRenderTimerTick();
-            Thread.Sleep(10);
-        }
     }
 }

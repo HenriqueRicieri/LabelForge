@@ -442,16 +442,7 @@ public sealed class ZplGenerator : IElementVisitor
         FieldEncoding encoding = DynamicField.Encode(
             text, _document, _columnCopyIndex, _context.Now, _columns,
             (value, markers, mode) => ZplEncoding.FieldData(value, markers, mode, hexIndicator));
-        _printerCounter |= encoding.UsesPrinterCounter;
-        _printerClock |= encoding.UsesPrinterClock;
-        _softwareCounter |= encoding.UsesSoftwareCounter;
-        foreach (string warning in encoding.Warnings)
-        {
-            Warn(warning);
-        }
-
-        WarnIfFieldTooLong(encoding.Zpl);
-        return encoding.Zpl;
+        return RecordFieldEncoding(encoding);
     }
 
     /// <summary>Field-data emission for GS1 DataMatrix where ^FH_ would collide with ^BX's
@@ -476,6 +467,11 @@ public sealed class ZplGenerator : IElementVisitor
             _columns,
             (value, markers, mode) => ZplEncoding.DataMatrixFieldData(
                 value, Gs1Payload.DataMatrixEscape, markers, mode, hexIndicator));
+        return RecordFieldEncoding(encoding);
+    }
+
+    private string RecordFieldEncoding(FieldEncoding encoding)
+    {
         _printerCounter |= encoding.UsesPrinterCounter;
         _printerClock |= encoding.UsesPrinterClock;
         _softwareCounter |= encoding.UsesSoftwareCounter;

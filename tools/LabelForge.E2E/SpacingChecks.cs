@@ -1,10 +1,8 @@
-using System.Diagnostics;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.Media.Imaging;
-using Avalonia.Threading;
 using Avalonia.VisualTree;
 using LabelForge.App.Controls;
 using LabelForge.App.ViewModels;
@@ -57,7 +55,7 @@ internal static class SpacingChecks
             check("Alt bypasses equal spacing", Moving().X == 246);
             check("Distance readouts remain visible during a free drag", HasSpacingInk());
             window.MouseUp(At(286, 210), MouseButton.Left);
-            Pump(200);
+            E2EPump.PumpFrequent(200);
             check("Distance readouts disappear on release", !HasSpacingInk());
             Load();
             designer.Document.Elements[1].IsVisible = false;
@@ -91,7 +89,7 @@ internal static class SpacingChecks
                 if (loseCapture) pointer?.Capture(null);
                 else window.KeyPress(Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, null);
                 window.MouseUp(At(276, 210), MouseButton.Left);
-                Pump(150);
+                E2EPump.PumpFrequent(150);
                 check($"{(loseCapture ? "Capture loss" : "Escape")} clears the spacing readouts", !HasSpacingInk());
                 check($"{(loseCapture ? "Capture loss" : "Escape")} cancels the spacing edit", designer.SerializeDocument() == original && !designer.CanUndo);
             }
@@ -114,7 +112,7 @@ internal static class SpacingChecks
             designer.NewDocumentCommand.Execute(null);
             window.MouseMove(new Point(5, 5));
             canvas.ResetView();
-            Pump(200);
+            E2EPump.PumpFrequent(200);
         }
 
         void CheckDistribution()
@@ -136,12 +134,12 @@ internal static class SpacingChecks
             designer.SnapToGuides = true;
             canvas.ResetView();
             canvas.SetZoom(0.5);
-            Pump(350);
+            E2EPump.PumpFrequent(350);
             string original = designer.SerializeDocument();
             window.MouseDown(At(220, 240), MouseButton.Left);
             window.MouseMove(At(286, 240), RawInputModifiers.LeftMouseButton);
             window.MouseUp(At(286, 240), MouseButton.Left);
-            Pump(200);
+            E2EPump.PumpFrequent(200);
             check("Guide snaps the rotated ^FT left edge to 250", text.X == 273 && text.Y == 180);
             designer.UndoCommand.Execute(null);
             check("Guide snap undoes in one step", designer.SerializeDocument() == original && !designer.CanUndo);
@@ -154,7 +152,7 @@ internal static class SpacingChecks
             horizontal.Execute(null);
             string across = designer.SerializeDocument();
             vertical.Execute(null);
-            Pump(200);
+            E2EPump.PumpFrequent(200);
             var bounds = ElementBoundsCalculator.ForDocument(designer.Document);
             check("Three fields leave 80 horizontal and 150 vertical dots between footprints",
                 bounds.GetBounds(designer.Document.Elements[1]) == new DotRect(240, 230, 80, 120));
@@ -167,7 +165,7 @@ internal static class SpacingChecks
             designer.UndoCommand.Execute(null);
             check("Horizontal distribution undoes independently", designer.SerializeDocument() == original && !designer.CanUndo);
             designer.LoadDocument(LabelForge.Core.Io.LabelDocumentJson.Deserialize(saved), path: null);
-            Pump(200);
+            E2EPump.PumpFrequent(200);
             check("Reopening preserves guides and distributed positions", designer.SerializeDocument() == saved &&
                 designer.Document.VerticalGuides.SequenceEqual([250]) && designer.GeneratedZpl == zpl);
 
@@ -182,10 +180,10 @@ internal static class SpacingChecks
             try
             {
                 designer.Outline.First().IsLocked = true;
-                Pump(350);
+                E2EPump.PumpFrequent(350);
                 check("Two movable fields cannot distribute", Enabled(false) && available == false);
                 designer.Outline.First().IsLocked = false;
-                Pump(350);
+                E2EPump.PumpFrequent(350);
                 check("Unlocking refreshes distribution", Enabled(true) && available == true);
             }
             finally
@@ -224,7 +222,7 @@ internal static class SpacingChecks
             window.MouseMove(new Point(5, 5));
             canvas.ResetView();
             canvas.SetZoom(0.5);
-            Pump(350);
+            E2EPump.PumpFrequent(350);
         }
         void Move(int x, int y, RawInputModifiers modifiers = RawInputModifiers.None, bool release = true, string? capture = null)
         {
@@ -232,7 +230,7 @@ internal static class SpacingChecks
             int offsetX = field.WidthDots >= 50 ? 40 : 20, offsetY = field.HeightDots / 2;
             window.MouseDown(At(field.X + offsetX, field.Y + offsetY), MouseButton.Left, modifiers & ~RawInputModifiers.Alt);
             window.MouseMove(At(x + offsetX, y + offsetY), RawInputModifiers.LeftMouseButton | modifiers);
-            Pump(180);
+            E2EPump.PumpFrequent(180);
             if (capture is not null)
             {
                 using var frame = window.CaptureRenderedFrame();
@@ -241,19 +239,9 @@ internal static class SpacingChecks
             if (release)
             {
                 window.MouseUp(At(x + offsetX, y + offsetY), MouseButton.Left, modifiers);
-                Pump(200);
+                E2EPump.PumpFrequent(200);
             }
         }
         Point At(double x, double y) => canvas.TranslatePoint(canvas.DotsToView(x, y), window)!.Value;
-    }
-    private static void Pump(int milliseconds)
-    {
-        var timer = Stopwatch.StartNew();
-        while (timer.ElapsedMilliseconds < milliseconds)
-        {
-            Dispatcher.UIThread.RunJobs();
-            AvaloniaHeadlessPlatform.ForceRenderTimerTick();
-            Thread.Sleep(10);
-        }
     }
 }
