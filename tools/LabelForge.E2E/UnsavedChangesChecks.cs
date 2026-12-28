@@ -434,6 +434,21 @@ internal static class UnsavedChangesChecks
         blocked.AcceptDiscard();
         blocked.ShutDown();
         previous.Discard(previous.SnapshotPath);
+
+        var handoff = NewShell("handoff-fresh");
+        handoff.Designer.NewDocumentCommand.Execute(null);
+        Pump(350);
+        handoff.Designer.Document.Elements.Add(new TextElement
+        {
+            X = 30, Y = 30, Text = "fresh handoff", FontHeightDots = 30,
+        });
+        handoff.Designer.NotifyDocumentEdited();
+        handoff.Designer.OpenInViewerCommand.Execute(null);
+        Pump(50);
+        check("handoff: a fresh edit reaches Viewer before the preview debounce",
+            handoff.Viewer.ZplText.Contains("fresh handoff", StringComparison.Ordinal), true);
+        handoff.Designer.AcceptDiscard();
+        handoff.Designer.ShutDown();
     }
 
     private static void CheckProjectReview(MainViewModel vm, string path, string duplicate, string legacy,

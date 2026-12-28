@@ -13,6 +13,7 @@ using Avalonia.Media.Imaging;
 using Avalonia.Platform;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using LabelForge.App.Localization;
 using LabelForge.Core.Editing;
 using LabelForge.Core.Io;
 using LabelForge.Core.Model;
@@ -123,14 +124,23 @@ public partial class DesignerViewModel : ViewModelBase
     [RelayCommand]
     private void OpenInViewer()
     {
-        string zpl = string.IsNullOrEmpty(GeneratedZpl)
-            ? new ZplGenerator().Generate(Document)
-            : GeneratedZpl;
+        LabelDocument document = Document.CopyForRender();
+        string zpl;
+        try
+        {
+            zpl = BuildCurrentZpl();
+        }
+        catch (Exception ex)
+        {
+            Notify(Localizer.F("Status.CouldNotExport", ex.Message));
+            return;
+        }
+
         OpenInViewerRequested?.Invoke(
             zpl,
-            (decimal)Document.WidthMm,
-            (decimal)Document.HeightMm,
-            Document.Dpmm,
+            (decimal)document.WidthMm,
+            (decimal)document.HeightMm,
+            document.Dpmm,
             DocumentName);
     }
 

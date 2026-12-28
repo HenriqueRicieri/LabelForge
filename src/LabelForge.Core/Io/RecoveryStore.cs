@@ -1,3 +1,4 @@
+using System.Security.Cryptography;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
@@ -16,7 +17,8 @@ public sealed record RecoverySnapshot(
     string Lfl,
     string? OriginalPath,
     DateTime SavedAtUtc,
-    IReadOnlyList<string>? ProtectedInputs = null);
+    IReadOnlyList<string>? ProtectedInputs = null,
+    string? SavedFileHash = null);
 
 /// <summary>
 /// Periodic snapshots of the open document, so a crash costs the last few seconds rather
@@ -49,7 +51,9 @@ public sealed class RecoveryStore : IDisposable
         string? OriginalPath,
         string Lfl,
         [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-        IReadOnlyList<string>? ProtectedInputs = null);
+        IReadOnlyList<string>? ProtectedInputs = null,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        string? SavedFileHash = null);
 
     private readonly string _directory;
     private readonly string _snapshotPath;
@@ -82,7 +86,8 @@ public sealed class RecoveryStore : IDisposable
     /// <returns>Why it could not be written, or null. The caller keeps working either
     /// way; all that is lost is the safety net, and saying so once is better than saying
     /// nothing or saying it every thirty seconds.</returns>
-    public string? Save(string lfl, string? originalPath, IReadOnlyList<string>? protectedInputs = null)
+    public string? Save(string lfl, string? originalPath, IReadOnlyList<string>? protectedInputs = null,
+        string? savedFileHash = null)
     {
         ArgumentNullException.ThrowIfNull(lfl);
         ObjectDisposedException.ThrowIf(_disposed, this);
@@ -96,7 +101,8 @@ public sealed class RecoveryStore : IDisposable
             AtomicFile.WriteAllText(
                 _snapshotPath,
                 JsonSerializer.Serialize(new Envelope(originalPath, lfl,
-                    protectedInputs is { Count: > 0 } ? protectedInputs : null), Options));
+                    protectedInputs is { Count: > 0 } ? protectedInputs : null,
+                    string.IsNullOrWhiteSpace(savedFileHash) ? null : savedFileHash), Options));
             return null;
         }
         catch (Exception ex)
@@ -156,6 +162,12 @@ public sealed class RecoveryStore : IDisposable
 
                 if (Read(path, out string? error) is { } snapshot)
                 {
+                    if (MatchesSavedFile(snapshot))
+                    {
+                        Discard(path);
+                        continue;
+                    }
+
                     found.Add(snapshot);
                 }
                 else if (error is not null)
@@ -333,12 +345,35 @@ public sealed class RecoveryStore : IDisposable
             }
 
             return new RecoverySnapshot(
-                path, envelope.Lfl, envelope.OriginalPath, File.GetLastWriteTimeUtc(path), envelope.ProtectedInputs);
+                path, envelope.Lfl, envelope.OriginalPath, File.GetLastWriteTimeUtc(path),
+                envelope.ProtectedInputs, envelope.SavedFileHash);
         }
         catch (Exception ex)
         {
             error = ex.Message;
             return null;
+        }
+    }
+
+    private static bool MatchesSavedFile(RecoverySnapshot snapshot)
+    {
+        if (string.IsNullOrWhiteSpace(snapshot.OriginalPath) ||
+            string.IsNullOrWhiteSpace(snapshot.SavedFileHash))
+        {
+            return false;
+        }
+
+        try
+        {
+            return File.Exists(snapshot.OriginalPath)
+                && string.Equals(
+                    Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(snapshot.OriginalPath))),
+                    snapshot.SavedFileHash,
+                    StringComparison.OrdinalIgnoreCase);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException or ArgumentException)
+        {
+            return false;
         }
     }
 }

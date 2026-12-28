@@ -561,6 +561,7 @@ public partial class ViewerView : UserControl
             return;
         }
 
+        DocumentSources sources = vm.Sources;
         string csv = vm.BuildTemplateCsv();
         if (string.IsNullOrEmpty(csv))
         {
@@ -592,7 +593,7 @@ public partial class ViewerView : UserControl
         try
         {
             byte[] bytes = LabelForge.Core.Templating.CsvBatchEngine.EncodeTemplateCsvUtf8Bom(csv);
-            await vm.Sources.WriteExportAsync(file, bytes);
+            await sources.IncludingInputsOf(vm.Sources).WriteExportAsync(file, bytes);
             vm.StatusText = Localizer.F("Status.ExportedTemplateCsv", file.Name);
         }
         catch (Exception ex)
@@ -792,6 +793,7 @@ public partial class ViewerView : UserControl
             return;
         }
 
+        DocumentSources sources = ViewModel?.Sources ?? DocumentSources.Empty;
         IStorageFile? file = await top.StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
         {
             Title = Localizer.T("Picker.SaveCapturedZpl"),
@@ -811,7 +813,7 @@ public partial class ViewerView : UserControl
 
         try
         {
-            await (ViewModel?.Sources ?? DocumentSources.Empty).WriteExportAsync(file, job.RawBytes);
+            await sources.IncludingInputsOf(ViewModel?.Sources ?? DocumentSources.Empty).WriteExportAsync(file, job.RawBytes);
 
             if (ViewModel is { } vm)
             {

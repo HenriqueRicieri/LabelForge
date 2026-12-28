@@ -594,11 +594,11 @@ public partial class DesignerViewModel
         _restoring = restoring;
     }
 
-    private RenderRequest CaptureRenderRequest() => new(
+    internal RenderRequest CaptureRenderRequest() => new(
         Document.CopyForRender(), DateTime.Now, _renderedFrom,
         ActiveCsvValues is { } row ? new Dictionary<string, string>(row, StringComparer.OrdinalIgnoreCase) : null);
 
-    private sealed record RenderRequest(
+    internal sealed record RenderRequest(
         LabelDocument Document,
         DateTime Now,
         string? RenderedFrom,

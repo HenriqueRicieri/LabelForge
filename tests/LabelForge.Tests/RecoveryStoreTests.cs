@@ -1,4 +1,5 @@
-﻿using LabelForge.Core.Io;
+﻿using System.Security.Cryptography;
+using LabelForge.Core.Io;
 using LabelForge.Core.Model;
 
 namespace LabelForge.Tests;
@@ -165,6 +166,49 @@ public sealed class RecoveryStoreTests : IDisposable
         Assert.Empty(next.FindAbandoned());
     }
 
+    [Fact]
+    public void ASnapshotAlreadyMatchingItsSavedFile_IsDiscarded()
+    {
+        string saved = Path.Combine(_directory, "saved.lfl");
+        string lfl = Lfl("already on disk");
+        string hash = Convert.ToHexString(SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(lfl)));
+        CrashRemnant("stale", lfl, saved, hash);
+        File.WriteAllText(saved, lfl);
+
+        using var next = new RecoveryStore(_directory, "next");
+
+        Assert.Null(next.ClaimLatest());
+        Assert.Empty(next.FindAbandoned());
+        Assert.False(File.Exists(Path.Combine(_directory, "stale.recovery.json")));
+    }
+
+    [Fact]
+    public void ASnapshotNewerThanItsSavedFile_IsStillOffered()
+    {
+        string saved = Path.Combine(_directory, "changed.lfl");
+        string newer = Lfl("edited after saving");
+        string hash = Convert.ToHexString(SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(newer)));
+        CrashRemnant("newer", newer, saved, hash);
+        File.WriteAllText(saved, Lfl("old saved copy"));
+
+        using var next = new RecoveryStore(_directory, "next");
+
+        Assert.Equal(newer, next.ClaimLatest()?.Lfl);
+    }
+
+    [Fact]
+    public void ASnapshotWithoutSavedFileHash_IsStillOffered()
+    {
+        string saved = Path.Combine(_directory, "legacy-saved.lfl");
+        string lfl = Lfl("legacy snapshot");
+        CrashRemnant("legacy", lfl, saved);
+        File.WriteAllText(saved, lfl);
+
+        using var next = new RecoveryStore(_directory, "next");
+
+        Assert.Equal(lfl, next.ClaimLatest()?.Lfl);
+    }
+
     /// <summary>
     /// A second window must not offer to recover the first window's live work. The lock
     /// is what tells them apart: one that cannot be taken belongs to a session still
@@ -283,12 +327,12 @@ public sealed class RecoveryStoreTests : IDisposable
     /// under test, and without any test-only hook on the store: a real session writes it,
     /// ends cleanly, and the bytes are put back under a name nothing holds.
     /// </summary>
-    private void CrashRemnant(string id, string lfl, string? originalPath = null)
+    private void CrashRemnant(string id, string lfl, string? originalPath = null, string? savedFileHash = null)
     {
         string written;
         using (var session = new RecoveryStore(_directory, id + "-live"))
         {
-            Assert.Null(session.Save(lfl, originalPath));
+            Assert.Null(session.Save(lfl, originalPath, savedFileHash: savedFileHash));
             written = File.ReadAllText(session.SnapshotPath);
         }
 
