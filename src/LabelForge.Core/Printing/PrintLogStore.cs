@@ -24,7 +24,11 @@ public sealed record PrintLogEntry(
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     string? Zpl = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
-    bool Uncertain = false)
+    bool Uncertain = false,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    string? IntentId = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    string? JobStoreReason = null)
 {
     [JsonIgnore]
     public string ShortHash => Sha256.Length > 12 ? Sha256[..12] : Sha256;
@@ -59,6 +63,8 @@ public sealed record PrintLogEntry(
 public sealed class PrintLogStore
 {
     public const long DefaultMaxFileBytes = 512 * 1024;
+    public const string JobStoreStored = "Stored";
+    public const string JobStoreTooLarge = "TooLarge";
 
     /// <summary>What the kept jobs may occupy on disk, together.</summary>
     public const long DefaultMaxKeptBytes = 20 * 1024 * 1024;
@@ -136,8 +142,42 @@ public sealed class PrintLogStore
         bool uncertain = false)
     {
         ArgumentNullException.ThrowIfNull(job);
+        PrintLogEntry entry = CreateEntry(
+            source, documentPath, printer, copies, job, keepZpl, uncertain, nowUtc, intentId: null);
+        return Append(entry, job, keepZpl);
+    }
 
-        var entry = new PrintLogEntry(
+    /// <summary>Records an intent before sending so a crash still leaves evidence that the
+    /// job may have reached the printer. <see cref="PrintIntent.Complete"/> resolves it and
+    /// <see cref="PrintIntent.Cancel"/> removes it when nothing was sent.</summary>
+    public PrintIntent BeginIntent(
+        string source,
+        string? documentPath,
+        string printer,
+        int copies,
+        byte[] job,
+        bool keepZpl = false,
+        DateTimeOffset? nowUtc = null)
+    {
+        ArgumentNullException.ThrowIfNull(job);
+        string intentId = Guid.NewGuid().ToString("N");
+        PrintLogEntry entry = CreateEntry(
+            source, documentPath, printer, copies, job, keepZpl, uncertain: true, nowUtc, intentId);
+        entry = Append(entry, job, keepZpl: false);
+        return new PrintIntent(this, entry, job, keepZpl);
+    }
+
+    private static PrintLogEntry CreateEntry(
+        string source,
+        string? documentPath,
+        string printer,
+        int copies,
+        byte[] job,
+        bool keepZpl,
+        bool uncertain,
+        DateTimeOffset? nowUtc,
+        string? intentId) =>
+        new(
             nowUtc ?? DateTimeOffset.UtcNow,
             string.IsNullOrWhiteSpace(source) ? "App" : source.Trim(),
             string.IsNullOrWhiteSpace(documentPath) ? "unsaved" : documentPath,
@@ -145,8 +185,12 @@ public sealed class PrintLogStore
             Math.Max(copies, 0),
             job.Length,
             ComputeSha256(job),
-            Uncertain: uncertain);
+            Uncertain: uncertain,
+            IntentId: intentId,
+            JobStoreReason: !keepZpl ? null : job.Length > MaxJobBytes ? JobStoreTooLarge : JobStoreStored);
 
+    private PrintLogEntry Append(PrintLogEntry entry, byte[] job, bool keepZpl)
+    {
         string line = JsonSerializer.Serialize(entry, JsonOptions) + "\n";
 
         try
@@ -178,6 +222,73 @@ public sealed class PrintLogStore
         }
 
         return entry;
+    }
+
+    internal void ResolveIntent(PrintLogEntry pending, bool uncertain, byte[] job, bool keepZpl)
+    {
+        if (pending.IntentId is not { Length: > 0 } id) return;
+        PrintLogEntry updated = pending with { Uncertain = uncertain, IntentId = null, WriteError = null };
+        try
+        {
+            LocalStoreFile.WithLock(_filePath, () =>
+            {
+                if (!RewriteLine(id, JsonSerializer.Serialize(updated, JsonOptions))) return;
+                if (keepZpl) KeepJob(updated.Sha256, job);
+            });
+        }
+        catch (Exception ex) when (LocalStoreFile.IsReadError(ex))
+        {
+        }
+    }
+
+    internal void CancelIntent(PrintLogEntry pending)
+    {
+        if (pending.IntentId is not { Length: > 0 } id) return;
+        try
+        {
+            LocalStoreFile.WithLock(_filePath, () => RewriteLine(id, replacement: null));
+        }
+        catch (Exception ex) when (LocalStoreFile.IsReadError(ex))
+        {
+        }
+    }
+
+    private bool RewriteLine(string intentId, string? replacement)
+    {
+        foreach (string path in new[] { _filePath, RotatedFilePath })
+        {
+            if (!File.Exists(path)) continue;
+            string[] lines = File.ReadAllLines(path, Encoding.UTF8);
+            for (int i = 0; i < lines.Length; i++)
+            {
+                if (string.IsNullOrWhiteSpace(lines[i])) continue;
+                try
+                {
+                    PrintLogEntry? entry = JsonSerializer.Deserialize<PrintLogEntry>(lines[i], JsonOptions);
+                    if (!string.Equals(entry?.IntentId, intentId, StringComparison.Ordinal)) continue;
+                }
+                catch (JsonException)
+                {
+                    continue;
+                }
+
+                if (replacement is null)
+                {
+                    IEnumerable<string> remaining = lines.Where((_, index) => index != i);
+                    string text = string.Join("\n", remaining);
+                    AtomicFile.WriteAllText(path, text.Length == 0 ? string.Empty : text + "\n");
+                }
+                else
+                {
+                    lines[i] = replacement;
+                    AtomicFile.WriteAllText(path, string.Join("\n", lines) + "\n");
+                }
+
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /// <summary>Whether the bytes of <paramref name="entry"/> were kept and are still there.</summary>
@@ -226,6 +337,71 @@ public sealed class PrintLogStore
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             return 0;
+        }
+    }
+
+    /// <summary>Removes job files no log entry references and reports entries whose
+    /// stored job file has disappeared.</summary>
+    public PrintLogSweep Sweep()
+    {
+        try
+        {
+            return LocalStoreFile.WithLock(_filePath, () =>
+            {
+                // Deleting is only safe when every line was read: a locked or damaged log
+                // would otherwise make its jobs look like orphans.
+                var entries = new List<PrintLogEntry>();
+                foreach (string log in new[] { RotatedFilePath, _filePath })
+                {
+                    if (!File.Exists(log)) continue;
+                    foreach (string line in File.ReadLines(log, Encoding.UTF8))
+                    {
+                        if (string.IsNullOrWhiteSpace(line)) continue;
+                        if (JsonSerializer.Deserialize<PrintLogEntry>(line, JsonOptions) is { } read) entries.Add(read);
+                    }
+                }
+
+                var referenced = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                var missing = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                foreach (PrintLogEntry entry in entries)
+                {
+                    string file = Path.GetFileName(JobPath(entry.Sha256));
+                    if (!string.IsNullOrEmpty(entry.Sha256))
+                    {
+                        referenced.Add(file);
+                    }
+
+                    if (string.IsNullOrEmpty(entry.Zpl) &&
+                        entry.JobStoreReason == JobStoreStored &&
+                        !File.Exists(JobPath(entry.Sha256)))
+                    {
+                        missing.Add(entry.Sha256);
+                    }
+                }
+
+                int removed = 0;
+                if (Directory.Exists(JobsDirectory))
+                {
+                    foreach (string path in Directory.GetFiles(JobsDirectory, "*.zpl.gz"))
+                    {
+                        if (referenced.Contains(Path.GetFileName(path))) continue;
+                        try
+                        {
+                            File.Delete(path);
+                            removed++;
+                        }
+                        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                        {
+                        }
+                    }
+                }
+
+                return new PrintLogSweep(removed, missing.OrderBy(hash => hash, StringComparer.Ordinal).ToArray());
+            });
+        }
+        catch (Exception ex) when (ex is JsonException || LocalStoreFile.IsReadError(ex))
+        {
+            return new PrintLogSweep(0, []);
         }
     }
 
@@ -336,5 +512,41 @@ public sealed class PrintLogStore
         {
             // Degrade cleanly if file is temporarily inaccessible.
         }
+    }
+}
+
+public sealed record PrintLogSweep(int OrphansRemoved, IReadOnlyList<string> MissingJobs);
+
+/// <summary>A print job recorded before its bytes go out, resolved once the transport says
+/// what happened. An unresolved intent stays in the log as uncertain.</summary>
+public sealed class PrintIntent
+{
+    private readonly PrintLogStore _store;
+    private readonly byte[] _job;
+    private readonly bool _keepZpl;
+    private bool _done;
+
+    internal PrintIntent(PrintLogStore store, PrintLogEntry entry, byte[] job, bool keepZpl)
+    {
+        _store = store;
+        Entry = entry;
+        _job = job;
+        _keepZpl = keepZpl;
+    }
+
+    public PrintLogEntry Entry { get; }
+
+    public void Complete(bool uncertain)
+    {
+        if (_done) return;
+        _done = true;
+        _store.ResolveIntent(Entry, uncertain, _job, _keepZpl);
+    }
+
+    public void Cancel()
+    {
+        if (_done) return;
+        _done = true;
+        _store.CancelIntent(Entry);
     }
 }

@@ -55,7 +55,8 @@ public partial class PrintLogWindow : Window
         bool kept = entry is not null && _designer?.PrintLogs.HasJob(entry) == true;
         ViewButton.IsEnabled = kept;
         ReprintButton.IsEnabled = kept && !_reprinting;
-        OpenButton.IsEnabled = entry is not null && File.Exists(entry.DocumentPath);
+        OpenButton.IsEnabled = entry is not null && Path.IsPathRooted(entry.DocumentPath) &&
+            File.Exists(entry.DocumentPath);
     }
 
     private void OnSelectionChanged(object? sender, SelectionChangedEventArgs e)
@@ -68,7 +69,9 @@ public partial class PrintLogWindow : Window
 
         if (_designer.PrintLogs.ReadJob(entry) is not { } job)
         {
-            StatusLabel.Text = Localizer.T("PrintLog.NotKept");
+            StatusLabel.Text = entry.JobStoreReason == PrintLogStore.JobStoreTooLarge
+                ? Localizer.T("PrintLog.TooLarge")
+                : Localizer.T("PrintLog.NotKept");
             return;
         }
 

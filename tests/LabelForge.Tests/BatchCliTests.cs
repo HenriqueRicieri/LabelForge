@@ -175,8 +175,7 @@ public sealed class BatchCliTests : IDisposable
         Task<string> serverTask = Task.Run(async () =>
         {
             using TcpClient client = await listener.AcceptTcpClientAsync();
-            using var reader = new StreamReader(client.GetStream(), Encoding.UTF8);
-            return await reader.ReadToEndAsync();
+            return await ReadStatusJobExchangeAsync(client.GetStream());
         });
 
         var stdout = new StringWriter();
@@ -191,6 +190,95 @@ public sealed class BatchCliTests : IDisposable
         Assert.Contains("^FDApple^FS", received, StringComparison.Ordinal);
         Assert.Contains("^FDPear^FS", received, StringComparison.Ordinal);
         Assert.Empty(stderr.ToString());
+    }
+
+    private const string ReadyStatus = "\x02" + "000,0,0,0800,000,0,0,0,000,0,0,0\x03\r\n"
+        + "\x02" + "000,0,0,0,0,2,4,0,00000000,1,000\x03\r\n\x02" + "0000,0\x03\r\n";
+
+    private static async Task<string> ReadStatusJobExchangeAsync(Stream stream)
+    {
+        byte[] query = new byte[3];
+        await stream.ReadExactlyAsync(query);
+        Assert.Equal("~HS", Encoding.ASCII.GetString(query));
+        await stream.WriteAsync(Encoding.ASCII.GetBytes(ReadyStatus));
+
+        using var all = new MemoryStream();
+        byte[] one = new byte[1];
+        while (true)
+        {
+            int read = await stream.ReadAsync(one);
+            if (read == 0) break;
+            all.WriteByte(one[0]);
+            byte[] bytes = all.GetBuffer();
+            int length = (int)all.Length;
+            if (length >= 6 && bytes[length - 3] == (byte)'~' && bytes[length - 2] == (byte)'H'
+                && bytes[length - 1] == (byte)'S')
+            {
+                break;
+            }
+        }
+
+        await stream.WriteAsync(Encoding.ASCII.GetBytes(ReadyStatus));
+        byte[] job = all.ToArray();
+        return Encoding.UTF8.GetString(job, 0, job.Length - 3);
+    }
+
+    [Fact]
+    public async Task Print_ChecksPrinterStatusBeforeSendingOverTcp()
+    {
+        string path = Path.Combine(_tempDir, "one.zpl");
+        File.WriteAllText(path, "^XA^FDitem^FS^XZ");
+        string notReady = "\x02" + "000,1,0,0800,000,0,0,0,000,0,0,0\x03\r\n"
+            + "\x02" + "000,0,0,0,0,2,4,0,00000000,1,000\x03\r\n\x02" + "0001,0\x03\r\n";
+
+        using var listener = new TcpListener(IPAddress.Loopback, 0);
+        listener.Start();
+        int port = ((IPEndPoint)listener.LocalEndpoint).Port;
+        Task<byte[]> serverTask = Task.Run(async () =>
+        {
+            using TcpClient client = await listener.AcceptTcpClientAsync();
+            NetworkStream stream = client.GetStream();
+            var received = new MemoryStream();
+            byte[] probe = new byte[3];
+            await stream.ReadExactlyAsync(probe);
+            if (Encoding.ASCII.GetString(probe) == "~HS")
+            {
+                await stream.WriteAsync(Encoding.ASCII.GetBytes(notReady));
+            }
+            else
+            {
+                received.Write(probe);
+            }
+
+            byte[] buffer = new byte[256];
+            using var cts = new CancellationTokenSource(TimeSpan.FromMilliseconds(500));
+            try
+            {
+                while (true)
+                {
+                    int read = await stream.ReadAsync(buffer, cts.Token);
+                    if (read == 0) break;
+                    received.Write(buffer, 0, read);
+                }
+            }
+            catch (OperationCanceledException)
+            {
+            }
+
+            return received.ToArray();
+        });
+
+        var stdout = new StringWriter();
+        var stderr = new StringWriter();
+        int printed = 0;
+        int exit = await BatchCli.RunAsync(["print", path, "--printer", $"tcp:127.0.0.1:{port}"],
+            stdout, stderr, onPrinted: (_, _, _, _) => printed++);
+
+        Assert.Equal(CliExitCode.PrinterError, exit);
+        Assert.Equal(0, printed);
+        Assert.Empty(stdout.ToString());
+        Assert.Empty(await serverTask);
+        Assert.Contains("not ready", stderr.ToString(), StringComparison.OrdinalIgnoreCase);
     }
 
     [Fact]
@@ -219,6 +307,43 @@ public sealed class BatchCliTests : IDisposable
         Assert.NotNull(capturedZpl);
         Assert.Contains("^FDMilk^FS", capturedZpl, StringComparison.Ordinal);
         Assert.Contains("^PQ2", capturedZpl, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Print_RecordsPendingIntentBeforeSendingAndResolvesIt()
+    {
+        string path = Path.Combine(_tempDir, "one.zpl");
+        File.WriteAllText(path, "^XA^FDitem^FS^XZ");
+        var log = new PrintLogStore(Path.Combine(_tempDir, "print-log.jsonl"));
+        PrintLogEntry? duringSend = null;
+
+        int exit = await BatchCli.RunAsync(["print", path, "--printer", "local"],
+            new StringWriter(), new StringWriter(),
+            windowsQueueSender: (_, _) => duringSend = Assert.Single(log.ReadEntries()),
+            beginIntent: (file, printer, copies, job) => log.BeginIntent("CLI", file, printer, copies, job));
+
+        Assert.Equal(CliExitCode.Ok, exit);
+        Assert.NotNull(duringSend);
+        Assert.True(duringSend!.Uncertain);
+        PrintLogEntry final = Assert.Single(log.ReadEntries());
+        Assert.False(final.Uncertain);
+        Assert.NotEqual(duringSend.Sha256, string.Empty);
+    }
+
+    [Fact]
+    public async Task Print_CancelsPendingIntentWhenSendingFailsBeforeDelivery()
+    {
+        string path = Path.Combine(_tempDir, "one.zpl");
+        File.WriteAllText(path, "^XA^FDitem^FS^XZ");
+        var log = new PrintLogStore(Path.Combine(_tempDir, "print-log.jsonl"));
+
+        int exit = await BatchCli.RunAsync(["print", path, "--printer", "local"],
+            new StringWriter(), new StringWriter(),
+            windowsQueueSender: (_, _) => throw new InvalidOperationException("Offline"),
+            beginIntent: (file, printer, copies, job) => log.BeginIntent("CLI", file, printer, copies, job));
+
+        Assert.Equal(CliExitCode.PrinterError, exit);
+        Assert.Empty(log.ReadEntries());
     }
 
     [Theory]

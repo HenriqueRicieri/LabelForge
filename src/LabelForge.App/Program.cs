@@ -19,17 +19,17 @@ sealed class Program
         {
             var logStore = new PrintLogStore();
             bool keepZpl = new Core.Settings.UserSettingsStore().Load().KeepPrintLogZpl;
-            void Record(string path, string printer, int copies, byte[] job, bool uncertain)
+            PrintIntent Begin(string path, string printer, int copies, byte[] job)
             {
-                PrintLogEntry entry = logStore.Record("CLI", path, printer, copies, job, keepZpl, uncertain: uncertain);
-                if (entry.WriteError is { } error) Console.Error.WriteLine($"Could not save print history: {error}");
+                PrintIntent intent = logStore.BeginIntent("CLI", path, printer, copies, job, keepZpl);
+                if (intent.Entry.WriteError is { } error) Console.Error.WriteLine($"Could not save print history: {error}");
+                return intent;
             }
             Environment.ExitCode = BatchCli.RunAsync(
                     args,
                     Console.Out,
                     Console.Error,
-                    onPrinted: (path, printer, copies, job) => Record(path, printer, copies, job, false),
-                    onUncertain: (path, printer, copies, job) => Record(path, printer, copies, job, true))
+                    beginIntent: (path, printer, copies, job) => Begin(path, printer, copies, job))
                 .GetAwaiter()
                 .GetResult();
             return;
