@@ -1716,6 +1716,9 @@
   <data name="PrintLog.Title" xml:space="preserve">
     <value>Registro de impresión</value>
   </data>
+  <data name="PrintLog.TooLarge" xml:space="preserve">
+    <value>El ZPL de este trabajo superó 16 MB y no se guardó. Abra el archivo e imprima de nuevo.</value>
+  </data>
   <data name="PrintLog.Uncertain" xml:space="preserve">
     <value>puede no haber salido completo</value>
   </data>

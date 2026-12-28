@@ -267,6 +267,7 @@ public partial class DesignerViewModel : ViewModelBase
         Updates = updates ?? new Services.VelopackAppUpdates();
         CrashLogs = crashLogs ?? CrashLogStore.Default;
         PrintLogs = printLogStore ?? new Core.Printing.PrintLogStore();
+        PrintLogs.Sweep();
         _userPrinterStore = userPrinterStore ?? new Core.Printers.UserPrinterStore();
         NewPrinterDensity = Densities[0];
         _clipboard = clipboard;

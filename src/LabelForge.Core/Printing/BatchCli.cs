@@ -39,7 +39,8 @@ public static class BatchCli
         Action<string, byte[]>? windowsQueueSender = null,
         Action<string, string, int, byte[]>? onPrinted = null,
         CancellationToken cancellationToken = default,
-        Action<string, string, int, byte[]>? onUncertain = null)
+        Action<string, string, int, byte[]>? onUncertain = null,
+        Func<string, string, int, byte[], PrintIntent?>? beginIntent = null)
     {
         ArgumentNullException.ThrowIfNull(args);
         ArgumentNullException.ThrowIfNull(stdout);
@@ -223,24 +224,63 @@ public static class BatchCli
         string printerTarget = options.Printer!;
         bool tcp = TryParseTcpTarget(printerTarget, out string host, out int port);
         string destination = tcp ? $"tcp:{host}:{port}" : printerTarget;
+        PrintIntent? intent = null;
+
+        void CompleteLog(Action<string, string, int, byte[]>? callback, bool uncertain)
+        {
+            if (intent is not null) intent.Complete(uncertain);
+            else Record(callback);
+        }
+
         try
         {
             cancellationToken.ThrowIfCancellationRequested();
-            if (tcp)
+            intent = beginIntent?.Invoke(options.InputPath, destination, logCount, job);
+            if (tcp && tcpSender is null)
             {
-                await (tcpSender is null ? RawNetworkPrinter.SendAsync(host, port, job, cancellationToken)
-                    : tcpSender(host, port, job, cancellationToken)).ConfigureAwait(false);
+                NetworkPrintResult result = await RawNetworkPrinter
+                    .SendWithStatusAsync(host, port, job, cancellationToken)
+                    .ConfigureAwait(false);
+                if (result.Delivery == PrintDelivery.NotSent)
+                {
+                    intent?.Cancel();
+                    string reason = result.Before is { } status && !status.IsReady
+                        ? "The printer is not ready. Job was not sent."
+                        : result.Error ?? "The printer status check failed. Job was not sent.";
+                    await stderr.WriteLineAsync($"Print failed for '{printerTarget}': {reason}")
+                        .ConfigureAwait(false);
+                    return CliExitCode.PrinterError;
+                }
+
+                if (result.Delivery == PrintDelivery.Uncertain)
+                {
+                    CompleteLog(onUncertain, uncertain: true);
+                    await stderr.WriteLineAsync(
+                        $"Delivery to '{destination}' is uncertain. Check the printer before retrying. {result.Error}")
+                        .ConfigureAwait(false);
+                    return CliExitCode.DeliveryUncertain;
+                }
+
+                CompleteLog(onPrinted, uncertain: false);
+            }
+            else if (tcp)
+            {
+                await tcpSender!(host, port, job, cancellationToken).ConfigureAwait(false);
+                CompleteLog(onPrinted, uncertain: false);
             }
             else if (windowsQueueSender is not null)
             {
                 windowsQueueSender(printerTarget, job);
+                CompleteLog(onPrinted, uncertain: false);
             }
             else if (OperatingSystem.IsWindows())
             {
                 WindowsRawPrinter.Send(printerTarget, job);
+                CompleteLog(onPrinted, uncertain: false);
             }
             else
             {
+                intent?.Cancel();
                 await stderr.WriteLineAsync("Windows print queues are supported on Windows only; use tcp:host[:port].")
                     .ConfigureAwait(false);
                 return CliExitCode.PrinterError;
@@ -248,18 +288,18 @@ public static class BatchCli
         }
         catch (UncertainPrintException ex)
         {
-            Record(onUncertain);
+            CompleteLog(onUncertain, uncertain: true);
             await stderr.WriteLineAsync($"Delivery to '{destination}' is uncertain. Check the printer before retrying. {ex.Message}")
                 .ConfigureAwait(false);
             return CliExitCode.DeliveryUncertain;
         }
         catch (Exception ex)
         {
+            intent?.Cancel();
             await stderr.WriteLineAsync($"Print failed for '{printerTarget}': {ex.Message}").ConfigureAwait(false);
             return CliExitCode.PrinterError;
         }
 
-        Record(onPrinted);
         await stdout.WriteLineAsync($"Sent {quantity} to {(tcp ? destination : $"'{destination}'")}.").ConfigureAwait(false);
         return CliExitCode.Ok;
 
