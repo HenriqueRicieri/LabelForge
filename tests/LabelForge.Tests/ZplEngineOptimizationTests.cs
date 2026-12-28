@@ -391,6 +391,10 @@ public sealed class ZplEngineOptimizationTests
         Assert.Equal("caf\u00E9", "caf_E9".ReplaceHexEscapes('_', InternationalFont.ZCP1252));
         Assert.Equal("_ZZ caf\u00E9 _", "_ZZ caf_C3_A9 _".ReplaceHexEscapes('_', InternationalFont.UTF8));
 
+        // Text without escapes still goes through the selected code page.
+        Assert.Equal("A?", "A\u20AC".ReplaceHexEscapes('_', InternationalFont.ZCP850));
+        Assert.Equal("A?", "A\u20AC".ReplaceHexEscapes('A', InternationalFont.ZCP850));
+
         // CompactGraphicData: >1 MB clean ZPL returns the exact same string reference.
         string cleanPayload = new('A', 1_100_000);
         string largeCleanZpl = $"^XA^FO0,0^GFA,550000,550000,250,{cleanPayload}^FS^XZ";
