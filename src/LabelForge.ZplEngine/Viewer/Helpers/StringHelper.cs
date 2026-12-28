@@ -45,14 +45,8 @@ namespace BinaryKits.Zpl.Viewer.Helpers
                 return text;
             }
 
-            int firstIndicator = text.IndexOf(hexIndicator);
-            if (firstIndicator < 0)
-            {
-                return text;
-            }
-
             int firstEscape = -1;
-            for (int i = firstIndicator; i + 2 < text.Length; i++)
+            for (int i = 0; i + 2 < text.Length; i++)
             {
                 if (text[i] == hexIndicator && TryParseHexByte(text[i + 1], text[i + 2], out _))
                 {
@@ -61,12 +55,18 @@ namespace BinaryKits.Zpl.Viewer.Helpers
                 }
             }
 
-            if (firstEscape < 0)
+            // ASCII survives every supported code page; anything else must still be mapped through it.
+            if (firstEscape < 0 && Ascii.IsValid(text))
             {
                 return text;
             }
 
             Encoding charset = GetCharset(internationalFont);
+            if (firstEscape < 0)
+            {
+                return charset.GetString(charset.GetBytes(text));
+            }
+
             int maxBytes = charset.GetMaxByteCount(text.Length);
             byte[] rented = null;
             Span<byte> buffer = maxBytes <= 256
