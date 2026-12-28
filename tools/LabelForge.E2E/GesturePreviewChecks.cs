@@ -5,7 +5,6 @@ using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Media.Imaging;
-using Avalonia.Threading;
 using Avalonia.VisualTree;
 using LabelForge.App.Controls;
 using LabelForge.App.ViewModels;
@@ -44,7 +43,7 @@ internal static class GesturePreviewChecks
             designer.ShowPrinterDotGrid = dotGrid;
             designer.NewDocumentCommand.Execute(null);
             canvas.ResetView();
-            Pump(200);
+            E2EPump.PumpFrequent(200);
         }
 
         void Move()
@@ -61,7 +60,7 @@ internal static class GesturePreviewChecks
             foreach (int dots in new[] { 65, 100, 130 })
             {
                 window.MouseMove(start + new Vector(dots * 0.75, 0), RawInputModifiers.LeftMouseButton);
-                Pump(100);
+                E2EPump.PumpFrequent(100);
                 stable &= ReferenceEquals(underlay, designer.Underlay) &&
                     ReferenceEquals(moving, designer.GesturePreview?.Moving);
             }
@@ -81,7 +80,7 @@ internal static class GesturePreviewChecks
                 Light(after, 200, 205) && !Light(after, 345, 205) && Light(after, 305, 205));
             check("Move records an undo step", designer.CanUndo);
             designer.UndoCommand.Execute(null);
-            Pump(450);
+            E2EPump.PumpFrequent(450);
             check("One undo restores the moved element", designer.Document.Elements.Single(e => e.Name == "Moving").X == 160 && !designer.CanUndo);
         }
 
@@ -95,7 +94,7 @@ internal static class GesturePreviewChecks
             check("Escape case starts with a live gesture preview", Until(() => designer.GesturePreview is not null));
             window.KeyPress(Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, null);
             window.MouseUp(start + new Vector(45, 15), MouseButton.Left);
-            Pump(450);
+            E2EPump.PumpFrequent(450);
             check("Escape restores the snapshot without an undo step", designer.SerializeDocument() == before && !designer.CanUndo);
             check("Escape removes layers and resets their offset", designer.GesturePreview is null && designer.GestureOffset == default(Vector));
         }
@@ -114,7 +113,7 @@ internal static class GesturePreviewChecks
             check("Capture loss case starts with a captured pointer and layers",
                 Until(() => designer.GesturePreview is not null) && pointer?.Captured == canvas);
             pointer?.Capture(null);
-            Pump(400);
+            E2EPump.PumpFrequent(400);
             check("Capture loss restores the document and clears layers without undo",
                 designer.SerializeDocument() == before && designer.GesturePreview is null && !designer.CanUndo);
             window.MouseUp(start + new Vector(45, 0), MouseButton.Left);
@@ -131,7 +130,7 @@ internal static class GesturePreviewChecks
             var layers = designer.GesturePreview;
             var moving = layers?.Moving;
             window.MouseMove(handle + new Vector(3.75, 0), RawInputModifiers.LeftMouseButton);
-            Pump(250);
+            E2EPump.PumpFrequent(250);
             check("Quantized resize leaves the module and moving bitmap unchanged", qr.Magnification == 4 && moving is not null && ReferenceEquals(moving, designer.GesturePreview?.Moving));
             Point enlarged = handle + new Vector(bounds.Width * 0.75 / 4, 0);
             window.MouseMove(enlarged, RawInputModifiers.LeftMouseButton);
@@ -150,7 +149,7 @@ internal static class GesturePreviewChecks
             window.MouseDown(handle, MouseButton.Left);
             check("An unchanged resize can prepare layers", Until(() => designer.GesturePreview?.Moving is not null));
             window.MouseUp(handle, MouseButton.Left);
-            Pump(350);
+            E2EPump.PumpFrequent(350);
             check("Unchanged resize clears layers without undo or a new bitmap",
                 designer.GesturePreview is null && !designer.CanUndo && ReferenceEquals(underlay, designer.Underlay));
         }
@@ -183,18 +182,18 @@ internal static class GesturePreviewChecks
             var mover = Load();
             designer.BeginGesturePreview(GestureKind.Move, [mover], ElementSnapshot.Capture([mover]));
             designer.EndGesturePreview(false);
-            Pump(450);
+            E2EPump.PumpFrequent(450);
             check("An ended gesture cannot publish its pending layers", designer.GesturePreview is null);
             designer.BeginGesturePreview(GestureKind.Move, [mover], ElementSnapshot.Capture([mover]));
             var replacement = new LabelDocument { WidthMm = 20, HeightMm = 15, Dpmm = 24 };
             designer.LoadDocument(replacement, path: null);
-            Pump(500);
+            E2EPump.PumpFrequent(500);
             check("Document replacement discards in-flight gesture layers", ReferenceEquals(designer.Document, replacement) && designer.GesturePreview is null);
             mover = Load();
             designer.BeginGesturePreview(GestureKind.Move, [mover], ElementSnapshot.Capture([mover]));
             check("A fresh gesture works after cancellation and document replacement", Until(() => designer.GesturePreview?.Moving is not null));
             designer.EndGesturePreview(false);
-            Pump(200);
+            E2EPump.PumpFrequent(200);
         }
 
         void Pasteboard()
@@ -211,7 +210,7 @@ internal static class GesturePreviewChecks
             check("Off-label movement keeps the placement warning live", !string.IsNullOrWhiteSpace(designer.PlacementWarning));
             designer.EndGesturePreview(true);
             designer.NotifyDocumentEdited();
-            Pump(200);
+            E2EPump.PumpFrequent(200);
         }
         void Fallbacks()
         {
@@ -243,7 +242,7 @@ internal static class GesturePreviewChecks
         void Fallback(string name, IReadOnlyList<Element> moving)
         {
             designer.NotifyDocumentEdited();
-            Pump(250);
+            E2EPump.PumpFrequent(250);
             var underlay = designer.Underlay;
             designer.BeginGesturePreview(GestureKind.Move, moving, ElementSnapshot.Capture(moving));
             foreach (var element in moving) element.X += 12;
@@ -251,13 +250,13 @@ internal static class GesturePreviewChecks
             bool showedLayers = false;
             for (int i = 0; i < 15; i++)
             {
-                Pump(20);
+                E2EPump.PumpFrequent(20);
                 showedLayers |= designer.GesturePreview is not null;
             }
             check(name, !showedLayers && designer.GesturePreview is null && !ReferenceEquals(underlay, designer.Underlay));
             designer.EndGesturePreview(true);
             designer.NotifyDocumentEdited();
-            Pump(100);
+            E2EPump.PumpFrequent(100);
         }
 
         Element Load(Element? mover = null, int density = 24)
@@ -275,7 +274,7 @@ internal static class GesturePreviewChecks
             window.MouseMove(new Point(5, 5));
             canvas.ResetView();
             canvas.SetZoom(0.75);
-            Pump(550);
+            E2EPump.PumpFrequent(550);
             return mover;
         }
 
@@ -306,19 +305,8 @@ internal static class GesturePreviewChecks
     private static bool Until(Func<bool> condition)
     {
         var timer = Stopwatch.StartNew();
-        while (!condition() && timer.ElapsedMilliseconds < 3000) Pump(20);
-        Pump(40);
+        while (!condition() && timer.ElapsedMilliseconds < 3000) E2EPump.PumpFrequent(20);
+        E2EPump.PumpFrequent(40);
         return condition();
-    }
-
-    private static void Pump(int milliseconds)
-    {
-        var timer = Stopwatch.StartNew();
-        while (timer.ElapsedMilliseconds < milliseconds)
-        {
-            Dispatcher.UIThread.RunJobs();
-            AvaloniaHeadlessPlatform.ForceRenderTimerTick();
-            Thread.Sleep(10);
-        }
     }
 }

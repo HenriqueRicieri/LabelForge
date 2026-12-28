@@ -1,9 +1,7 @@
-using System.Diagnostics;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Interactivity;
 using Avalonia.LogicalTree;
-using Avalonia.Threading;
 using LabelForge.App.ViewModels;
 using LabelForge.App.Views;
 using LabelForge.Core.Io;
@@ -48,10 +46,10 @@ internal static class StartScreenChecks
         var vm = NewShell("start");
         var window = new MainWindow { DataContext = vm, Width = 1200, Height = 760 };
         window.Show();
-        Pump(300);
+        E2EPump.Pump(300);
 
         Task<bool> shown = window.ShowStartScreenAtLaunchAsync();
-        Pump(600);
+        E2EPump.Pump(600);
         Window? start = Start(window);
         check("start: opens with the app by default", start is not null, true);
         check("start: lists the recent labels, newest first",
@@ -63,7 +61,7 @@ internal static class StartScreenChecks
         Button? tour = start?.GetLogicalDescendants().OfType<Button>()
             .FirstOrDefault(b => b.DataContext is StarterCardViewModel card && card.Starter == LabelForge.Core.Starters.StarterCatalog.Tour);
         tour?.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-        Pump(600);
+        E2EPump.Pump(600);
         check("start: a starter closes the screen", Start(window) is null && shown.IsCompleted, true);
         check("start: a starter becomes the label", vm.Designer.Document.Elements.Count,
             LabelForge.Core.Starters.StarterCatalog.Tour.Create(8).Elements.Count);
@@ -71,28 +69,28 @@ internal static class StartScreenChecks
 
         // A recent label opens through the same path as Open Recent.
         _ = window.ShowStartScreenAtLaunchAsync();
-        Pump(600);
+        E2EPump.Pump(600);
         Button? second = Start(window)?.GetLogicalDescendants().OfType<Button>()
             .FirstOrDefault(b => b.DataContext is RecentLabel r && r.Name == "second-start.lfl");
         second?.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-        Pump(600);
+        E2EPump.Pump(600);
         check("start: a recent label opens", vm.Designer.CurrentFilePath is { } opened && opened.EndsWith("second-start.lfl"), true);
 
         // Turned off from the screen itself, it stays off and is still reachable.
         _ = window.ShowStartScreenAtLaunchAsync();
-        Pump(600);
+        E2EPump.Pump(600);
         var box = Start(window)?.GetLogicalDescendants().OfType<CheckBox>().FirstOrDefault(c => c.Name == "ShowAtStartupInput");
         box?.SetCurrentValue(Avalonia.Controls.Primitives.ToggleButton.IsCheckedProperty, false);
-        Pump(100);
+        E2EPump.Pump(100);
         Start(window)?.GetLogicalDescendants().OfType<Button>().FirstOrDefault(b => b.Name == "CloseStartButton")
             ?.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-        Pump(300);
+        E2EPump.Pump(300);
         check("start: Close leaves the label alone",
             vm.Designer.CurrentFilePath is { } still && still.EndsWith("second-start.lfl"), true);
         check("start: turning it off is saved for this machine",
             new LabelForge.Core.Settings.UserSettingsStore(settings).Load().ShowStartScreen, false);
         Task<bool> off = window.ShowStartScreenAtLaunchAsync();
-        Pump(300);
+        E2EPump.Pump(300);
         check("start: turned off, it stays closed at launch", off.IsCompleted && !off.Result && Start(window) is null, true);
         check("start: File offers it anyway",
             window.GetLogicalDescendants().OfType<MenuItem>().Any(m => m.Name == "StartScreenMenu"), true);
@@ -102,15 +100,15 @@ internal static class StartScreenChecks
         vm.Designer.NewDocumentCommand.Execute(null);
         vm.Designer.Document.Elements.Add(new TextElement { X = 20, Y = 20, Text = "crashed", FontHeightDots = 30 });
         vm.Designer.NotifyDocumentEdited();
-        Pump(500);
+        E2EPump.Pump(500);
         string snapshot = Directory.GetFiles(recovery, "start.recovery.json").Single();
         File.Copy(snapshot, Path.Combine(recovery, "crashed.recovery.json"));
         var afterCrash = NewShell("after-crash");
         var crashWindow = new MainWindow { DataContext = afterCrash, Width = 1200, Height = 760 };
         crashWindow.Show();
-        Pump(300);
+        E2EPump.Pump(300);
         Task<bool> withOffer = crashWindow.ShowStartScreenAtLaunchAsync();
-        Pump(300);
+        E2EPump.Pump(300);
         check("start: stays closed while recovered work is on offer",
             afterCrash.Designer.HasRecoveryOffer && withOffer.IsCompleted && !withOffer.Result && Start(crashWindow) is null, true);
 
@@ -120,7 +118,7 @@ internal static class StartScreenChecks
         vm.Designer.ShutDown();
         crashWindow.Close();
         window.Close();
-        Pump(200);
+        E2EPump.Pump(200);
     }
 
     private static Window? Start(Window owner) =>
@@ -129,15 +127,4 @@ internal static class StartScreenChecks
     private static IReadOnlyList<object?> Items(Window? start, string name) =>
         start?.GetLogicalDescendants().OfType<ItemsControl>().FirstOrDefault(i => i.Name == name)?.Items.Cast<object?>().ToArray()
         ?? [];
-
-    private static void Pump(int milliseconds)
-    {
-        var timer = Stopwatch.StartNew();
-        while (timer.ElapsedMilliseconds < milliseconds)
-        {
-            Dispatcher.UIThread.RunJobs();
-            AvaloniaHeadlessPlatform.ForceRenderTimerTick();
-            Thread.Sleep(20);
-        }
-    }
 }

@@ -1,7 +1,5 @@
-using System.Diagnostics;
 using Avalonia.Headless;
 using Avalonia.Media.Imaging;
-using Avalonia.Threading;
 using LabelForge.App.ViewModels;
 using LabelForge.App.Views;
 using LabelForge.Core.Model;
@@ -24,7 +22,7 @@ internal static class QuietZoneFrameChecks
         document.Elements.Add(frame);
         designer.LoadDocument(document, path: null);
         designer.Selection.Set(code);
-        Pump(700);
+        E2EPump.Pump(700);
         check("Hollow frame leaves the barcode warning clear", designer.ValidationWarning.Length == 0);
         check("Hollow frame leaves diagnostics clear of crowding", !designer.WorkspaceMessages.Any(m => m.Contains("crowded")));
         using (var image = window.CaptureRenderedFrame())
@@ -32,30 +30,19 @@ internal static class QuietZoneFrameChecks
         frame.X = 185;
         frame.WidthDots = 595;
         designer.NotifyDocumentEdited();
-        Pump(500);
+        E2EPump.Pump(500);
         check("Moving a frame edge into the margin reports crowding", designer.ValidationWarning.Contains("crowded"));
         check("The warning identifies the frame", designer.ValidationWarning.Contains("Perimeter frame"));
         designer.UndoCommand.Execute(null);
-        Pump(500);
+        E2EPump.Pump(500);
         check("Undoing the frame move clears crowding", designer.ValidationWarning.Length == 0);
         designer.RedoCommand.Execute(null);
-        Pump(500);
+        E2EPump.Pump(500);
         check("Redoing the frame move restores crowding", designer.ValidationWarning.Contains("crowded"));
         designer.CheckQuietZones = false;
-        Pump(500);
+        E2EPump.Pump(500);
         check("Quiet zones can still be disabled", designer.ValidationWarning.Length == 0);
         designer.NewDocumentCommand.Execute(null);
-        Pump(200);
-    }
-
-    private static void Pump(int milliseconds)
-    {
-        var timer = Stopwatch.StartNew();
-        while (timer.ElapsedMilliseconds < milliseconds)
-        {
-            Dispatcher.UIThread.RunJobs();
-            AvaloniaHeadlessPlatform.ForceRenderTimerTick();
-            Thread.Sleep(20);
-        }
+        E2EPump.Pump(200);
     }
 }

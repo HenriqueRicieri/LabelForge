@@ -1,9 +1,7 @@
-﻿using System.Diagnostics;
-using Avalonia.Controls;
+﻿using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Interactivity;
 using Avalonia.LogicalTree;
-using Avalonia.Threading;
 using Avalonia.VisualTree;
 using LabelForge.App.Services;
 using LabelForge.App.ViewModels;
@@ -74,7 +72,7 @@ internal static class UpdateChecks
             virtualPrinterStore: new LabelForge.Core.Printing.VirtualPrinterStore(Path.Combine(dir, "virtual-printer")));
         var window = new MainWindow { DataContext = vm, Width = 1200, Height = 760 };
         window.Show();
-        Pump(300);
+        E2EPump.Pump(300);
         var view = window.GetVisualDescendants().OfType<DesignerView>().Single();
         DesignerViewModel d = vm.Designer;
 
@@ -93,7 +91,7 @@ internal static class UpdateChecks
             && File.Exists(crashLogs.ActiveLogPath), true);
 
         Task run = view.CheckForUpdatesAsync(window);
-        Pump(300);
+        E2EPump.Pump(300);
         check("updates: a build folder says updates come with the installed app",
             Heading(window), "Updates come with the installed app");
         check("updates: a build folder never asks the feed", fake.Checks, 0);
@@ -102,20 +100,20 @@ internal static class UpdateChecks
 
         fake.IsInstalled = true;
         run = view.CheckForUpdatesAsync(window);
-        Pump(300);
+        E2EPump.Pump(300);
         check("updates: no newer release says it is up to date", Heading(window), "LabelForge is up to date");
         Answer(window, primary: true);
 
         fake.Failure = new IOException("network unreachable");
         run = view.CheckForUpdatesAsync(window);
-        Pump(300);
+        E2EPump.Pump(300);
         check("updates: a failed check says why", Heading(window), "Could not check for updates");
         Answer(window, primary: true);
         fake.Failure = null;
 
         fake.Next = new AppUpdate("0.5.0", new object());
         run = view.CheckForUpdatesAsync(window);
-        Pump(300);
+        E2EPump.Pump(300);
         check("updates: a newer release is offered", Heading(window), "LabelForge 0.5.0 is available");
         Answer(window, primary: false);
         check("updates: Later downloads nothing", fake.Downloads, 0);
@@ -124,15 +122,15 @@ internal static class UpdateChecks
         d.NewDocumentCommand.Execute(null);
         d.Document.Elements.Add(new TextElement { X = 20, Y = 20, Text = "unsaved", FontHeightDots = 30 });
         d.NotifyDocumentEdited();
-        Pump(400);
+        E2EPump.Pump(400);
         run = view.CheckForUpdatesAsync(window);
-        Pump(300);
+        E2EPump.Pump(300);
         Answer(window, primary: true);
         Window? unsaved = window.OwnedWindows.FirstOrDefault(w => w is UnsavedChangesWindow && w.IsVisible);
         check("updates: unsaved work is asked about before the restart", unsaved is not null, true);
         unsaved?.GetLogicalDescendants().OfType<Button>().FirstOrDefault(b => b.Name == "CancelButton")
             ?.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-        Pump(300);
+        E2EPump.Pump(300);
         check("updates: Cancel keeps the work and does not update",
             fake.Downloads == 0 && fake.Applies == 0 && d.Document.Elements.Count == 1, true);
 
@@ -140,26 +138,26 @@ internal static class UpdateChecks
         // asked about again before the restart, and a second Check for Updates waits for
         // the first instead of starting another download.
         d.NewDocumentCommand.Execute(null);
-        Pump(400);
+        E2EPump.Pump(400);
         fake.Gate = new TaskCompletionSource();
         run = view.CheckForUpdatesAsync(window);
-        Pump(300);
+        E2EPump.Pump(300);
         Answer(window, primary: true);
         int checksSoFar = fake.Checks;
         Task again = view.CheckForUpdatesAsync(window);
-        Pump(200);
+        E2EPump.Pump(200);
         check("updates: a second check waits for the download in progress",
             again.IsCompleted && fake.Checks == checksSoFar, true);
         d.Document.Elements.Add(new TextElement { X = 20, Y = 60, Text = "typed meanwhile", FontHeightDots = 30 });
         d.NotifyDocumentEdited();
-        Pump(300);
+        E2EPump.Pump(300);
         fake.Gate.SetResult();
-        Pump(300);
+        E2EPump.Pump(300);
         unsaved = window.OwnedWindows.FirstOrDefault(w => w is UnsavedChangesWindow && w.IsVisible);
         check("updates: edits made during the download are asked about", unsaved is not null, true);
         unsaved?.GetLogicalDescendants().OfType<Button>().FirstOrDefault(b => b.Name == "CancelButton")
             ?.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-        Pump(300);
+        E2EPump.Pump(300);
         check("updates: Cancel then keeps them and does not restart",
             fake.Applies == 0 && d.Document.Elements.Count == 1, true);
         fake.Gate = null;
@@ -167,11 +165,11 @@ internal static class UpdateChecks
 
         // Clean label: it downloads, ends the session and restarts, leaving nothing to recover.
         d.NewDocumentCommand.Execute(null);
-        Pump(400);
+        E2EPump.Pump(400);
         run = view.CheckForUpdatesAsync(window);
-        Pump(300);
+        E2EPump.Pump(300);
         Answer(window, primary: true);
-        Pump(300);
+        E2EPump.Pump(300);
         check("updates: Update and restart downloads and applies once",
             $"{fake.Downloads - downloadsSoFar},{fake.Applies}", "1,1");
         check("updates: the restart leaves no recovery snapshot",
@@ -180,14 +178,14 @@ internal static class UpdateChecks
         // About shows the version the update source reports.
         var about = new AboutWindow(fake.CurrentVersion);
         about.Show(window);
-        Pump(200);
+        E2EPump.Pump(200);
         check("updates: About shows the version",
             about.GetLogicalDescendants().OfType<TextBlock>().FirstOrDefault(t => t.Name == "VersionText")?.Text, "Version 0.4.0");
         check("updates: About links the source and both licenses",
             about.GetLogicalDescendants().OfType<Button>().Count(b => b.Name is "GitHubButton" or "LicenseButton" or "NoticesButton"), 3);
         about.Close();
         window.Close();
-        Pump(200);
+        E2EPump.Pump(200);
 
         CheckRestart("viewer-before", duringDownload: false, fail: false);
         CheckRestart("viewer-during", duringDownload: true, fail: false);
@@ -209,20 +207,20 @@ internal static class UpdateChecks
                 aiSecretStore: new LabelForge.Core.Settings.InMemoryAiSecretStore());
             var owner = new MainWindow { DataContext = shell };
             owner.Show();
-            Pump(200);
+            E2EPump.Pump(200);
             var panel = owner.GetVisualDescendants().OfType<DesignerView>().Single();
             shell.Viewer.LoadZpl("^XA^FDoriginal^FS^XZ");
             const string edit = "^XA^FDuncommitted^FS^XZ";
             if (duringDownload) source.Gate = new TaskCompletionSource();
             else if (!fail) shell.Viewer.ZplText = edit;
             var updating = panel.CheckForUpdatesAsync(owner);
-            Pump(300);
+            E2EPump.Pump(300);
             Answer(owner, primary: true);
             if (duringDownload)
             {
                 shell.Viewer.ZplText = edit;
                 source.Gate!.SetResult();
-                Pump(300);
+                E2EPump.Pump(300);
             }
             if (!fail)
             {
@@ -230,7 +228,7 @@ internal static class UpdateChecks
                 check($"updates: {name} asks about Viewer edits", prompt is not null, true);
                 prompt?.GetLogicalDescendants().OfType<Button>().First(b => b.Name == "CancelButton")
                     .RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-                Pump(200);
+                E2EPump.Pump(200);
                 check($"updates: {name} Cancel prevents restart and keeps the edit",
                     updating.IsCompletedSuccessfully && source.Applies == 0 && source.Downloads == (duringDownload ? 1 : 0)
                     && shell.Viewer.IsDirty && shell.Viewer.ZplText == edit, true);
@@ -241,7 +239,7 @@ internal static class UpdateChecks
                 Answer(owner, primary: true);
                 shell.Designer.Document.Elements.Add(new TextElement { Text = "after restart error", FontHeightDots = 28 });
                 shell.Designer.NotifyDocumentEdited();
-                Pump(600);
+                E2EPump.Pump(600);
                 check("updates: a failed restart keeps recovery active", File.Exists(snapshots.SnapshotPath), true);
             }
 
@@ -262,17 +260,6 @@ internal static class UpdateChecks
             .GetLogicalDescendants().OfType<Button>()
             .FirstOrDefault(b => b.Name == (primary ? "PrimaryButton" : "SecondaryButton"))
             ?.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-        Pump(300);
-    }
-
-    private static void Pump(int milliseconds)
-    {
-        var timer = Stopwatch.StartNew();
-        while (timer.ElapsedMilliseconds < milliseconds)
-        {
-            Dispatcher.UIThread.RunJobs();
-            AvaloniaHeadlessPlatform.ForceRenderTimerTick();
-            Thread.Sleep(20);
-        }
+        E2EPump.Pump(300);
     }
 }

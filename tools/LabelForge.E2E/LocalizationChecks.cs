@@ -1,11 +1,9 @@
-using System.Diagnostics;
 using System.Globalization;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
 using Avalonia.Styling;
-using Avalonia.Threading;
 using Avalonia.VisualTree;
 using LabelForge.App.Localization;
 using LabelForge.App.ViewModels;
@@ -48,7 +46,7 @@ internal static class LocalizationChecks
             .Items.OfType<MenuItem>().First();
 
         designer.SetLanguagePreference(SupportedLanguages.PortugueseBrazil);
-        Pump(150);
+        E2EPump.Pump(150);
         Check("pt-BR persists to user-settings.json", store.Load().Language == "pt-BR");
         Check("pt-BR marks IsLanguagePortuguese", designer.IsLanguagePortuguese && !designer.IsLanguageEnglish && !designer.IsLanguageAuto);
         Check("pt-BR updates Viewer tab header", Equals(((TabItem)mainTabs.Items[1]!).Header, "Visualizador ZPL"));
@@ -68,7 +66,7 @@ internal static class LocalizationChecks
         reloaded.ShutDown();
 
         designer.SetLanguagePreference(SupportedLanguages.Spanish);
-        Pump(150);
+        E2EPump.Pump(150);
         Check("es persists to user-settings.json", store.Load().Language == "es");
         Check("es marks IsLanguageSpanish", designer.IsLanguageSpanish && !designer.IsLanguagePortuguese);
         Check("es updates Designer tab header", Equals(((TabItem)mainTabs.Items[0]!).Header, "Diseñador"));
@@ -91,7 +89,7 @@ internal static class LocalizationChecks
                 main.SelectedTab = MainViewModel.DesignerTab;
                 window.Width = size.Item1;
                 window.Height = size.Item2;
-                Pump(200);
+                E2EPump.Pump(200);
 
                 var rail = designerView.FindControl<Border>("CreationRail")!;
                 var railButtons = rail.GetVisualDescendants().OfType<TextBlock>().Where(t => t.IsEffectivelyVisible).ToArray();
@@ -123,7 +121,7 @@ internal static class LocalizationChecks
                     frame?.Save(Path.Combine(outDir, $"designer-{lang}.png"), Avalonia.Media.Imaging.PngBitmapEncoderOptions.Default);
 
                     main.SelectedTab = MainViewModel.ViewerTab;
-                    Pump(200);
+                    E2EPump.Pump(200);
                     var viewerView = window.GetVisualDescendants().OfType<ViewerView>().Single();
                     var preview = viewerView.FindControl<ScrollViewer>("PreviewScroll")!;
                     Check($"{lang} {size.Item1}x{size.Item2}: viewer preview stays usable", preview.Bounds.Height >= 220);
@@ -135,7 +133,7 @@ internal static class LocalizationChecks
 
         // Reset back to English
         designer.SetLanguagePreference(SupportedLanguages.English);
-        Pump(100);
+        E2EPump.Pump(100);
         Check("reset back to en restores Designer tab", Equals(((TabItem)mainTabs.Items[0]!).Header, "Designer"));
 
         Console.WriteLine($"{checks} localization checks graded, {failures} disagreed");
@@ -148,17 +146,6 @@ internal static class LocalizationChecks
             checks++;
             if (!held) failures++;
             Console.WriteLine($"{(held ? "OK" : "FAIL")}  {label}");
-        }
-    }
-
-    private static void Pump(int milliseconds)
-    {
-        var timer = Stopwatch.StartNew();
-        while (timer.ElapsedMilliseconds < milliseconds)
-        {
-            Dispatcher.UIThread.RunJobs();
-            AvaloniaHeadlessPlatform.ForceRenderTimerTick();
-            Thread.Sleep(20);
         }
     }
 }

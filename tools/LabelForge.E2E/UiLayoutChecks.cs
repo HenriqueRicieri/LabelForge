@@ -1,5 +1,4 @@
-﻿using System.Diagnostics;
-using Avalonia;
+﻿using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
@@ -7,7 +6,6 @@ using Avalonia.Input;
 using LabelForge.App.Controls;
 using Avalonia.Media.Imaging;
 using Avalonia.Styling;
-using Avalonia.Threading;
 using Avalonia.VisualTree;
 using LabelForge.App.ViewModels;
 using LabelForge.App.Views;
@@ -32,7 +30,7 @@ internal static class UiLayoutChecks
             {
                 window.Width = size.Item1;
                 window.Height = size.Item2;
-                Pump(100);
+                E2EPump.Pump(100);
 
                 // The pointer entering the canvas must not resize it: the readout strip
                 // used to grow from nothing to two lines, taller than the zoom row, and
@@ -40,22 +38,22 @@ internal static class UiLayoutChecks
                 var readoutCanvas = view.FindControl<DesignerCanvas>("Canvas")!;
                 d.Selection.Clear();
                 d.ReportPointerLeft();
-                Pump(150);
+                E2EPump.Pump(150);
                 double heightWithout = readoutCanvas.Bounds.Height;
                 double zoomWithout = readoutCanvas.GetZoom();
                 d.ReportPointer(80, 80);
-                Pump(150);
+                E2EPump.Pump(150);
                 Check($"{size.Item1}x{size.Item2} {theme}: canvas keeps its height when the readout appears",
                     readoutCanvas.Bounds.Height == heightWithout && readoutCanvas.GetZoom() == zoomWithout);
                 d.ReportPointerLeft();
-                Pump(100);
+                E2EPump.Pump(100);
 
                 // The work area: the fitted label sits in the middle of the canvas, the
                 // wheel stops at the pasteboard's edge, and the scrollbars describe the
                 // same space the view can reach.
                 string at = $"{size.Item1}x{size.Item2} {theme}";
                 readoutCanvas.ResetView();
-                Pump(100);
+                E2EPump.Pump(100);
                 Point topLeft = readoutCanvas.DotsToView(0, 0);
                 Point bottomRight = readoutCanvas.DotsToView(d.Document.WidthDots, d.Document.HeightDots);
                 var (hInfo, vInfo) = readoutCanvas.GetScrollInfo();
@@ -72,7 +70,7 @@ internal static class UiLayoutChecks
                 {
                     window.MouseWheel(wheelAt, new Vector(0, -1));
                 }
-                Pump(150);
+                E2EPump.Pump(150);
                 var (_, vDown) = readoutCanvas.GetScrollInfo();
                 var vScroll = view.FindControl<ScrollBar>("CanvasVScroll")!;
                 Check($"{at}: the wheel stops at the bottom of the pasteboard",
@@ -84,14 +82,14 @@ internal static class UiLayoutChecks
                 {
                     window.MouseWheel(wheelAt, new Vector(0, 1));
                 }
-                Pump(150);
+                E2EPump.Pump(150);
                 Check($"{at}: the wheel stops at the top of the pasteboard",
                     Math.Abs(readoutCanvas.GetScrollInfo().Vertical.Offset) <= 0.5);
                 for (int tick = 0; tick < 30; tick++)
                 {
                     window.MouseWheel(wheelAt, new Vector(0, -1), RawInputModifiers.Control);
                 }
-                Pump(150);
+                E2EPump.Pump(150);
                 var (hOut, vOut) = readoutCanvas.GetScrollInfo();
                 Point outTopLeft = readoutCanvas.DotsToView(0, 0);
                 Point outBottomRight = readoutCanvas.DotsToView(d.Document.WidthDots, d.Document.HeightDots);
@@ -101,22 +99,22 @@ internal static class UiLayoutChecks
                     && Math.Abs((outTopLeft.Y - rulerY) - (readoutCanvas.Bounds.Height - outBottomRight.Y)) <= 1);
                 readoutCanvas.Focus();
                 window.KeyPress(Key.D0, RawInputModifiers.Control, PhysicalKey.Digit0, "0");
-                Pump(100);
+                E2EPump.Pump(100);
                 Check($"{at}: Ctrl+0 returns to the centered fit",
                     readoutCanvas.DotsToView(0, 0) == topLeft);
                 if (!baseline)
                 {
                     view.FindControl<Button>("LabelSetupButton")!.RaiseEvent(
                         new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
-                    Pump(100);
+                    E2EPump.Pump(100);
                     var setupWindow = window.OwnedWindows.OfType<LabelSetupWindow>().Single();
                     Check("setup uses the active document", ReferenceEquals(setupWindow.DataContext, d));
                     Check("setup fits its owner", setupWindow.Width <= window.Width && setupWindow.Height <= window.Height);
                     var width = setupWindow.FindControl<NumericUpDown>("LabelWidthInput")!;
                     width.Value = 10;
-                    Pump(30);
+                    E2EPump.Pump(30);
                     width.Value = 11;
-                    Pump(60);
+                    E2EPump.Pump(60);
                     Check("setup width accepts centimeters", d.WidthMm == 110);
                     Check("setup width displays centimeters", width.Value == 11);
                     Check("media picker remains available", setupWindow.FindControl<AutoCompleteBox>("MediaBox") is not null);
@@ -179,7 +177,7 @@ internal static class UiLayoutChecks
                     if (inspectorTabs is not null) inspectorTabs.SelectedIndex = scene == "data" ? 2 : 0;
                     var zpl = view.SourcePane.FindControl<Expander>("ZplPanel")!;
                     zpl.IsExpanded = scene == "data";
-                    Pump(400);
+                    E2EPump.Pump(400);
                     string tag = $"{theme}-{size.Item1}x{size.Item2}-{scene}";
                     var rail = view.FindControl<Border>("CreationRail")!;
                     var setup = view.FindControl<Border>("LabelSetupBar")!;
@@ -208,16 +206,16 @@ internal static class UiLayoutChecks
                         var clock = variableEditors.Single(e => ((VariableSampleViewModel)e.DataContext!).Name == "SAMPLE_1");
                         counter.IsExpanded = true;
                         clock.IsExpanded = true;
-                        Pump(100);
+                        E2EPump.Pump(100);
                         counter.GetVisualDescendants().OfType<NumericUpDown>().Single(c => c.Name == "CounterStartInput").Value = 42;
                         clock.GetVisualDescendants().OfType<TextBox>().Single(c => c.Name == "ClockFormatInput").Text = "yyyy-MM-dd";
-                        Pump(100);
+                        E2EPump.Pump(100);
                         Check($"{tag}: Data edits counter start", d.Document.Variables["SAMPLE_0"].CounterStart == 42);
                         Check($"{tag}: Data edits clock format", d.Document.Variables["SAMPLE_1"].ClockFormat == "yyyy-MM-dd");
                         string document = d.SerializeDocument();
                         bool undo = d.CanUndo;
                         inspectorTabs!.SelectedIndex = 1;
-                        Pump(100);
+                        E2EPump.Pump(100);
                         var outline = view.InspectorPane.OutlinePane.FindControl<ListBox>("ElementsList")!;
                         outline.SelectedIndex = 1;
                         Check($"{tag}: outline selection keeps Elements open", inspectorTabs.SelectedIndex == 1 && d.HasSelection);
@@ -228,10 +226,10 @@ internal static class UiLayoutChecks
                         outlineFrame?.Save(Path.Combine(output, $"{tag}-elements.png"), PngBitmapEncoderOptions.Default);
                         inspectorTabs.SelectedIndex = 0;
                         view.InspectorPane.FindControl<Button>("HideInspectorButton")!.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
-                        Pump(60);
+                        E2EPump.Pump(60);
                         Check($"{tag}: inspector hides", !inspector.IsVisible);
                         view.FindControl<Button>("ShowInspectorButton")!.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
-                        Pump(60);
+                        E2EPump.Pump(60);
                         Check($"{tag}: inspector reopens", inspector.IsVisible);
                         Check($"{tag}: navigation preserves document and undo", d.SerializeDocument() == document && d.CanUndo == undo);
                     }
@@ -244,10 +242,10 @@ internal static class UiLayoutChecks
             {
                 window.Width = narrowWidth;
                 window.Height = 480;
-                Pump(100);
+                E2EPump.Pump(100);
                 view.FindControl<Button>("LabelSetupButton")!.RaiseEvent(
                     new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
-                Pump(100);
+                E2EPump.Pump(100);
                 var narrowSetup = window.OwnedWindows.OfType<LabelSetupWindow>().Single();
                 var scroll = narrowSetup.FindControl<ScrollViewer>("SetupScroll")!;
                 var printer = narrowSetup.FindControl<ComboBox>("PrinterInput")!;
@@ -256,7 +254,7 @@ internal static class UiLayoutChecks
                 Check($"setup {narrowWidth}: media search visible",
                     Within(narrowSetup.FindControl<AutoCompleteBox>("MediaBox")!, scroll));
                 scroll.Offset = new Vector(0, scroll.Extent.Height);
-                Pump(100);
+                E2EPump.Pump(100);
                 Check($"setup {narrowWidth}: printer reachable by scrolling",
                     Within(printer, scroll));
                 using var narrowFrame = narrowSetup.CaptureRenderedFrame();
@@ -268,11 +266,11 @@ internal static class UiLayoutChecks
             {
                 window.Width = helpWidth;
                 window.Height = 480;
-                Pump(100);
+                E2EPump.Pump(100);
                 d.NewDocumentCommand.Execute(null);
                 view.InspectorPane.FindControl<Button>("ShortcutHelpButton")!.RaiseEvent(
                     new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
-                Pump(100);
+                E2EPump.Pump(100);
                 var help = window.OwnedWindows.OfType<ShortcutsWindow>().Single();
                 Check($"help {helpWidth}: fits owner",
                     help.Width <= window.ClientSize.Width - 40 &&
@@ -287,7 +285,7 @@ internal static class UiLayoutChecks
             }
             window.Width = 1200;
             window.Height = 760;
-            Pump(100);
+            E2EPump.Pump(100);
             d.NewDocumentCommand.Execute(null);
             var inspector = view.InspectorPane;
             var inspectorTabs = view.InspectorPane.FindControl<TabControl>("InspectorTabs")!;
@@ -296,11 +294,11 @@ internal static class UiLayoutChecks
             view.InspectorPane.FindControl<Button>("HideInspectorButton")!.RaiseEvent(
                 new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
             d.AddTextCommand.Execute(null);
-            Pump(100);
+            E2EPump.Pump(100);
             Point placement = canvas.TranslatePoint(canvas.DotsToView(150, 140), window)!.Value;
             window.MouseDown(placement, MouseButton.Left);
             window.MouseUp(placement, MouseButton.Left);
-            Pump(400);
+            E2EPump.Pump(400);
             Check("placing text creates a selected field",
                 d.Document.Elements.Count == 1 && d.SelectedElement is TextElement);
             Check("placing text reveals Properties", inspector.IsVisible && inspectorTabs.SelectedIndex == 0);
@@ -312,7 +310,7 @@ internal static class UiLayoutChecks
                 textInput is not null && textInput.SelectionStart == 0 &&
                 textInput.SelectionEnd == textInput.Text?.Length);
             window.KeyTextInput("a");
-            Pump(100);
+            E2EPump.Pump(100);
             Check("typing replaces starter text", ((TextElement)d.SelectedElement!).Text == "a");
             Check("new text declares the width shown in the preview",
                 ((TextElement)d.SelectedElement!).FontWidthDots == 40 &&
@@ -325,17 +323,17 @@ internal static class UiLayoutChecks
             var text = new TextElement { X = 150, Y = 140, Text = "Focus this text", FontHeightDots = 40 };
             d.Document.Elements.Add(text);
             d.NotifyDocumentEdited();
-            Pump(400);
+            E2EPump.Pump(400);
 
             inspectorTabs.SelectedIndex = 2;
             view.InspectorPane.FindControl<Button>("HideInspectorButton")!.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
-            Pump(100);
+            E2EPump.Pump(100);
             Point at = canvas.TranslatePoint(canvas.DotsToView(190, 155), window)!.Value;
             window.MouseDown(at, MouseButton.Left);
             window.MouseUp(at, MouseButton.Left);
             window.MouseDown(at, MouseButton.Left);
             window.MouseUp(at, MouseButton.Left);
-            Pump(300);
+            E2EPump.Pump(300);
             Check("double-click reveals Properties", inspector.IsVisible && inspectorTabs.SelectedIndex == 0);
             Check("double-click focuses the content editor",
                 view.InspectorPane.FindControl<ContentControl>("PropertiesContent")!.GetVisualDescendants()
@@ -345,19 +343,19 @@ internal static class UiLayoutChecks
             var positionY = view.InspectorPane.FindControl<NumericUpDown>("PositionYInput")!;
             positionX.SetCurrentValue(NumericUpDown.ValueProperty, 2.5m);
             positionY.SetCurrentValue(NumericUpDown.ValueProperty, 2m);
-            Pump(100);
+            E2EPump.Pump(100);
             Check("Properties accepts centimeter positions", text.X == 200 && text.Y == 160);
             var xEditor = positionX.GetVisualDescendants().OfType<TextBox>().First();
             var yEditor = positionY.GetVisualDescendants().OfType<TextBox>().First();
             xEditor.Focus();
             positionX.SetCurrentValue(NumericUpDown.ValueProperty, 2.501m);
             yEditor.Focus();
-            Pump(100);
+            E2EPump.Pump(100);
             Check("Position shows the stored centimeter value after dot rounding",
                 text.X == 200 && positionX.Value == 2.5m);
             positionY.SetCurrentValue(NumericUpDown.ValueProperty, 2.001m);
             xEditor.Focus();
-            Pump(100);
+            E2EPump.Pump(100);
             Check("Y shows the stored centimeter value after dot rounding",
                 text.Y == 160 && positionY.Value == 2m);
             Check("canvas readout uses centimeters", d.CanvasReadout.Contains("cm"));
@@ -372,12 +370,12 @@ internal static class UiLayoutChecks
             if (autoWidth is not null && fontWidthInput is not null)
             {
                 autoWidth.IsChecked = false;
-                Pump(100);
+                E2EPump.Pump(100);
                 Check("disabling automatic width makes the current width editable",
                     text.FontWidthDots == 40 && fontWidthInput.IsEnabled &&
                     fontWidthInput.Value == 0.5m);
                 autoWidth.IsChecked = true;
-                Pump(100);
+                E2EPump.Pump(100);
                 Check("automatic width restores the printer default without showing zero",
                     text.FontWidthDots == 0 && !fontWidthInput.IsEnabled &&
                     fontWidthInput.Value == 0.5m);
@@ -400,7 +398,7 @@ internal static class UiLayoutChecks
             d.Document.Elements.Add(importedTinyText);
             d.NotifyDocumentEdited();
             d.Selection.Set(importedTinyText);
-            Pump(150);
+            E2EPump.Pump(150);
             var tinyMeasures = view.InspectorPane.FindControl<ContentControl>("PropertiesContent")!
                 .GetVisualDescendants().OfType<NumericUpDown>()
                 .Where(input => ReferenceEquals(input.DataContext, d.SelectionProperties)).ToArray();
@@ -414,7 +412,7 @@ internal static class UiLayoutChecks
             d.Document.Elements.Add(bitmapText);
             d.NotifyDocumentEdited();
             d.Selection.Set(bitmapText);
-            Pump(150);
+            E2EPump.Pump(150);
             var bitmapControls = view.InspectorPane.FindControl<ContentControl>("PropertiesContent")!
                 .GetVisualDescendants().OfType<NumericUpDown>().ToArray();
             var bitmapHeight = bitmapControls.FirstOrDefault(input => input.Name == "BitmapHeightInput");
@@ -425,7 +423,7 @@ internal static class UiLayoutChecks
             {
                 bitmapHeight.SetCurrentValue(NumericUpDown.ValueProperty, 4m);
                 bitmapWidth.SetCurrentValue(NumericUpDown.ValueProperty, 5m);
-                Pump(100);
+                E2EPump.Pump(100);
                 Check("bitmap font dimensions edit independently",
                     bitmapText.FontHeightDots == 36 && bitmapText.FontWidthDots == 25);
                 bitmapWidth.ApplyTemplate();
@@ -437,7 +435,7 @@ internal static class UiLayoutChecks
                     bitmapWidthEditor.Focus();
                     bitmapWidth.SetCurrentValue(NumericUpDown.ValueProperty, 5.1m);
                     bitmapHeightEditor.Focus();
-                    Pump(100);
+                    E2EPump.Pump(100);
                     Check("bitmap width shows the actual whole-cell multiple",
                         bitmapText.FontWidthDots == 25 && bitmapWidth.Value == 5m);
                 }
@@ -447,12 +445,12 @@ internal static class UiLayoutChecks
                 if (bitmapAuto is not null)
                 {
                     bitmapAuto.IsChecked = true;
-                    Pump(100);
+                    E2EPump.Pump(100);
                     Check("bitmap automatic width follows its height multiple",
                         bitmapText.FontWidthDots == 0 && bitmapWidth.Value == 4m &&
                         !bitmapWidth.IsEnabled);
                     bitmapAuto.IsChecked = false;
-                    Pump(100);
+                    E2EPump.Pump(100);
                     Check("bitmap explicit width starts at the current cell multiple",
                         bitmapText.FontWidthDots == 20 && bitmapWidth.Value == 4m &&
                         bitmapWidth.IsEnabled);
@@ -464,7 +462,7 @@ internal static class UiLayoutChecks
             d.NotifyDocumentEdited();
             d.Selection.Set(measuredLine);
             inspectorTabs.SelectedIndex = 0;
-            Pump(200);
+            E2EPump.Pump(200);
             var measuredFields = view.InspectorPane.FindControl<ContentControl>("PropertiesContent")!
                 .GetVisualDescendants().OfType<NumericUpDown>()
                 .Where(input => ReferenceEquals(input.DataContext, d.SelectionProperties)).ToArray();
@@ -484,19 +482,19 @@ internal static class UiLayoutChecks
                     lengthEditor.Focus();
                     measuredFields[0].SetCurrentValue(NumericUpDown.ValueProperty, 2.501m);
                     thicknessEditor.Focus();
-                    Pump(100);
+                    E2EPump.Pump(100);
                     Check("line length shows the printable centimeter value after rounding",
                         measuredLine.LengthDots == 200 && measuredFields[0].Value == 2.5m);
                     measuredFields[1].SetCurrentValue(NumericUpDown.ValueProperty, 0.051m);
                     lengthEditor.Focus();
-                    Pump(100);
+                    E2EPump.Pump(100);
                     Check("line thickness shows the printable centimeter value after rounding",
                         measuredLine.ThicknessDots == 4 && measuredFields[1].Value == 0.05m);
                     Check("unprintable centimeter changes leave label data alone",
                         d.SerializeDocument() == unchangedLine);
                     measuredFields[0].SetCurrentValue(NumericUpDown.ValueProperty, 2.63m);
                     thicknessEditor.Focus();
-                    Pump(100);
+                    E2EPump.Pump(100);
                     Check("changed line length shows its rounded printer size",
                         measuredLine.LengthDots == 210 && measuredFields[0].Value == 2.625m);
                 }
@@ -506,7 +504,7 @@ internal static class UiLayoutChecks
             d.Document.Elements.Add(measuredBox);
             d.NotifyDocumentEdited();
             d.Selection.Set(measuredBox);
-            Pump(200);
+            E2EPump.Pump(200);
             var boxMeasures = view.InspectorPane.FindControl<ContentControl>("PropertiesContent")!
                 .GetVisualDescendants().OfType<NumericUpDown>()
                 .Where(input => ReferenceEquals(input.DataContext, d.SelectionProperties)).ToArray();
@@ -525,7 +523,7 @@ internal static class UiLayoutChecks
                     widthEditor.Focus();
                     boxMeasures[0].SetCurrentValue(NumericUpDown.ValueProperty, 1.251m);
                     heightEditor.Focus();
-                    Pump(100);
+                    E2EPump.Pump(100);
                     Check("box width shows the printable centimeter value after rounding",
                         measuredBox.WidthDots == 100 && boxMeasures[0].Value == 1.25m);
                 }
@@ -537,24 +535,24 @@ internal static class UiLayoutChecks
             splitter.Focus();
             double widthBefore = inspector.Bounds.Width;
             window.KeyPress(Key.Left, RawInputModifiers.None, PhysicalKey.ArrowLeft, null);
-            Pump(100);
+            E2EPump.Pump(100);
             Check("keyboard resizes the inspector", Math.Abs(inspector.Bounds.Width - widthBefore) >= 1);
             double resizedWidth = inspector.Bounds.Width;
             window.Width = 700;
             window.Height = 480;
-            Pump(150);
+            E2EPump.Pump(150);
             Check("compact window starts with inspector collapsed", !inspector.IsVisible);
             Check("short window preserves canvas space",
                 view.FindControl<Grid>("CanvasRegion")!.Bounds.Height >= 180);
             view.FindControl<Button>("ShowInspectorButton")!.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
-            Pump(100);
+            E2EPump.Pump(100);
             Check("compact inspector opens inside the window", inspector.IsVisible && Within(inspector, window));
             using var compactFrame = window.CaptureRenderedFrame();
             compactFrame?.Save(Path.Combine(output, "compact-inspector.png"), PngBitmapEncoderOptions.Default);
             view.InspectorPane.FindControl<Button>("HideInspectorButton")!.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
             window.Width = 1200;
             window.Height = 760;
-            Pump(150);
+            E2EPump.Pump(150);
             Check("leaving compact mode restores the session width", Math.Abs(inspector.Bounds.Width - resizedWidth) < 1);
             Check("resizing preserves document and undo", d.SerializeDocument() == original && d.CanUndo == undo);
 
@@ -563,28 +561,28 @@ internal static class UiLayoutChecks
             view.InspectorPane.FindControl<Button>("HideInspectorButton")!.RaiseEvent(
                 new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
             d.AddBoxCommand.Execute(null);
-            Pump(100);
+            E2EPump.Pump(100);
             Point boxPoint = canvas.TranslatePoint(canvas.DotsToView(100, 100), window)!.Value;
             window.MouseDown(boxPoint, MouseButton.Left);
             window.MouseUp(boxPoint, MouseButton.Left);
-            Pump(150);
+            E2EPump.Pump(150);
             Check("placing a shape keeps the canvas wide", !inspector.IsVisible && inspectorTabs.SelectedIndex == 1);
 
             d.AddBarcodeCommand.Execute(null);
-            Pump(100);
+            E2EPump.Pump(100);
             Point barcodeStart = canvas.TranslatePoint(canvas.DotsToView(400, 300), window)!.Value;
             Point barcodeEnd = canvas.TranslatePoint(canvas.DotsToView(650, 400), window)!.Value;
             window.MouseDown(barcodeStart, MouseButton.Left, RawInputModifiers.Alt);
             window.MouseMove(barcodeEnd, RawInputModifiers.Alt);
             window.MouseUp(barcodeEnd, MouseButton.Left, RawInputModifiers.Alt);
-            Pump(400);
+            E2EPump.Pump(400);
             Check("drawing a barcode creates a selected field", d.SelectedElement is BarcodeElement);
             Check("drawing a barcode reveals Properties", inspector.IsVisible && inspectorTabs.SelectedIndex == 0);
             var barcodeBox = view.InspectorPane.FindControl<ContentControl>("PropertiesContent")!
                 .GetVisualDescendants().OfType<AutoCompleteBox>().FirstOrDefault();
             Check("drawing a barcode focuses data", barcodeBox?.IsKeyboardFocusWithin == true);
             window.KeyTextInput("987");
-            Pump(500);
+            E2EPump.Pump(500);
             Check("typing replaces starter barcode data",
                 (d.SelectedElement as BarcodeElement)?.Data == "987" &&
                 d.GeneratedZpl.Contains("^FD987", StringComparison.Ordinal));
@@ -595,13 +593,13 @@ internal static class UiLayoutChecks
             window.Width = 700;
             window.Height = 480;
             inspectorTabs.SelectedIndex = 1;
-            Pump(150);
+            E2EPump.Pump(150);
             d.AddTextCommand.Execute(null);
-            Pump(100);
+            E2EPump.Pump(100);
             Point compactPoint = canvas.TranslatePoint(canvas.DotsToView(100, 100), window)!.Value;
             window.MouseDown(compactPoint, MouseButton.Left);
             window.MouseUp(compactPoint, MouseButton.Left);
-            Pump(400);
+            E2EPump.Pump(400);
             Check("compact placement opens Properties", inspector.IsVisible && inspectorTabs.SelectedIndex == 0);
             Check("compact placement focuses content",
                 view.InspectorPane.FindControl<ContentControl>("PropertiesContent")!
@@ -614,7 +612,7 @@ internal static class UiLayoutChecks
             // 30 px beside a 32 px arrow, so "Shapes" was cut off.
             window.Width = 1200;
             window.Height = 760;
-            Pump(150);
+            E2EPump.Pump(150);
             var railTools = view.FindControl<Border>("CreationRail")!;
             foreach (var split in railTools.GetVisualDescendants().OfType<SplitButton>())
             {
@@ -662,14 +660,14 @@ internal static class UiLayoutChecks
                 // Opened first, as a person would: the items bind to the designer only
                 // once the menu is shown.
                 codes!.Flyout!.ShowAt(codes);
-                Pump(100);
+                E2EPump.Pump(100);
                 item.Command?.Execute(null);
                 codes.Flyout.Hide();
-                Pump(100);
+                E2EPump.Pump(100);
                 Check($"{item.Header} from the menu highlights the 2D button",
                     d.ArmedTool is "QR" or "DataMatrix" or "Pdf417" && codes!.Classes.Contains("armed"));
                 d.CancelInsert();
-                Pump(50);
+                E2EPump.Pump(50);
             }
 
             // Repeat reads as a centered control rather than text in a box's corner.
@@ -684,7 +682,7 @@ internal static class UiLayoutChecks
 
             // The bottom bar shows what changes; the size stays in the setup bar.
             d.NewDocumentCommand.Execute(null);
-            Pump(600);
+            E2EPump.Pump(600);
             Check("bottom bar does not repeat the label size",
                 !d.WorkspaceStatus.Contains(" cm") && d.SetupSummary.Contains(" cm"));
             Check("bottom bar Details hides with nothing to report", !d.HasWorkspaceMessages);
@@ -692,7 +690,7 @@ internal static class UiLayoutChecks
             // Image dithering from the inspector: six modes, a threshold that reaches the
             // ZPL and is stored as unset again at its default, and inversion with undo.
             d.NewDocumentCommand.Execute(null);
-            Pump(200);
+            E2EPump.Pump(200);
             byte[] gradient;
             using (var ramp = new SkiaSharp.SKBitmap(64, 32))
             {
@@ -717,7 +715,7 @@ internal static class UiLayoutChecks
             d.Document.Elements.Add(picture);
             d.NotifyDocumentEdited();
             d.Selection.Set(picture);
-            Pump(400);
+            E2EPump.Pump(400);
             var imagePanel = view.InspectorPane.FindControl<ContentControl>("PropertiesContent")!;
             var modeInput = imagePanel.GetVisualDescendants().OfType<ComboBox>().FirstOrDefault(c => c.Name == "DitherModeInput");
             var thresholdInput = imagePanel.GetVisualDescendants().OfType<Slider>().FirstOrDefault(s => s.Name == "ImageThresholdInput");
@@ -727,23 +725,23 @@ internal static class UiLayoutChecks
                 && string.Join(",", modes) == "Threshold,Ordered,FloydSteinberg,Atkinson,Stucki,Sierra");
             string defaultZpl = d.GeneratedZpl;
             modeInput?.SetCurrentValue(SelectingItemsControl.SelectedItemProperty, DitherMode.Atkinson);
-            Pump(400);
+            E2EPump.Pump(400);
             Check("choosing Atkinson changes the graphic", d.GeneratedZpl != defaultZpl && picture.Dithering == DitherMode.Atkinson);
             modeInput?.SetCurrentValue(SelectingItemsControl.SelectedItemProperty, DitherMode.FloydSteinberg);
-            Pump(400);
+            E2EPump.Pump(400);
             thresholdInput?.SetCurrentValue(RangeBase.ValueProperty, 200d);
-            Pump(400);
+            E2EPump.Pump(400);
             Check("a higher threshold darkens the graphic in the ZPL",
                 thresholdInput is not null && picture.Threshold == 200 && d.GeneratedZpl != defaultZpl);
             thresholdInput?.SetCurrentValue(RangeBase.ValueProperty, 128d);
-            Pump(400);
+            E2EPump.Pump(400);
             Check("returning the threshold to 128 stores it as unset and restores the ZPL",
                 thresholdInput is not null && picture.Threshold is null && d.GeneratedZpl == defaultZpl);
             invertInput?.SetCurrentValue(ToggleButton.IsCheckedProperty, true);
-            Pump(400);
+            E2EPump.Pump(400);
             Check("Invert reaches the ZPL", invertInput is not null && picture.Invert && d.GeneratedZpl != defaultZpl);
             d.UndoCommand.Execute(null);
-            Pump(400);
+            E2EPump.Pump(400);
             Check("undo turns Invert back off",
                 invertInput is not null && d.Document.Elements.OfType<ImageElement>().Single().Invert == false
                 && d.GeneratedZpl == defaultZpl);
@@ -755,7 +753,7 @@ internal static class UiLayoutChecks
                 window.Width = 1200;
                 window.Height = 760;
                 d.NewDocumentCommand.Execute(null);
-                Pump(150);
+                E2EPump.Pump(150);
                 Check("repeat placement starts off", !d.RepeatInsert && repeatButton.IsChecked != true);
                 string beforeRepeat = d.SerializeDocument();
                 bool undoBeforeRepeat = d.CanUndo;
@@ -763,7 +761,7 @@ internal static class UiLayoutChecks
                     new Point(repeatButton.Bounds.Width / 2, repeatButton.Bounds.Height / 2), window)!.Value;
                 window.MouseDown(toggle, MouseButton.Left);
                 window.MouseUp(toggle, MouseButton.Left);
-                Pump(100);
+                E2EPump.Pump(100);
                 Check("repeat button turns on session mode", d.RepeatInsert && repeatButton.IsChecked == true);
                 Check("repeat button leaves label and undo alone",
                     d.SerializeDocument() == beforeRepeat && d.CanUndo == undoBeforeRepeat);
@@ -771,17 +769,17 @@ internal static class UiLayoutChecks
                 var repeatMenu = view.FindControl<MenuItem>("RepeatPlacementMenu")!;
                 Check("Insert menu reflects repeat button", repeatMenu.IsChecked);
                 insertMenu.Open();
-                Pump(100);
+                E2EPump.Pump(100);
                 repeatMenu.Focus();
                 window.KeyPress(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, "\r");
-                Pump(100);
+                E2EPump.Pump(100);
                 insertMenu.Close();
                 Check("Insert menu turns repeat off", !d.RepeatInsert && repeatButton.IsChecked != true);
                 insertMenu.Open();
-                Pump(100);
+                E2EPump.Pump(100);
                 repeatMenu.Focus();
                 window.KeyPress(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, "\r");
-                Pump(100);
+                E2EPump.Pump(100);
                 insertMenu.Close();
                 Check("Insert menu turns repeat back on", d.RepeatInsert && repeatButton.IsChecked == true);
                 Check("Insert menu leaves label and undo alone",
@@ -791,18 +789,18 @@ internal static class UiLayoutChecks
                 Point firstBox = canvas.TranslatePoint(canvas.DotsToView(100, 100), window)!.Value;
                 window.MouseDown(firstBox, MouseButton.Left);
                 window.MouseUp(firstBox, MouseButton.Left);
-                Pump(150);
+                E2EPump.Pump(150);
                 Check("repeat keeps box tool after first click",
                     d.Document.Elements.Count == 1 && d.IsPlacing && d.ArmedTool == "Box");
                 Point secondBox = canvas.TranslatePoint(canvas.DotsToView(400, 300), window)!.Value;
                 window.MouseDown(secondBox, MouseButton.Left);
                 window.MouseUp(secondBox, MouseButton.Left);
-                Pump(150);
+                E2EPump.Pump(150);
                 Check("repeat places another box with same tool",
                     d.Document.Elements.Count == 2 && d.Document.Elements.All(e => e is BoxElement) &&
                     d.IsPlacing && d.ArmedTool == "Box");
                 window.KeyPress(Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, null);
-                Pump(100);
+                E2EPump.Pump(100);
                 Check("Escape stops tool but keeps repeat preference", !d.IsPlacing && d.RepeatInsert);
                 d.UndoCommand.Execute(null);
                 Check("first undo removes only second placement", d.Document.Elements.Count == 1);
@@ -813,15 +811,15 @@ internal static class UiLayoutChecks
                 Point firstText = canvas.TranslatePoint(canvas.DotsToView(100, 100), window)!.Value;
                 window.MouseDown(firstText, MouseButton.Left);
                 window.MouseUp(firstText, MouseButton.Left);
-                Pump(400);
+                E2EPump.Pump(400);
                 window.KeyTextInput("First");
-                Pump(150);
+                E2EPump.Pump(150);
                 Point secondText = canvas.TranslatePoint(canvas.DotsToView(450, 300), window)!.Value;
                 window.MouseDown(secondText, MouseButton.Left);
                 window.MouseUp(secondText, MouseButton.Left);
-                Pump(400);
+                E2EPump.Pump(400);
                 window.KeyTextInput("Second");
-                Pump(500);
+                E2EPump.Pump(500);
                 Check("repeat text can be typed after each placement",
                     d.Document.Elements.OfType<TextElement>().Select(e => e.Text)
                         .SequenceEqual(new[] { "First", "Second" }) && d.IsPlacing);
@@ -830,7 +828,7 @@ internal static class UiLayoutChecks
 
                 window.KeyPress(Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, null);
                 d.InsertAt(d.AddBoxCommand, 600, 350);
-                Pump(150);
+                E2EPump.Pump(150);
                 Check("Insert Here remains one-shot in repeat mode",
                     d.Document.Elements.Count == 3 && d.Document.Elements[^1] is BoxElement &&
                     !d.IsPlacing && d.RepeatInsert);
@@ -842,7 +840,7 @@ internal static class UiLayoutChecks
                 window.MouseDown(drawStart, MouseButton.Left);
                 window.MouseMove(drawEnd);
                 window.MouseUp(drawEnd, MouseButton.Left);
-                Pump(150);
+                E2EPump.Pump(150);
                 Check("repeat keeps tool after drawing",
                     d.Document.Elements.Count == 1 && d.Document.Elements[0] is BoxElement &&
                     d.IsPlacing && d.ArmedTool == "Box");
@@ -850,22 +848,22 @@ internal static class UiLayoutChecks
                 window.MouseMove(drawEnd);
                 window.KeyPress(Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, null);
                 window.MouseUp(drawEnd, MouseButton.Left);
-                Pump(150);
+                E2EPump.Pump(150);
                 Check("Escape discards unfinished repeat draw",
                     d.Document.Elements.Count == 1 && !d.IsPlacing && d.RepeatInsert);
                 window.Width = 700;
                 window.Height = 480;
                 d.NewDocumentCommand.Execute(null);
-                Pump(150);
+                E2EPump.Pump(150);
                 d.AddBoxCommand.Execute(null);
                 Point compactFirst = canvas.TranslatePoint(canvas.DotsToView(80, 80), window)!.Value;
                 window.MouseDown(compactFirst, MouseButton.Left);
                 window.MouseUp(compactFirst, MouseButton.Left);
-                Pump(150);
+                E2EPump.Pump(150);
                 Point compactSecond = canvas.TranslatePoint(canvas.DotsToView(420, 250), window)!.Value;
                 window.MouseDown(compactSecond, MouseButton.Left);
                 window.MouseUp(compactSecond, MouseButton.Left);
-                Pump(150);
+                E2EPump.Pump(150);
                 Check("repeat placement works in compact window",
                     Within(repeatButton, view.FindControl<Border>("CreationRail")!) &&
                     d.Document.Elements.Count == 2 && d.IsPlacing);
@@ -876,11 +874,11 @@ internal static class UiLayoutChecks
                     !d.IsPlacing && d.Document.Elements.Count == 0 && d.RepeatInsert);
                 d.AddBoxCommand.Execute(null);
                 repeatButton.IsChecked = false;
-                Pump(100);
+                E2EPump.Pump(100);
                 Point oneShot = canvas.TranslatePoint(canvas.DotsToView(200, 150), window)!.Value;
                 window.MouseDown(oneShot, MouseButton.Left);
                 window.MouseUp(oneShot, MouseButton.Left);
-                Pump(150);
+                E2EPump.Pump(150);
                 Check("turning repeat off makes armed tool one-shot",
                     !d.RepeatInsert && !d.IsPlacing && d.Document.Elements.Count == 1);
             }
@@ -891,7 +889,7 @@ internal static class UiLayoutChecks
                 d.NewDocumentCommand.Execute(null);
                 window.Width = 1200;
                 window.Height = 760;
-                Pump(150);
+                E2EPump.Pump(150);
                 TextElement? firstMatch = null, secondMatch = null;
                 for (int i = 0; i < 30; i++)
                 {
@@ -917,18 +915,18 @@ internal static class UiLayoutChecks
                     view.FindControl<Button>("ShowInspectorButton")!.RaiseEvent(
                         new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
                 }
-                Pump(400);
+                E2EPump.Pump(400);
                 string beforeFind = d.SerializeDocument();
                 string zplBeforeFind = d.GeneratedZpl;
                 bool undoBeforeFind = d.CanUndo;
                 int rowsBeforeFind = d.Outline.Count;
                 findBox.Focus();
                 window.KeyTextInput("ZX-410");
-                Pump(250);
+                E2EPump.Pump(250);
                 Check("finder searches full content behind names",
                     ReferenceEquals(d.SelectedElement, firstMatch) && d.OutlineFindStatus == "1/2");
                 window.KeyPress(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, "\r");
-                Pump(300);
+                E2EPump.Pump(300);
                 Check("Enter advances to the next matching field",
                     ReferenceEquals(d.SelectedElement, secondMatch) && d.OutlineFindStatus == "2/2");
                 var outline = view.InspectorPane.OutlinePane.FindControl<ListBox>("ElementsList")!;
@@ -936,25 +934,25 @@ internal static class UiLayoutChecks
                     outline.GetVisualDescendants().OfType<ListBoxItem>().Any(item =>
                         ReferenceEquals(item.DataContext, d.SelectedOutlineRow) && Within(item, outline)));
                 window.KeyPress(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, "\r");
-                Pump(150);
+                E2EPump.Pump(150);
                 Check("finder wraps after the last match",
                     ReferenceEquals(d.SelectedElement, firstMatch) && d.OutlineFindStatus == "1/2");
                 findBox.Text = "shipping";
-                Pump(150);
+                E2EPump.Pump(150);
                 Check("finder matches user names", ReferenceEquals(d.SelectedElement, firstMatch) &&
                     d.OutlineFindStatus == "1/1");
                 findBox.Text = "410 spare";
-                Pump(150);
+                E2EPump.Pump(150);
                 Check("finder matches across content line breaks",
                     ReferenceEquals(d.SelectedElement, secondMatch) && d.OutlineFindStatus == "1/1");
                 findBox.Text = "shipping";
-                Pump(100);
+                E2EPump.Pump(100);
                 findBox.Text = "zzmissing";
-                Pump(150);
+                E2EPump.Pump(150);
                 Check("missing query keeps the selected field", d.OutlineFindStatus == "No matches" &&
                     ReferenceEquals(d.SelectedElement, firstMatch));
                 window.KeyPress(Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, null);
-                Pump(150);
+                E2EPump.Pump(150);
                 Check("Escape clears find without dropping selection",
                     findBox.Text == string.Empty && d.OutlineFindStatus == string.Empty &&
                     ReferenceEquals(d.SelectedElement, firstMatch));
@@ -963,21 +961,21 @@ internal static class UiLayoutChecks
                     d.SerializeDocument() == beforeFind && d.GeneratedZpl == zplBeforeFind &&
                     d.CanUndo == undoBeforeFind);
                 findBox.Text = "INV-999";
-                Pump(150);
+                E2EPump.Pump(150);
                 Check("finder searches barcode data behind its name",
                     ReferenceEquals(d.SelectedElement, namedBarcode) && d.OutlineFindStatus == "1/1");
 
                 window.Width = 700;
                 window.Height = 480;
-                Pump(150);
+                E2EPump.Pump(150);
                 if (!inspector.IsVisible)
                 {
                     view.FindControl<Button>("ShowInspectorButton")!.RaiseEvent(
                         new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
-                    Pump(100);
+                    E2EPump.Pump(100);
                 }
                 findBox.Text = "Backup";
-                Pump(200);
+                E2EPump.Pump(200);
                 Check("compact finder stays visible and selects the field",
                     inspector.IsVisible && Within(findBox, inspector) &&
                     ReferenceEquals(d.SelectedElement, secondMatch));
@@ -985,12 +983,12 @@ internal static class UiLayoutChecks
                     findFrame?.Save(Path.Combine(output, "compact-elements-find.png"), PngBitmapEncoderOptions.Default);
                 view.InspectorPane.OutlinePane.FindControl<Button>("OutlineFindClearButton")!.RaiseEvent(
                     new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
-                Pump(100);
+                E2EPump.Pump(100);
                 Check("Clear button returns focus to empty search", d.OutlineFindText == string.Empty &&
                     findBox.IsKeyboardFocusWithin);
                 findBox.Text = "Backup";
                 d.NewDocumentCommand.Execute(null);
-                Pump(150);
+                E2EPump.Pump(150);
                 Check("new label clears finder", findBox.Text == string.Empty &&
                     d.OutlineFindStatus == string.Empty);
             }
@@ -1002,7 +1000,7 @@ internal static class UiLayoutChecks
                 Check("Edit is disabled with no selection", !editButton.IsEnabled && !editMenu.IsEnabled);
                 int tabWithoutSelection = inspectorTabs.SelectedIndex;
                 window.KeyPress(Key.F2, RawInputModifiers.None, PhysicalKey.F2, null);
-                Pump(100);
+                E2EPump.Pump(100);
                 Check("F2 without selection leaves the inspector alone",
                     inspectorTabs.SelectedIndex == tabWithoutSelection && !d.HasSelection);
 
@@ -1018,16 +1016,16 @@ internal static class UiLayoutChecks
                     view.FindControl<Button>("ShowInspectorButton")!.RaiseEvent(
                         new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
                 }
-                Pump(350);
+                E2EPump.Pump(350);
                 findBox.Text = "Parcel ID";
                 findBox.Focus();
-                Pump(150);
+                E2EPump.Pump(150);
                 Check("finder selection enables Edit", editButton.IsEnabled && editMenu.IsEnabled &&
                     ReferenceEquals(d.SelectedElement, parcel));
                 string beforeEdit = d.SerializeDocument();
                 bool undoBeforeEdit = d.CanUndo;
                 window.KeyPress(Key.F2, RawInputModifiers.None, PhysicalKey.F2, null);
-                Pump(400);
+                E2EPump.Pump(400);
                 var contentEditor = view.InspectorPane.FindControl<ContentControl>("PropertiesContent")!
                     .GetVisualDescendants().OfType<AutoCompleteBox>().FirstOrDefault();
                 var innerEditor = contentEditor?.GetVisualDescendants().OfType<TextBox>().FirstOrDefault();
@@ -1039,17 +1037,17 @@ internal static class UiLayoutChecks
                     innerEditor.SelectionEnd == innerEditor.Text?.Length &&
                     d.SerializeDocument() == beforeEdit && d.CanUndo == undoBeforeEdit);
                 window.KeyTextInput("SHIP");
-                Pump(500);
+                E2EPump.Pump(500);
                 Check("typing after F2 replaces the selected field's content",
                     parcel.Text == "SHIP" && d.GeneratedZpl.Contains("^FDSHIP", StringComparison.Ordinal));
 
                 inspectorTabs.SelectedIndex = 1;
                 findBox.Focus();
                 view.FindControl<MenuItem>("EditOptionsMenu")!.Open();
-                Pump(100);
+                E2EPump.Pump(100);
                 editMenu.Focus();
                 window.KeyPress(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, "\r");
-                Pump(350);
+                E2EPump.Pump(350);
                 Check("Edit menu opens the selected field's content editor",
                     inspectorTabs.SelectedIndex == 0 &&
                     view.InspectorPane.FindControl<ContentControl>("PropertiesContent")!
@@ -1063,16 +1061,16 @@ internal static class UiLayoutChecks
                 d.NotifyDocumentEdited();
                 d.Selection.Set(shape);
                 inspectorTabs.SelectedIndex = 1;
-                Pump(300);
+                E2EPump.Pump(300);
                 string shapeZpl = d.GeneratedZpl;
                 editButton.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
-                Pump(350);
+                E2EPump.Pump(350);
                 var nameEditor = view.InspectorPane.FindControl<TextBox>("ElementNameInput")!;
                 Check("Edit button focuses shape name",
                     inspectorTabs.SelectedIndex == 0 && nameEditor.IsKeyboardFocusWithin &&
                     nameEditor.SelectionStart == 0 && nameEditor.SelectionEnd == nameEditor.Text?.Length);
                 window.KeyTextInput("Frame");
-                Pump(500);
+                E2EPump.Pump(500);
                 Check("renaming a shape leaves printable ZPL alone",
                     shape.Name == "Frame" && d.GeneratedZpl == shapeZpl);
 
@@ -1084,7 +1082,7 @@ internal static class UiLayoutChecks
                 inspectorTabs.SelectedIndex = 1;
                 window.Width = 700;
                 window.Height = 480;
-                Pump(150);
+                E2EPump.Pump(150);
                 if (inspector.IsVisible)
                 {
                     view.InspectorPane.FindControl<Button>("HideInspectorButton")!.RaiseEvent(
@@ -1092,7 +1090,7 @@ internal static class UiLayoutChecks
                 }
                 canvas.Focus();
                 window.KeyPress(Key.F2, RawInputModifiers.None, PhysicalKey.F2, null);
-                Pump(400);
+                E2EPump.Pump(400);
                 Check("F2 reveals compact inspector and content editor",
                     inspector.IsVisible && Within(inspector, window) && inspectorTabs.SelectedIndex == 0 &&
                     view.InspectorPane.FindControl<ContentControl>("PropertiesContent")!
@@ -1116,7 +1114,7 @@ internal static class UiLayoutChecks
                 d.Document.Elements.Add(job);
                 d.Document.Elements.Add(sku);
                 d.NotifyDocumentEdited();
-                Pump(250);
+                E2EPump.Pump(250);
                 inspectorTabs.SelectedIndex = 1;
                 if (!inspector.IsVisible)
                 {
@@ -1126,7 +1124,7 @@ internal static class UiLayoutChecks
                 string beforeQuickNavigation = d.SerializeDocument();
                 bool undoBeforeQuickNavigation = d.CanUndo;
                 findBox.Text = "Job";
-                Pump(350);
+                E2EPump.Pump(350);
                 var jobBox = quickEditor.GetVisualDescendants().OfType<AutoCompleteBox>().FirstOrDefault();
                 Check("text selection shows quick content while Elements stays open",
                     quickEditor.IsEffectivelyVisible && jobBox?.Text == "Old job" &&
@@ -1142,7 +1140,7 @@ internal static class UiLayoutChecks
                 var jobInner = jobBox?.GetVisualDescendants().OfType<TextBox>().FirstOrDefault();
                 jobInner?.SelectAll();
                 window.KeyTextInput("PACKED");
-                Pump(450);
+                E2EPump.Pump(450);
                 Check("quick text edit writes ZPL without leaving Elements",
                     job.Text == "PACKED" && d.GeneratedZpl.Contains("^FDPACKED", StringComparison.Ordinal) &&
                     inspectorTabs.SelectedIndex == 1 && jobBox?.IsKeyboardFocusWithin == true);
@@ -1150,7 +1148,7 @@ internal static class UiLayoutChecks
                     d.SerializeDocument() != beforeQuickNavigation);
 
                 findBox.Text = "SKU";
-                Pump(350);
+                E2EPump.Pump(350);
                 var skuBox = quickEditor.GetVisualDescendants().OfType<AutoCompleteBox>().FirstOrDefault();
                 Check("finding another field updates quick content",
                     ReferenceEquals(d.SelectedElement, sku) && quickEditor.IsVisible &&
@@ -1159,31 +1157,31 @@ internal static class UiLayoutChecks
                 skuBox?.Focus();
                 skuBox?.GetVisualDescendants().OfType<TextBox>().FirstOrDefault()?.SelectAll();
                 window.KeyTextInput("ZX900");
-                Pump(450);
+                E2EPump.Pump(450);
                 Check("quick barcode edit writes data without changing the chosen row",
                     sku.Data == "ZX900" && d.GeneratedZpl.Contains("^FDZX900", StringComparison.Ordinal) &&
                     ReferenceEquals(d.SelectedElement, sku) && inspectorTabs.SelectedIndex == 1);
                 d.UndoCommand.Execute(null);
-                Pump(350);
+                E2EPump.Pump(350);
                 Check("undo restores quick barcode data",
                     d.Document.Elements.OfType<BarcodeElement>().FirstOrDefault(e => e.Name == "SKU")?.Data == "ABC123" &&
                     d.Document.Elements.OfType<TextElement>().FirstOrDefault(e => e.Name == "Job")?.Text == "PACKED");
                 d.RedoCommand.Execute(null);
-                Pump(350);
+                E2EPump.Pump(350);
                 Check("redo restores quick barcode data",
                     d.Document.Elements.OfType<BarcodeElement>().FirstOrDefault(e => e.Name == "SKU")?.Data == "ZX900");
                 job = d.Document.Elements.OfType<TextElement>().FirstOrDefault(e => e.Name == "Job") ?? job;
                 var unnamed = new TextElement { X = 100, Y = 250, Text = "Draft" };
                 d.Document.Elements.Add(unnamed);
                 d.NotifyDocumentEdited();
-                Pump(250);
+                E2EPump.Pump(250);
                 d.Selection.Set(unnamed);
-                Pump(250);
+                E2EPump.Pump(250);
                 var unnamedBox = quickEditor.GetVisualDescendants().OfType<AutoCompleteBox>().FirstOrDefault();
                 unnamedBox?.Focus();
                 unnamedBox?.GetVisualDescendants().OfType<TextBox>().FirstOrDefault()?.SelectAll();
                 window.KeyTextInput("Ready");
-                Pump(450);
+                E2EPump.Pump(450);
                 Check("editing an unnamed field keeps its row and focus",
                     unnamed.Text == "Ready" && ReferenceEquals(d.SelectedElement, unnamed) &&
                     unnamedBox?.IsKeyboardFocusWithin == true &&
@@ -1192,14 +1190,14 @@ internal static class UiLayoutChecks
                 var qr = new QrCodeElement { X = 250, Y = 180, Data = "OLD2D", Name = "Route" };
                 d.Document.Elements.Add(qr);
                 d.NotifyDocumentEdited();
-                Pump(250);
+                E2EPump.Pump(250);
                 d.Selection.Set(qr);
-                Pump(250);
+                E2EPump.Pump(250);
                 var qrBox = quickEditor.GetVisualDescendants().OfType<AutoCompleteBox>().FirstOrDefault();
                 qrBox?.Focus();
                 qrBox?.GetVisualDescendants().OfType<TextBox>().FirstOrDefault()?.SelectAll();
                 window.KeyTextInput("NEW2D");
-                Pump(450);
+                E2EPump.Pump(450);
                 Check("quick editor writes 2D data",
                     qrBox?.IsKeyboardFocusWithin == true && qr.Data == "NEW2D" &&
                     d.GeneratedZpl.Contains("NEW2D", StringComparison.Ordinal));
@@ -1208,22 +1206,22 @@ internal static class UiLayoutChecks
                 d.Document.Elements.Add(frame);
                 d.NotifyDocumentEdited();
                 d.Selection.Set(frame);
-                Pump(250);
+                E2EPump.Pump(250);
                 Check("shape selection hides quick content", !d.HasQuickContent && !quickEditor.IsEffectivelyVisible);
                 d.Selection.SetMany(new Element[] { unnamed, qr });
-                Pump(150);
+                E2EPump.Pump(150);
                 Check("multi-selection hides quick content", !d.HasQuickContent && !quickEditor.IsEffectivelyVisible);
                 d.Selection.Clear();
-                Pump(150);
+                E2EPump.Pump(150);
                 Check("empty selection hides quick content", !d.HasQuickContent && !quickEditor.IsEffectivelyVisible);
 
                 d.Selection.Set(job);
                 window.Width = 700;
                 window.Height = 480;
-                Pump(150);
+                E2EPump.Pump(150);
                 view.FindControl<Button>("ShowInspectorButton")!.RaiseEvent(
                     new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
-                Pump(350);
+                E2EPump.Pump(350);
                 Check("quick content fits the compact inspector",
                     inspector.IsEffectivelyVisible && quickEditor.IsEffectivelyVisible &&
                     Within(quickEditor, window) && inspectorTabs.SelectedIndex == 1 &&
@@ -1250,7 +1248,7 @@ internal static class UiLayoutChecks
                 foreach (var element in new Element[] { firstQuick, boxBetween, groupedA, groupedB, secondQuick, thirdQuick })
                     d.Document.Elements.Add(element);
                 d.NotifyDocumentEdited();
-                Pump(300);
+                E2EPump.Pump(300);
                 inspectorTabs.SelectedIndex = 1;
                 if (!inspector.IsVisible)
                 {
@@ -1258,14 +1256,14 @@ internal static class UiLayoutChecks
                         new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
                 }
                 findBox.Text = "First";
-                Pump(300);
+                E2EPump.Pump(300);
                 Check("field navigation is enabled for selected content",
                     nextQuick.IsEnabled && previousQuick.IsEnabled &&
                     ReferenceEquals(d.SelectedElement, firstQuick));
                 string beforeQuickStep = d.SerializeDocument();
                 bool undoBeforeQuickStep = d.CanUndo;
                 nextQuick.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
-                Pump(350);
+                E2EPump.Pump(350);
                 var quickValue = view.InspectorPane.OutlinePane.FindControl<ContentControl>("QuickContentEditor")!;
                 var stepBox = quickValue.GetVisualDescendants().OfType<AutoCompleteBox>().FirstOrDefault();
                 var stepInner = stepBox?.GetVisualDescendants().OfType<TextBox>().FirstOrDefault();
@@ -1277,43 +1275,43 @@ internal static class UiLayoutChecks
                 Check("field navigation leaves document and undo alone",
                     d.SerializeDocument() == beforeQuickStep && d.CanUndo == undoBeforeQuickStep);
                 window.KeyTextInput("SKU9");
-                Pump(450);
+                E2EPump.Pump(450);
                 Check("typing after Next edits the selected field",
                     secondQuick.Data == "SKU9" && d.GeneratedZpl.Contains("^FDSKU9", StringComparison.Ordinal));
 
                 window.KeyPress(Key.Enter, RawInputModifiers.Control, PhysicalKey.Enter, "\r");
-                Pump(350);
+                E2EPump.Pump(350);
                 Check("Ctrl+Enter advances to the next editable field",
                     ReferenceEquals(d.SelectedElement, thirdQuick) &&
                     quickValue.GetVisualDescendants().OfType<AutoCompleteBox>()
                         .Any(box => box.IsKeyboardFocusWithin));
                 window.KeyPress(Key.Enter, RawInputModifiers.Control | RawInputModifiers.Shift,
                     PhysicalKey.Enter, "\r");
-                Pump(350);
+                E2EPump.Pump(350);
                 Check("Ctrl+Shift+Enter returns to the previous editable field",
                     ReferenceEquals(d.SelectedElement, secondQuick) &&
                     quickValue.GetVisualDescendants().OfType<AutoCompleteBox>()
                         .Any(box => box.IsKeyboardFocusWithin));
                 previousQuick.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
-                Pump(300);
+                E2EPump.Pump(300);
                 Check("Previous selects the earlier field", ReferenceEquals(d.SelectedElement, firstQuick));
                 previousQuick.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
-                Pump(300);
+                E2EPump.Pump(300);
                 Check("Previous wraps to the last editable field",
                     ReferenceEquals(d.SelectedElement, thirdQuick));
                 nextQuick.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
-                Pump(300);
+                E2EPump.Pump(300);
                 Check("Next wraps to the first editable field",
                     ReferenceEquals(d.SelectedElement, firstQuick));
 
                 window.Width = 700;
                 window.Height = 480;
-                Pump(150);
+                E2EPump.Pump(150);
                 view.FindControl<Button>("ShowInspectorButton")!.RaiseEvent(
                     new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
-                Pump(200);
+                E2EPump.Pump(200);
                 previousQuick.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
-                Pump(350);
+                E2EPump.Pump(350);
                 var outlineList = view.InspectorPane.OutlinePane.FindControl<ListBox>("ElementsList")!;
                 Check("compact navigation keeps the selected row visible",
                     inspector.IsEffectivelyVisible && Within(previousQuick, inspector) &&
@@ -1323,7 +1321,7 @@ internal static class UiLayoutChecks
                 using (var navigationFrame = window.CaptureRenderedFrame())
                     navigationFrame?.Save(Path.Combine(output, "compact-quick-navigation.png"), PngBitmapEncoderOptions.Default);
                 d.Selection.Clear();
-                Pump(150);
+                E2EPump.Pump(150);
                 Check("field navigation disables without a quick value",
                     !nextQuick.IsEnabled && !previousQuick.IsEnabled);
                 var shortcutEntries = new ShortcutsViewModel().Groups.SelectMany(g => g.Entries).ToArray();
@@ -1355,13 +1353,13 @@ internal static class UiLayoutChecks
                 d.Document.Elements.Add(badBarcode);
                 d.Document.Elements.Add(finePrint);
                 d.NotifyDocumentEdited();
-                Pump(400);
+                E2EPump.Pump(400);
                 var preflightBtn = view.FooterPane.FindControl<Button>("PreflightStatusButton")!;
                 view.InspectorPane.FindControl<Button>("HideInspectorButton")!.RaiseEvent(
                     new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
-                Pump(100);
+                E2EPump.Pump(100);
                 preflightBtn.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
-                Pump(200);
+                E2EPump.Pump(200);
                 Check("Preflight status button opens Preflight tab",
                     inspector.IsVisible && inspectorTabs.SelectedIndex == 3);
                 Check("Preflight counts barcode error and small-text info",
@@ -1374,7 +1372,7 @@ internal static class UiLayoutChecks
                 {
                     d.Selection.Clear();
                     barcodeRow.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
-                    Pump(150);
+                    E2EPump.Pump(150);
                     Check("clicking a Preflight finding selects the affected element",
                         d.SelectedElement == badBarcode);
                 }
@@ -1401,16 +1399,5 @@ internal static class UiLayoutChecks
         return point.X >= -1 && point.Y >= -1 &&
             point.X + child.Bounds.Width <= parent.Bounds.Width + 1 &&
             point.Y + child.Bounds.Height <= parent.Bounds.Height + 1;
-    }
-
-    private static void Pump(int milliseconds)
-    {
-        var timer = Stopwatch.StartNew();
-        while (timer.ElapsedMilliseconds < milliseconds)
-        {
-            Dispatcher.UIThread.RunJobs();
-            AvaloniaHeadlessPlatform.ForceRenderTimerTick();
-            Thread.Sleep(20);
-        }
     }
 }

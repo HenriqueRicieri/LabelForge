@@ -53,7 +53,7 @@ public sealed class AnthropicChatClient : IAiChatClient
 
         if (!response.IsSuccessStatusCode)
         {
-            string detail = ExtractErrorMessage(responseText);
+            string detail = ChatResponseErrors.ExtractErrorMessage(responseText);
             throw new InvalidOperationException(
                 $"Anthropic API returned HTTP {(int)response.StatusCode}: {detail}");
         }
@@ -288,23 +288,4 @@ public sealed class AnthropicChatClient : IAiChatClient
         }
     }
 
-    private static string ExtractErrorMessage(string responseText)
-    {
-        try
-        {
-            if (JsonNode.Parse(responseText) is JsonObject obj &&
-                obj["error"] is JsonObject err &&
-                err["message"]?.GetValue<string>() is { Length: > 0 } msg)
-            {
-                return msg;
-            }
-        }
-        catch (JsonException)
-        {
-        }
-
-        return string.IsNullOrWhiteSpace(responseText)
-            ? "Request failed."
-            : responseText.Length > 240 ? responseText[..240] : responseText;
-    }
 }

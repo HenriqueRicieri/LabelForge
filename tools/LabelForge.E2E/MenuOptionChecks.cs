@@ -1,9 +1,7 @@
-using System.Diagnostics;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.Interactivity;
-using Avalonia.Threading;
 using Avalonia.VisualTree;
 using LabelForge.App.Controls;
 using LabelForge.App.ViewModels;
@@ -25,7 +23,7 @@ internal static class MenuOptionChecks
         designer.SnapToGrid = true;
         designer.SnapToObjects = true;
         designer.AlignToLabel = false;
-        Pump(300);
+        E2EPump.Pump(300);
         string document = designer.SerializeDocument();
         bool undo = designer.CanUndo;
         foreach (var option in new[]
@@ -48,7 +46,7 @@ internal static class MenuOptionChecks
         Activate(alignEdit, () => editMenu.Open());
         check("Edit alignment preference writes back", designer.AlignToLabel && store.Load().AlignToLabel);
         arrange.Flyout!.ShowAt(arrange);
-        Pump(100);
+        E2EPump.Pump(100);
         check("Arrange reflects the Edit alignment preference", alignArrange.IsChecked);
         arrange.Flyout.Hide();
         Activate(alignArrange, () => arrange.Flyout.ShowAt(arrange));
@@ -62,14 +60,14 @@ internal static class MenuOptionChecks
         check("Quiet zones activation edits the label setting", !designer.CheckQuietZones && !designer.Document.CheckQuietZones);
         check("Quiet zones activation records undo", designer.CanUndo);
         designer.UndoCommand.Execute(null);
-        Pump(250);
+        E2EPump.Pump(250);
         check("Undo restores Quiet zones and the menu", designer.CheckQuietZones && quiet.IsChecked);
         designer.RedoCommand.Execute(null);
-        Pump(250);
+        E2EPump.Pump(250);
         check("Redo restores Quiet zones and the menu", !designer.CheckQuietZones && !quiet.IsChecked);
         check("Quiet zones leaves ZPL unchanged", designer.GeneratedZpl == zpl);
         designer.NewDocumentCommand.Execute(null);
-        Pump(150);
+        E2EPump.Pump(150);
 
         void Activate(MenuItem item, Action open)
         {
@@ -77,26 +75,15 @@ internal static class MenuOptionChecks
             void OnClick(object? sender, RoutedEventArgs e) => clicks++;
             item.Click += OnClick;
             open();
-            Pump(100);
+            E2EPump.Pump(100);
             item.Focus();
             window.KeyPress(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, "\r");
-            Pump(100);
+            E2EPump.Pump(100);
             item.Click -= OnClick;
             check($"{item.Name}: Enter activates the menu item", clicks == 1);
             viewMenu.Close();
             editMenu.Close();
             arrange.Flyout?.Hide();
-        }
-    }
-
-    private static void Pump(int milliseconds)
-    {
-        var timer = Stopwatch.StartNew();
-        while (timer.ElapsedMilliseconds < milliseconds)
-        {
-            Dispatcher.UIThread.RunJobs();
-            AvaloniaHeadlessPlatform.ForceRenderTimerTick();
-            Thread.Sleep(20);
         }
     }
 }

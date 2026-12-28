@@ -1,6 +1,5 @@
 using System.Diagnostics;
 using Avalonia.Headless;
-using Avalonia.Threading;
 using LabelForge.App.ViewModels;
 using LabelForge.App.Views;
 using LabelForge.Core.Io;
@@ -27,7 +26,7 @@ internal static class AuditChecks
             recentFilesPath: Path.Combine(dir, "recent.json"));
         var window = new MainWindow { DataContext = vm, Width = 1200, Height = 760 };
         window.Show();
-        Pump(400);
+        E2EPump.PumpFrequent(400);
         DesignerViewModel d = vm.Designer;
 
         PreviewHonoursTheLabelsOwnMarkers(d, check);
@@ -38,7 +37,7 @@ internal static class AuditChecks
 
         d.AcceptDiscard();
         window.Close();
-        Pump(200);
+        E2EPump.PumpFrequent(200);
         d.ShutDown();
     }
 
@@ -58,7 +57,7 @@ internal static class AuditChecks
         });
         document.SampleValues["EAN"] = "789123456789";
         d.LoadDocument(document, null);
-        Pump(800);
+        E2EPump.PumpFrequent(800);
 
         check("audit: the canvas substitutes the label's own markers",
             d.WorkspaceMessages.Any(m => m.Contains("digits", StringComparison.OrdinalIgnoreCase)), false);
@@ -80,11 +79,11 @@ internal static class AuditChecks
         }
 
         d.LoadDocument(document, null);
-        Pump(300);
+        E2EPump.PumpFrequent(300);
         d.Selection.SetMany(d.Document.Elements.ToList());
         Wait(d.CopyCommand.ExecuteAsync(null));
         Wait(d.PasteAt(d.Document.WidthDots - 50, 300));
-        Pump(300);
+        E2EPump.PumpFrequent(300);
 
         int[] pasted = [.. d.Document.Elements.Skip(3).Select(e => e.X).Order()];
         check("audit: paste near the edge keeps the copies' spacing",
@@ -103,16 +102,16 @@ internal static class AuditChecks
         document.Elements.Add(new TextElement { X = 10, Y = 10, Text = "one", FontHeightDots = 30 });
         document.Elements.Add(new TextElement { X = 10, Y = 60, Text = "two", FontHeightDots = 30, ZOrder = 1 });
         d.LoadDocument(document, null);
-        Pump(200);
+        E2EPump.PumpFrequent(200);
         d.Selection.SetMany(d.Document.Elements.ToList());
         d.GroupSelectionCommand.Execute(null);
-        Pump(100);
+        E2EPump.PumpFrequent(100);
 
         int told = 0;
         void Count(object? sender, EventArgs e) => told++;
         d.GroupSelectionCommand.CanExecuteChanged += Count;
         d.UngroupSelectionCommand.Execute(null);
-        Pump(100);
+        E2EPump.PumpFrequent(100);
         d.GroupSelectionCommand.CanExecuteChanged -= Count;
 
         check("audit: Ungroup tells Group it can run again", told > 0, true);
@@ -121,7 +120,7 @@ internal static class AuditChecks
         told = 0;
         d.UngroupSelectionCommand.CanExecuteChanged += Count;
         d.UndoCommand.Execute(null);
-        Pump(100);
+        E2EPump.PumpFrequent(100);
         d.UngroupSelectionCommand.CanExecuteChanged -= Count;
         check("audit: undoing an Ungroup tells Ungroup", told > 0, true);
     }
@@ -163,10 +162,10 @@ internal static class AuditChecks
         d.LoadDocument(document, null);
         Wait(d.SaveToAsync(path));
         d.LoadDocument(new LabelDocument { WidthMm = 50, HeightMm = 30, Dpmm = 8 }, null);
-        Pump(400);
+        E2EPump.PumpFrequent(400);
 
         d.OpenLabelFile(path);
-        Pump(800);
+        E2EPump.PumpFrequent(800);
         check("audit: the reopened label has a standing warning",
             string.IsNullOrEmpty(d.PlacementWarning), false);
         check("audit: the status line still says what was opened",
@@ -180,18 +179,7 @@ internal static class AuditChecks
         var timer = Stopwatch.StartNew();
         while (!task.IsCompleted && timer.ElapsedMilliseconds < 5000)
         {
-            Pump(20);
-        }
-    }
-
-    private static void Pump(int milliseconds)
-    {
-        var timer = Stopwatch.StartNew();
-        while (timer.ElapsedMilliseconds < milliseconds)
-        {
-            Dispatcher.UIThread.RunJobs();
-            AvaloniaHeadlessPlatform.ForceRenderTimerTick();
-            Thread.Sleep(10);
+            E2EPump.PumpFrequent(20);
         }
     }
 }

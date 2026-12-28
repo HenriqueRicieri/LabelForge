@@ -1,11 +1,9 @@
-using System.Diagnostics;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Styling;
 using SkiaSharp;
 using Avalonia.Media.Imaging;
-using Avalonia.Threading;
 using Avalonia.VisualTree;
 using LabelForge.App.Controls;
 using LabelForge.App.ViewModels;
@@ -34,25 +32,25 @@ internal static class CanvasPaintChecks
         }
         designer.LoadDocument(label, path: null);
         designer.Selection.Set(label.Elements[1]);
-        Pump(900);
+        E2EPump.Pump(900);
         string json = designer.SerializeDocument();
         string zpl = designer.GeneratedZpl;
         bool undo = designer.CanUndo;
         var underlay = designer.Underlay;
         check("Canvas performance starts disabled", !canvas.ShowCanvasPerformance && !menu.IsChecked);
         menu.IsChecked = true;
-        Pump(100);
+        E2EPump.Pump(100);
         check("View toggles canvas performance", canvas.ShowCanvasPerformance);
         void Paint()
         {
             canvas.InvalidateVisual();
-            Pump(20);
+            E2EPump.Pump(20);
         }
         for (int i = 0; i < 80; i++) Paint();
         foreach (double zoom in new[] { 0.05, 0.1, 0.25, 0.5, 1, 2, 8, 40 })
         {
             canvas.SetZoom(zoom);
-            Pump(60);
+            E2EPump.Pump(60);
             for (int i = 0; i < 5; i++) Paint();
             var times = new List<double>();
             var allocations = new List<long>();
@@ -78,11 +76,11 @@ internal static class CanvasPaintChecks
         check("Canvas measurements preserve ZPL and underlay", zpl == designer.GeneratedZpl && ReferenceEquals(underlay, designer.Underlay));
         canvas.ResetView();
         canvas.SetZoom(1);
-        Pump(100);
+        E2EPump.Pump(100);
         using (var frame = window.CaptureRenderedFrame())
             frame!.Save(Path.Combine(AppContext.BaseDirectory, "designer-canvas-performance.png"), PngBitmapEncoderOptions.Default);
         menu.IsChecked = false;
-        Pump(100);
+        E2EPump.Pump(100);
         long stopped = canvas.MeasuredPaintCount;
         Paint();
         check("Disabling canvas performance stops measurements", !canvas.ShowCanvasPerformance && canvas.MeasuredPaintCount == stopped);
@@ -99,7 +97,7 @@ internal static class CanvasPaintChecks
                     canvas.SetZoom(zoom);
                     var scroll = canvas.GetScrollInfo();
                     canvas.SetScrollOffsets(scroll.Horizontal.Offset + 13.25, scroll.Vertical.Offset + 17.75);
-                    Pump(60);
+                    E2EPump.Pump(60);
                     var reference = new DesignerCanvas
                     {
                         Document = label, Selection = canvas.Selection, Underlay = canvas.Underlay,
@@ -121,7 +119,7 @@ internal static class CanvasPaintChecks
         Application.Current.RequestedThemeVariant = originalTheme;
         designer.NewDocumentCommand.Execute(null);
         canvas.ResetView();
-        Pump(200);
+        E2EPump.Pump(200);
     }
 
     private static SKBitmap Capture(DesignerCanvas canvas)
@@ -140,16 +138,5 @@ internal static class CanvasPaintChecks
             for (int x = 0; x < (y < 26 ? actual.Width : 26); x++)
                 if (actual.GetPixel(x, y) != expected.GetPixel(x, y)) return false;
         return true;
-    }
-
-    private static void Pump(int milliseconds)
-    {
-        var timer = Stopwatch.StartNew();
-        while (timer.ElapsedMilliseconds < milliseconds)
-        {
-            Dispatcher.UIThread.RunJobs();
-            AvaloniaHeadlessPlatform.ForceRenderTimerTick();
-            Thread.Sleep(20);
-        }
     }
 }

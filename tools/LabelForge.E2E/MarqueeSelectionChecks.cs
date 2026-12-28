@@ -1,11 +1,9 @@
-using System.Diagnostics;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Media.Imaging;
-using Avalonia.Threading;
 using Avalonia.VisualTree;
 using LabelForge.App.Controls;
 using LabelForge.App.ViewModels;
@@ -44,7 +42,7 @@ internal static class MarqueeSelectionChecks
             {
                 Load();
                 designer.Selection.Set(designer.Document.Elements.Single(e => e.Name == "Outside"));
-                Pump(100);
+                E2EPump.PumpFrequent(100);
                 Drag(100, 100, 250, 250, modifier);
                 check($"{modifier} marquee adds to the existing selection", Names() == "Inside,Outside");
             }
@@ -60,7 +58,7 @@ internal static class MarqueeSelectionChecks
             designer.Document.Elements[0].IsLocked = true;
             designer.Document.Elements[1].IsVisible = false;
             designer.NotifyDocumentEdited();
-            Pump(300);
+            E2EPump.PumpFrequent(300);
             Drag(250, 100, 100, 250);
             check("Marquee can select locked fields and ignores hidden fields", Names() == "Inside");
 
@@ -68,7 +66,7 @@ internal static class MarqueeSelectionChecks
             canvas.SetZoom(0.75);
             var scroll = canvas.GetScrollInfo();
             canvas.SetScrollOffsets(scroll.Horizontal.Offset + 19.25, scroll.Vertical.Offset + 11.75);
-            Pump(150);
+            E2EPump.PumpFrequent(150);
             Drag(100, 100, 250, 250);
             check("Enclosure follows printer dots after zoom and pan", Names() == "Inside");
 
@@ -83,13 +81,13 @@ internal static class MarqueeSelectionChecks
             designer.Selection.Set(designer.Document.Elements.Single(e => e.Name == "Outside"));
             window.MouseDown(At(100, 100), MouseButton.Left);
             window.MouseMove(At(250, 250), RawInputModifiers.LeftMouseButton);
-            Pump(80);
+            E2EPump.PumpFrequent(80);
             var replacement = new LabelDocument { WidthMm = 75, HeightMm = 50, Dpmm = 8 };
             replacement.Elements.Add(new BoxElement { X = 120, Y = 120, WidthDots = 80, HeightDots = 40 });
             designer.LoadDocument(replacement, path: null);
-            Pump(300);
+            E2EPump.PumpFrequent(300);
             window.MouseUp(At(250, 250), MouseButton.Left);
-            Pump(180);
+            E2EPump.PumpFrequent(180);
             check("Replacing the document cancels the marquee without restoring old fields",
                 ReferenceEquals(designer.Document, replacement) && designer.Selection.Count == 0 && !designer.CanUndo);
 
@@ -101,28 +99,28 @@ internal static class MarqueeSelectionChecks
             designer.NewDocumentCommand.Execute(null);
             window.MouseMove(new Point(5, 5));
             canvas.ResetView();
-            Pump(150);
+            E2EPump.PumpFrequent(150);
         }
 
         void Cancel(bool loseCapture)
         {
             Load();
             designer.Selection.Set(designer.Document.Elements.Single(e => e.Name == "Outside"));
-            Pump(100);
+            E2EPump.PumpFrequent(100);
             IPointer? pointer = null;
             void RememberPointer(object? sender, PointerPressedEventArgs e) => pointer = e.Pointer;
             canvas.AddHandler(InputElement.PointerPressedEvent, RememberPointer, RoutingStrategies.Tunnel);
             window.MouseDown(At(100, 100), MouseButton.Left);
             canvas.RemoveHandler(InputElement.PointerPressedEvent, RememberPointer);
             window.MouseMove(At(250, 250), RawInputModifiers.LeftMouseButton);
-            Pump(80);
+            E2EPump.PumpFrequent(80);
             if (loseCapture) pointer?.Capture(null);
             else window.KeyPress(Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, null);
-            Pump(80);
+            E2EPump.PumpFrequent(80);
             string reason = loseCapture ? "Capture loss" : "Escape";
             check($"{reason} restores the selection before the marquee", Names() == "Outside");
             window.MouseUp(At(250, 250), MouseButton.Left);
-            Pump(180);
+            E2EPump.PumpFrequent(180);
             check($"{reason} prevents marquee release from selecting fields", Names() == "Outside" && !designer.CanUndo);
         }
 
@@ -138,7 +136,7 @@ internal static class MarqueeSelectionChecks
             window.MouseMove(new Point(5, 5));
             canvas.ResetView();
             canvas.SetZoom(1);
-            Pump(400);
+            E2EPump.PumpFrequent(400);
         }
 
         void Drag(double x1, double y1, double x2, double y2, RawInputModifiers modifiers = RawInputModifiers.None,
@@ -146,7 +144,7 @@ internal static class MarqueeSelectionChecks
         {
             window.MouseDown(At(x1, y1), MouseButton.Left, modifiers);
             window.MouseMove(At(x2, y2), RawInputModifiers.LeftMouseButton | modifiers);
-            Pump(80);
+            E2EPump.PumpFrequent(80);
             if (capture is not null)
             {
                 using var frame = window.CaptureRenderedFrame();
@@ -170,21 +168,10 @@ internal static class MarqueeSelectionChecks
                     crossing ? ink is > 30 and < 110 : ink > 120);
             }
             window.MouseUp(At(x2, y2), MouseButton.Left, modifiers);
-            Pump(180);
+            E2EPump.PumpFrequent(180);
         }
 
         Point At(double x, double y) => canvas.TranslatePoint(canvas.DotsToView(x, y), window)!.Value;
         string Names() => string.Join(",", designer.Selection.Items.Select(e => e.Name).Order());
-    }
-
-    private static void Pump(int milliseconds)
-    {
-        var timer = Stopwatch.StartNew();
-        while (timer.ElapsedMilliseconds < milliseconds)
-        {
-            Dispatcher.UIThread.RunJobs();
-            AvaloniaHeadlessPlatform.ForceRenderTimerTick();
-            Thread.Sleep(10);
-        }
     }
 }

@@ -1,9 +1,7 @@
-using System.Diagnostics;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Input;
-using Avalonia.Threading;
 using Avalonia.VisualTree;
 using LabelForge.App.Controls;
 using LabelForge.App.ViewModels;
@@ -38,11 +36,11 @@ internal static class TransformGestureChecks
                     Point menuAt = GuideRuler(vertical, 205);
                     window.MouseDown(menuAt, MouseButton.Right);
                     window.MouseUp(menuAt, MouseButton.Right);
-                    Pump(200);
+                    E2EPump.PumpFrequent(200);
                     Point itemAt = new(menuAt.X + 60, menuAt.Y + 21);
                     window.MouseDown(itemAt, MouseButton.Left);
                     window.MouseUp(itemAt, MouseButton.Left);
-                    Pump(100);
+                    E2EPump.PumpFrequent(100);
                     check("Ruler menu inserts guide at printer-dot position",
                         menuGuides.SequenceEqual(new[] { 200, 205 }));
                 }
@@ -220,7 +218,7 @@ internal static class TransformGestureChecks
             designer.Selection.Set(qr);
             canvas.ResetView();
             canvas.SetZoom(0.5);
-            Pump(300);
+            E2EPump.PumpFrequent(300);
             DotRect qrBefore = new ElementBoundsCalculator().GetBounds(qr);
             Point qrHandle = At(qrBefore.X + qrBefore.Width, qrBefore.Y + qrBefore.Height / 2.0);
             window.MouseDown(qrHandle, MouseButton.Left, RawInputModifiers.Control);
@@ -340,7 +338,7 @@ internal static class TransformGestureChecks
             designer.Selection.Set(text);
             canvas.ResetView();
             canvas.SetZoom(0.5);
-            Pump(300);
+            E2EPump.PumpFrequent(300);
             DotRect bounds = new ElementBoundsCalculator().GetBounds(text);
             string beforeRotation = designer.SerializeDocument();
             Point top = At(bounds.X + bounds.Width / 2.0, bounds.Y);
@@ -358,7 +356,7 @@ internal static class TransformGestureChecks
                 designer.SerializeDocument() == beforeRotation);
             text = designer.Document.Elements.OfType<TextElement>().Single();
             designer.Selection.Set(text);
-            Pump(250);
+            E2EPump.PumpFrequent(250);
             DotRect secondStart = new ElementBoundsCalculator().GetBounds(text);
             bool couldUndo = designer.CanUndo;
             Point secondTop = At(secondStart.X + secondStart.Width / 2.0, secondStart.Y);
@@ -381,11 +379,11 @@ internal static class TransformGestureChecks
             designer.LoadDocument(lineDocument, path: null);
             canvas.ResetView();
             canvas.SetZoom(0.5);
-            Pump(300);
+            E2EPump.PumpFrequent(300);
             designer.AddLineCommand.Execute(null);
             window.MouseDown(At(200, 240), MouseButton.Left);
             window.MouseUp(At(200, 240), MouseButton.Left);
-            Pump(700);
+            E2EPump.PumpFrequent(700);
             var line = designer.Document.Elements.OfType<LineElement>().Single();
             DotRect lineStart = new ElementBoundsCalculator().GetBounds(line);
             Point lineTop = At(lineStart.X + lineStart.Width / 2.0, lineStart.Y);
@@ -397,14 +395,14 @@ internal static class TransformGestureChecks
             window.MouseDown(lineHandle, MouseButton.Left);
             window.MouseMove(lineQuarter, RawInputModifiers.LeftMouseButton);
             window.MouseUp(lineQuarter, MouseButton.Left);
-            Pump(700);
+            E2EPump.PumpFrequent(700);
             DotRect lineBeforeDeselect = new ElementBoundsCalculator().GetBounds(line);
             string documentBeforeDeselect = designer.SerializeDocument();
             string zplBeforeDeselect = designer.GeneratedZpl;
             bool couldUndoBeforeDeselect = designer.CanUndo;
             window.MouseDown(At(500, 500), MouseButton.Left);
             window.MouseUp(At(500, 500), MouseButton.Left);
-            Pump(700);
+            E2EPump.PumpFrequent(700);
             check("Line rotation stays put after clicking empty canvas",
                 line.IsVertical && designer.Selection.Primary is null &&
                 new ElementBoundsCalculator().GetBounds(line) == lineBeforeDeselect &&
@@ -422,11 +420,11 @@ internal static class TransformGestureChecks
             designer.Selection.Set(styledText);
             canvas.ResetView();
             canvas.SetZoom(0.5);
-            Pump(700);
+            E2EPump.PumpFrequent(700);
             string styledBeforeDeselect = designer.SerializeDocument();
             window.MouseDown(At(500, 500), MouseButton.Left);
             window.MouseUp(At(500, 500), MouseButton.Left);
-            Pump(700);
+            E2EPump.PumpFrequent(700);
             check("Deselecting text preserves rotation anchor and font",
                 styledText.Orientation == Orientation.Rotated90 &&
                 styledText.Anchor == FieldAnchor.Baseline && styledText.Font == 'A' &&
@@ -435,7 +433,7 @@ internal static class TransformGestureChecks
             line = LoadLine();
             DotRect commandStart = new ElementBoundsCalculator().GetBounds(line);
             designer.Rotate90Command.Execute(null);
-            Pump(300);
+            E2EPump.PumpFrequent(300);
             check("Rotate 90 keeps a line's drawn center",
                 line.IsVertical && SameCenter(commandStart,
                     new ElementBoundsCalculator().GetBounds(line)));
@@ -444,7 +442,7 @@ internal static class TransformGestureChecks
             DotRect panelStart = new ElementBoundsCalculator().GetBounds(line);
             if (designer.SelectionProperties is LinePropertiesViewModel linePanel)
                 linePanel.SelectedOrientation = linePanel.Orientations[1];
-            Pump(300);
+            E2EPump.PumpFrequent(300);
             check("Panel rotation keeps a line's drawn center",
                 line.IsVertical && SameCenter(panelStart,
                     new ElementBoundsCalculator().GetBounds(line)));
@@ -453,7 +451,7 @@ internal static class TransformGestureChecks
             DotRect roundTripStart = new ElementBoundsCalculator().GetBounds(line);
             designer.Rotate90Command.Execute(null);
             designer.Rotate90Command.Execute(null);
-            Pump(300);
+            E2EPump.PumpFrequent(300);
             check("Two Rotate 90 commands return a line to its starting bounds",
                 !line.IsVertical &&
                 new ElementBoundsCalculator().GetBounds(line) == roundTripStart);
@@ -465,7 +463,7 @@ internal static class TransformGestureChecks
                 roundTripPanel.SelectedOrientation = roundTripPanel.Orientations[1];
                 roundTripPanel.SelectedOrientation = roundTripPanel.Orientations[0];
             }
-            Pump(300);
+            E2EPump.PumpFrequent(300);
             check("Two panel turns return a line to its starting bounds",
                 !line.IsVertical &&
                 new ElementBoundsCalculator().GetBounds(line) == roundTripStart);
@@ -479,11 +477,11 @@ internal static class TransformGestureChecks
             designer.Selection.Set(baselineText);
             canvas.ResetView();
             canvas.SetZoom(0.5);
-            Pump(300);
+            E2EPump.PumpFrequent(300);
             DotRect baselineStart = new ElementBoundsCalculator().GetBounds(baselineText);
             if (designer.SelectionProperties is TextPropertiesViewModel textPanel)
                 textPanel.SelectedOrientation = textPanel.Orientations[1];
-            Pump(300);
+            E2EPump.PumpFrequent(300);
             check("Panel rotation keeps a baseline text field centered",
                 baselineText.Orientation == Orientation.Rotated90 &&
                 SameCenter(baselineStart, new ElementBoundsCalculator().GetBounds(baselineText)));
@@ -493,14 +491,14 @@ internal static class TransformGestureChecks
             int anchoredY = baselineText.Y;
             if (designer.SelectionProperties is TextPropertiesViewModel anchorPanel)
                 anchorPanel.SelectedAnchor = anchorPanel.Anchors[0];
-            Pump(300);
+            E2EPump.PumpFrequent(300);
             check("Switching text anchor keeps its drawn bounds",
                 baselineText.Anchor == FieldAnchor.TopLeft &&
                 new ElementBoundsCalculator().GetBounds(baselineText) == anchorStart);
 
             if (designer.SelectionProperties is TextPropertiesViewModel returnPanel)
                 returnPanel.SelectedAnchor = returnPanel.Anchors[1];
-            Pump(300);
+            E2EPump.PumpFrequent(300);
             check("Switching text anchor back restores its position",
                 baselineText.Anchor == FieldAnchor.Baseline &&
                 baselineText.X == anchoredX && baselineText.Y == anchoredY &&
@@ -513,7 +511,7 @@ internal static class TransformGestureChecks
             designer.SnapToObjects = snapping.Item3;
             designer.NewDocumentCommand.Execute(null);
             canvas.ResetView();
-            Pump(150);
+            E2EPump.PumpFrequent(150);
         }
 
         IList<int> LoadGuide(bool vertical)
@@ -525,7 +523,7 @@ internal static class TransformGestureChecks
             designer.LoadDocument(document, path: null);
             canvas.ResetView();
             canvas.SetZoom(1);
-            Pump(100);
+            E2EPump.PumpFrequent(100);
             return guides;
         }
 
@@ -550,7 +548,7 @@ internal static class TransformGestureChecks
             designer.Selection.Set(text);
             canvas.ResetView();
             canvas.SetZoom(1);
-            Pump(300);
+            E2EPump.PumpFrequent(300);
             return text;
         }
 
@@ -559,7 +557,7 @@ internal static class TransformGestureChecks
             window.MouseDown(At(fromX, fromY), MouseButton.Left);
             window.MouseMove(At(toX, toY), RawInputModifiers.LeftMouseButton);
             window.MouseUp(At(toX, toY), MouseButton.Left);
-            Pump(100);
+            E2EPump.PumpFrequent(100);
         }
 
         BoxElement LoadBox()
@@ -572,7 +570,7 @@ internal static class TransformGestureChecks
             designer.Selection.Set(box);
             canvas.ResetView();
             canvas.SetZoom(0.5);
-            Pump(300);
+            E2EPump.PumpFrequent(300);
             return box;
         }
 
@@ -590,7 +588,7 @@ internal static class TransformGestureChecks
             designer.Selection.Set(line);
             canvas.ResetView();
             canvas.SetZoom(0.5);
-            Pump(300);
+            E2EPump.PumpFrequent(300);
             return line;
         }
     }
@@ -598,15 +596,4 @@ internal static class TransformGestureChecks
     private static bool SameCenter(DotRect a, DotRect b) =>
         Math.Abs(a.X + a.Width / 2.0 - b.X - b.Width / 2.0) <= 0.5 &&
         Math.Abs(a.Y + a.Height / 2.0 - b.Y - b.Height / 2.0) <= 0.5;
-
-    private static void Pump(int milliseconds)
-    {
-        var timer = Stopwatch.StartNew();
-        while (timer.ElapsedMilliseconds < milliseconds)
-        {
-            Dispatcher.UIThread.RunJobs();
-            AvaloniaHeadlessPlatform.ForceRenderTimerTick();
-            Thread.Sleep(10);
-        }
-    }
 }
