@@ -44,7 +44,11 @@ public static class PrintJob
 
     /// <param name="draftTestMark">When true, appends a small corner "TEST" stamp inside the
     /// printable area for this print job only, never mutating <paramref name="document"/>.</param>
-    public static PrintJobResult Build(LabelDocument document, DateTime now, bool draftTestMark)
+    public static PrintJobResult Build(LabelDocument document, DateTime now, bool draftTestMark) =>
+        Build(document, now, draftTestMark, new ZplGenerator());
+
+    internal static PrintJobResult Build(
+        LabelDocument document, DateTime now, bool draftTestMark, ZplGenerator generator)
     {
         ArgumentNullException.ThrowIfNull(document);
 
@@ -55,7 +59,6 @@ public static class PrintJob
             source.Elements.Add(CreateDraftTestStamp(source));
         }
 
-        var generator = new ZplGenerator();
         int columns = AcrossLayout.Columns(source);
         var context = new GenerationContext { Now = now, Columns = columns };
         string single = generator.Generate(source, context);

@@ -329,8 +329,17 @@ public static class CsvBatchEngine
         ArgumentNullException.ThrowIfNull(document);
         ArgumentNullException.ThrowIfNull(values);
 
-        LabelDocument clone = LabelDocumentJson.Deserialize(LabelDocumentJson.Serialize(document));
+        return Fill(Isolate(document), values);
+    }
 
+    /// <summary>A validated copy that shares nothing with the caller's document. The JSON
+    /// round trip encodes every image, so a batch does it once and copies rows from it.</summary>
+    private static LabelDocument Isolate(LabelDocument document) =>
+        LabelDocumentJson.Deserialize(LabelDocumentJson.Serialize(document));
+
+    /// <summary>Substitutes the markers in place and returns the same document.</summary>
+    private static LabelDocument Fill(LabelDocument clone, IReadOnlyDictionary<string, string> values)
+    {
         string Resolve(string text)
         {
             var sb = new StringBuilder(text.Length);
@@ -390,6 +399,12 @@ public static class CsvBatchEngine
         ArgumentNullException.ThrowIfNull(document);
         ArgumentNullException.ThrowIfNull(table);
 
+        return table.Rows.Count == 0 ? [] : ValidateRows(document, Isolate(document), table, checkOptions);
+    }
+
+    private static List<CsvRowResult> ValidateRows(
+        LabelDocument document, LabelDocument template, CsvTable table, LabelCheckOptions? checkOptions)
+    {
         IReadOnlyList<string> requiredVars = GetRequiredVariables(document);
         var results = new List<CsvRowResult>(table.Rows.Count);
         var headerSet = new HashSet<string>(table.Headers, StringComparer.OrdinalIgnoreCase);
@@ -397,7 +412,7 @@ public static class CsvBatchEngine
         foreach (CsvRecord row in table.Rows)
         {
             IReadOnlyList<string> errors = ValidateColumns(requiredVars, document.Markers, headerSet, row);
-            LabelDocument filled = FillDocument(document, row.Values);
+            LabelDocument filled = Fill(template.CopyForRow(), row.Values);
             IReadOnlyList<LabelFinding> findings = LabelChecks.Run(filled, checkOptions);
             results.Add(new CsvRowResult(row.RecordIndex, row.LineNumber, errors, findings));
         }
@@ -431,7 +446,8 @@ public static class CsvBatchEngine
                 []);
         }
 
-        IReadOnlyList<CsvRowResult> rowResults = ValidateAllRows(document, table, checkOptions);
+        LabelDocument template = Isolate(document);
+        IReadOnlyList<CsvRowResult> rowResults = ValidateRows(document, template, table, checkOptions);
         if (rowResults.Any(r => r.HasErrors))
         {
             return new CsvBatchResult(false, string.Empty, table.Rows.Count, 0, rowResults, []);
@@ -442,15 +458,18 @@ public static class CsvBatchEngine
         var warnings = new List<string>();
         int totalLabels = 0;
 
+        // Every row shares the template's image arrays, and nothing outside sees them.
+        var generator = new ZplGenerator { ReuseImageDigests = true };
+
         foreach (CsvRecord row in table.Rows)
         {
-            LabelDocument filled = FillDocument(document, row.Values);
+            LabelDocument filled = Fill(template.CopyForRow(), row.Values);
             if (copiesOverride is { } copies && copies > 0)
             {
                 filled.Print.Copies = copies;
             }
 
-            PrintJobResult job = PrintJob.Build(filled, timestamp);
+            PrintJobResult job = PrintJob.Build(filled, timestamp, draftTestMark: false, generator);
             if (sb.Length > 0 && sb[^1] != '\n')
             {
                 sb.Append('\n');

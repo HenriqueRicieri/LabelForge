@@ -210,6 +210,17 @@ public sealed class LabelDocument
         return copy;
     }
 
+    /// <summary>One CSV row's copy of a template the batch keeps to itself: its own print
+    /// settings and text-bearing elements, which are what a row changes. Images, variables,
+    /// samples and guides stay shared, so nothing given this copy may edit those.</summary>
+    internal LabelDocument CopyForRow()
+    {
+        var copy = (LabelDocument)MemberwiseClone();
+        copy._print = Print?.Copy()!;
+        copy._elements = _elements.Select(e => e is ImageElement ? e : e.CopyForRender()).ToList();
+        return copy;
+    }
+
     /// <summary>Owns its collections but shares elements, variable definitions and print settings.</summary>
     public LabelDocument ShallowCopy()
     {

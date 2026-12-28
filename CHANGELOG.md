@@ -68,6 +68,8 @@ User-visible changes on `main` since `v0.3.0`, updated through 2026-12-27.
   instead of being dropped. Startup migrates printer profiles, print
   history, captured virtual printer jobs, stored secrets and logs as well,
   and reports legacy files it could not move.
+- CSV batches with images are much faster and use far less memory. The
+  generated ZPL is unchanged.
 - Recovery remembers which local inputs to protect after a restart and
   keeps the previous snapshot until the new session saves its own.
 - `--migrate-user-data` returns exit code 1 when known settings or
