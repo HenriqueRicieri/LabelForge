@@ -33,6 +33,14 @@ public sealed class ZplGenerator : IElementVisitor
     /// <summary>Rasterized images keyed by everything that decides their bits, so a
     /// stamp placed twice is converted once and recognized as the same graphic.</summary>
     private readonly Dictionary<string, SharedGraphic> _graphics = new(StringComparer.Ordinal);
+
+    /// <summary>Digest of each image array, which planning and emitting both ask for.</summary>
+    private readonly Dictionary<byte[], string> _imageDigests = [];
+
+    /// <summary>Keeps the digests from one label to the next. Only for a caller that owns
+    /// the image arrays: one edited in place would go on printing its old bits.</summary>
+    internal bool ReuseImageDigests { get; init; }
+
     private int _offsetX;
     private int _offsetY;
 
@@ -124,6 +132,11 @@ public sealed class ZplGenerator : IElementVisitor
         _warnings.Clear();
         _seenWarnings.Clear();
         _graphics.Clear();
+        if (!ReuseImageDigests)
+        {
+            _imageDigests.Clear();
+        }
+
         _offsetX = viewport is { } area ? -area.X : offsetDots;
         _offsetY = viewport is { } region ? -region.Y : offsetDots;
         _document = document;
@@ -397,7 +410,7 @@ public sealed class ZplGenerator : IElementVisitor
     /// deterministic, so equal source bytes at equal size and dithering give equal bits
     /// and the images can share one download without converting either twice.
     /// Null when there is nothing to draw.</summary>
-    private static string? GraphicKey(ImageElement image)
+    private string? GraphicKey(ImageElement image)
     {
         if (image.ImageData.Length == 0 || image.WidthDots <= 0 || image.HeightDots <= 0)
         {
@@ -406,7 +419,12 @@ public sealed class ZplGenerator : IElementVisitor
 
         // Threshold and inversion change the bits as surely as the mode does, so two
         // placements differing only there must not share one download.
-        string digest = Convert.ToHexString(SHA256.HashData(image.ImageData));
+        if (!_imageDigests.TryGetValue(image.ImageData, out string? digest))
+        {
+            digest = Convert.ToHexString(SHA256.HashData(image.ImageData));
+            _imageDigests.Add(image.ImageData, digest);
+        }
+
         return $"{digest}:{image.WidthDots}x{image.HeightDots}:{image.Dithering}"
             + $":{image.Threshold ?? Imaging.ImageDitherer.DefaultThreshold}:{image.Invert}";
     }
@@ -646,14 +664,63 @@ public sealed class ZplGenerator : IElementVisitor
              + Field(element.Data, element.FieldHexIndicator));
     }
 
+    /// <summary>Encoded graphic commands, shared by every generator. A CSV batch emits
+    /// the same logo once per row, and dithering it is most of what the batch costs.
+    /// Cleared when full: a session only works with a handful of images.</summary>
+    private static readonly Dictionary<string, string> EncodedGraphics = new(StringComparer.Ordinal);
+    private static readonly Lock EncodedGraphicsLock = new();
+    private const int MaxEncodedChars = 16 * 1024 * 1024;
+    private static int _encodedChars;
+
+    private static string? Encoded(string? key, ImageElement element, Func<bool[], string> encode)
+    {
+        if (key is not null)
+        {
+            lock (EncodedGraphicsLock)
+            {
+                if (EncodedGraphics.TryGetValue(key, out string? cached))
+                {
+                    return cached;
+                }
+            }
+        }
+
+        if (Rasterize(element) is not { } bits)
+        {
+            return null;
+        }
+
+        string command = encode(bits);
+        if (key is not null && key.Length + command.Length is int size and <= MaxEncodedChars)
+        {
+            lock (EncodedGraphicsLock)
+            {
+                if (_encodedChars + size > MaxEncodedChars)
+                {
+                    EncodedGraphics.Clear();
+                    _encodedChars = 0;
+                }
+
+                if (EncodedGraphics.TryAdd(key, command))
+                {
+                    _encodedChars += size;
+                }
+            }
+        }
+
+        return command;
+    }
+
     public void Visit(ImageElement element)
     {
-        if (GraphicKey(element) is { } key &&
+        string? key = GraphicKey(element);
+        if (key is not null &&
             _graphics.TryGetValue(key, out SharedGraphic? shared))
         {
             if (!shared.Downloaded)
             {
-                if (Rasterize(element) is not { } bits)
+                if (Encoded($"{key}:DG:{shared.Name}", element, bits => Imaging.ZplImageEncoder.EncodeDownload(
+                        shared.Name, bits, element.WidthDots, element.HeightDots)) is not { } download)
                 {
                     // Undecodable: drop the plan so the other placements take the
                     // inline path and degrade the same way a lone image would.
@@ -663,10 +730,7 @@ public sealed class ZplGenerator : IElementVisitor
 
                 if (_context.IncludeGraphicDownloads)
                 {
-                    _downloads
-                        .Append(Imaging.ZplImageEncoder.EncodeDownload(
-                            shared.Name, bits, element.WidthDots, element.HeightDots))
-                        .Append('\n');
+                    _downloads.Append(download).Append('\n');
                 }
 
                 if (shared.TooLargeInline)
@@ -691,10 +755,10 @@ public sealed class ZplGenerator : IElementVisitor
 
         // Undecodable or empty image data degrades to an omitted field, mirroring
         // the renderer's never-throw rule; the designer still shows the placeholder.
-        if (Rasterize(element) is { } black)
+        if (Encoded(key, element, bits => Imaging.ZplImageEncoder.EncodeGfa(
+                bits, element.WidthDots, element.HeightDots)) is { } field)
         {
-            Line(Fo(element) + Imaging.ZplImageEncoder.EncodeGfa(
-                black, element.WidthDots, element.HeightDots));
+            Line(Fo(element) + field);
         }
     }
 
