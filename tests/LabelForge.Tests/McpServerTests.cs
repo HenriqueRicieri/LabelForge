@@ -5,6 +5,7 @@ using LabelForge.Ai;
 using LabelForge.Core.Checks;
 using LabelForge.Core.Io;
 using LabelForge.Core.Model;
+using LabelForge.Core.Rendering;
 using LabelForge.Core.Zpl;
 using LabelForge.Mcp;
 using SkiaSharp;
@@ -203,6 +204,46 @@ public sealed class McpServerTests : IDisposable
         Assert.True(File.Exists(Path.ChangeExtension(outPath, ".zpl")));
         Assert.True(File.Exists(Path.ChangeExtension(outPath, ".png")));
         Assert.True(File.Exists(Path.ChangeExtension(outPath, ".pdf")));
+    }
+
+    [Fact]
+    public void SaveLabel_LeavesExistingFilesUntouchedWhenCompanionRenderFails()
+    {
+        var context = new AiToolContext(new EmptyPngRenderer(), allowedRoots: [_rootDir]);
+        var doc = new LabelDocument { WidthMm = 100, HeightMm = 50, Dpmm = 8 };
+        string outPath = Path.Combine(_rootDir, "failed.lfl");
+        string zplPath = Path.ChangeExtension(outPath, ".zpl");
+        string pngPath = Path.ChangeExtension(outPath, ".png");
+        string pdfPath = Path.ChangeExtension(outPath, ".pdf");
+
+        AiToolResult saved = AiToolRegistry.Find(AiToolRegistry.CreateDefaultTools(), "save_label")!.Execute(
+            new JsonObject
+            {
+                ["label"] = LabelDocumentJson.Serialize(doc),
+                ["path"] = outPath,
+                ["exportZpl"] = true,
+                ["exportPng"] = true,
+                ["exportPdf"] = true,
+            },
+            context);
+
+        Assert.True(saved.IsError, saved.ToJsonString());
+        Assert.False(File.Exists(outPath));
+        Assert.False(File.Exists(zplPath));
+        Assert.False(File.Exists(pngPath));
+        Assert.False(File.Exists(pdfPath));
+    }
+
+    private sealed class EmptyPngRenderer : IZplRenderer
+    {
+        public RenderResult Render(
+            string zpl,
+            double widthMm,
+            double heightMm,
+            int dpmm,
+            int labelIndex = 0,
+            RenderOutput output = RenderOutput.Png) =>
+            new([], 0, 0, [], [], 1);
     }
 
     [Fact]
