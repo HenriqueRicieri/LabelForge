@@ -78,6 +78,14 @@ public static class LabelDocumentJson
                 $"The file uses schema version {envelope.SchemaVersion}; this build supports up to {CurrentSchemaVersion}.");
         }
 
+        if (envelope.SchemaVersion < 1)
+        {
+            throw new JsonException(
+                $"The file uses schema version {envelope.SchemaVersion}; this build supports versions 1 to {CurrentSchemaVersion}.");
+        }
+
+        ValidateDocument(envelope.Document);
+
         // 0.10.0 could retain the unused Interleaved 2 of 5 flag after switching
         // symbologies. Development builds used the same v1 bytes for an intentional
         // ^BC request. Only a human can tell which job the label should produce.
@@ -87,6 +95,70 @@ public static class LabelDocumentJson
         }
 
         return envelope.Document;
+    }
+
+    internal static void ValidateDocument(LabelDocument document)
+    {
+        if (!double.IsFinite(document.WidthMm) || document.WidthMm <= 0)
+        {
+            throw new JsonException($"Label width must be a positive finite number, not {document.WidthMm}.");
+        }
+
+        if (!double.IsFinite(document.HeightMm) || document.HeightMm <= 0)
+        {
+            throw new JsonException($"Label height must be a positive finite number, not {document.HeightMm}.");
+        }
+
+        if (document.Dpmm <= 0)
+        {
+            throw new JsonException($"Print density must be a positive integer, not {document.Dpmm}.");
+        }
+
+        var ids = new HashSet<Guid>();
+        foreach (Element element in document.Elements)
+        {
+            if (element.Id == Guid.Empty)
+            {
+                throw new JsonException("Every element must have a non-empty Id.");
+            }
+
+            if (!ids.Add(element.Id))
+            {
+                throw new JsonException($"Duplicate element Id '{element.Id}'.");
+            }
+
+            ValidateElement(element);
+        }
+    }
+
+    private static void ValidateElement(Element element)
+    {
+        switch (element)
+        {
+            case TextElement text when !ZplFont.IsSupported(text.Font):
+                throw new JsonException($"Text font '{text.Font}' is not supported.");
+            case BarcodeElement barcode when !double.IsFinite(barcode.WideBarRatio) || barcode.WideBarRatio <= 0:
+                throw new JsonException($"Barcode wide bar ratio must be positive, not {barcode.WideBarRatio}.");
+            case QrCodeElement qr when qr.Magnification < 1:
+                throw new JsonException($"QR magnification must be positive, not {qr.Magnification}.");
+            case DataMatrixElement matrix when matrix.ModuleSizeDots is < 1 or > 20:
+                throw new JsonException(
+                    $"Data Matrix module size must be between 1 and 20 dots, not {matrix.ModuleSizeDots}.");
+            case Pdf417Element pdf when pdf.ModuleWidthDots is < 1 or > 10:
+                throw new JsonException(
+                    $"PDF417 module width must be between 1 and 10 dots, not {pdf.ModuleWidthDots}.");
+            case Pdf417Element pdf when pdf.SecurityLevel is < 0 or > 8:
+                throw new JsonException(
+                    $"PDF417 security level must be between 0 and 8, not {pdf.SecurityLevel}.");
+            case Pdf417Element pdf when pdf.DataColumns is < 0 or > Pdf417Metrics.MaxColumns:
+                throw new JsonException(
+                    $"PDF417 data columns must be between 1 and {Pdf417Metrics.MaxColumns}, or 0 for automatic, not {pdf.DataColumns}.");
+            case ImageElement image when image.Threshold is < 1 or > 254:
+                throw new JsonException($"Image threshold must be between 1 and 254, not {image.Threshold}.");
+            case BoxElement box when box.CornerRoundness is < 0 or > 8:
+                throw new JsonException(
+                    $"Box corner roundness must be between 0 and 8, not {box.CornerRoundness}.");
+        }
     }
 
     internal static bool RequestsCode128Digit(Element? e) =>

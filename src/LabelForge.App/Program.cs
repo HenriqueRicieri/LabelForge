@@ -1,5 +1,6 @@
 ﻿using Avalonia;
 using System;
+using System.IO;
 using LabelForge.App.Services;
 using Velopack;
 using LabelForge.Core.Io;
@@ -17,6 +18,7 @@ sealed class Program
     {
         if (BatchCli.IsCliInvocation(args))
         {
+            MigrateUserData();
             var logStore = new PrintLogStore();
             bool keepZpl = new Core.Settings.UserSettingsStore().Load().KeepPrintLogZpl;
             PrintIntent Begin(string path, string printer, int copies, byte[] job)
@@ -45,6 +47,7 @@ sealed class Program
             Environment.ExitCode = errors.Count == 0 ? 0 : 1;
             return;
         }
+
         // Velopack installer hooks (install/update/uninstall) must run first;
         // on a normal launch none of these fire. Updates themselves are checked on
         // request from Help > Check for Updates (Services/AppUpdates), never at startup.
@@ -72,9 +75,28 @@ sealed class Program
 
         velopack.Run();
 
-        UserDataPaths.MigrateLegacy();
+        MigrateUserData();
         RegisterCrashHandlers();
         BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);
+    }
+
+    private static void MigrateUserData()
+    {
+        var errors = UserDataPaths.MigrateLegacy();
+        if (errors.Count == 0)
+        {
+            return;
+        }
+
+        foreach (string error in errors)
+        {
+            Console.Error.WriteLine(error);
+        }
+
+        CrashLogStore.Default.WriteException(
+            "UserDataMigration",
+            new IOException(string.Join(Environment.NewLine, errors)),
+            AppVersion.Display);
     }
 
     private static void RegisterCrashHandlers()

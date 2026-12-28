@@ -153,6 +153,20 @@ public static class DocumentOps
                 _ => $"Unsupported operation '{verb}'.",
             };
 
+            // A value the loader rejects must not enter the document: undo, batch
+            // and later edits all clone it through the loader.
+            if (err is null && errors.Count == 0)
+            {
+                try
+                {
+                    LabelDocumentJson.ValidateDocument(working);
+                }
+                catch (JsonException ex)
+                {
+                    err = ex.Message;
+                }
+            }
+
             if (err is not null)
             {
                 errors.Add(new DocumentOpError(i, verb, err));

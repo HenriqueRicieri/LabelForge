@@ -423,17 +423,15 @@ internal sealed class CreateLabelTool : IAiTool
             }
 
             IReadOnlyList<Guid> createdIds = [];
-            if (ops.Count > 0)
+            // Runs with no ops too: Apply loads the document, which rejects bad dimensions.
+            DocumentOpsResult res = DocumentOps.Apply(doc, ops);
+            if (!res.Success)
             {
-                DocumentOpsResult res = DocumentOps.Apply(doc, ops);
-                if (!res.Success)
-                {
-                    return BuildOpErrorResult(res.Errors);
-                }
-
-                doc = res.Document;
-                createdIds = res.CreatedElementIds;
+                return BuildOpErrorResult(res.Errors);
             }
+
+            doc = res.Document;
+            createdIds = res.CreatedElementIds;
 
             bool outlines = JsonArgHelpers.GetBool(arguments, "elementOutlines");
             return AiEvidenceBuilder.BuildLabelEvidence(doc, context, includeLabelJson: true, elementOutlines: outlines, createdIds: createdIds);

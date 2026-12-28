@@ -1,3 +1,4 @@
+using System.Text.Json;
 using LabelForge.Core.Io;
 using LabelForge.Core.Model;
 
@@ -108,5 +109,120 @@ public sealed class LabelDocumentJsonTests
             .Replace("\"SchemaVersion\": 1", "\"SchemaVersion\": 999");
 
         Assert.ThrowsAny<System.Text.Json.JsonException>(() => LabelDocumentJson.Deserialize(json));
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(-1)]
+    public void Deserialize_RejectsNonPositiveSchemaVersions(int version)
+    {
+        string json = LabelDocumentJson.Serialize(new LabelDocument())
+            .Replace("\"SchemaVersion\": 1", $"\"SchemaVersion\": {version}");
+
+        Assert.ThrowsAny<JsonException>(() => LabelDocumentJson.Deserialize(json));
+    }
+
+    [Fact]
+    public void Deserialize_RejectsMissingSchemaVersion()
+    {
+        const string json = """
+            {"Document":{"WidthMm":100,"HeightMm":60,"Dpmm":8,"Elements":[]}}
+            """;
+
+        Assert.ThrowsAny<JsonException>(() => LabelDocumentJson.Deserialize(json));
+    }
+
+    [Theory]
+    [InlineData("0", "60", "8")]
+    [InlineData("-10", "60", "8")]
+    [InlineData("100", "0", "8")]
+    [InlineData("100", "-5", "8")]
+    [InlineData("100", "60", "0")]
+    [InlineData("100", "60", "-1")]
+    public void Deserialize_RejectsInvalidDimensions(string width, string height, string dpmm)
+    {
+        string json = $$$"""
+            {"SchemaVersion":1,"Document":{"WidthMm":{{{width}}},"HeightMm":{{{height}}},"Dpmm":{{{dpmm}}},"Elements":[]}}
+            """;
+
+        Assert.ThrowsAny<JsonException>(() => LabelDocumentJson.Deserialize(json));
+    }
+
+    [Fact]
+    public void Deserialize_RejectsNonFiniteDimensions()
+    {
+        const string json = """
+            {"SchemaVersion":1,"Document":{"WidthMm":1e400,"HeightMm":60,"Dpmm":8,"Elements":[]}}
+            """;
+
+        Assert.ThrowsAny<JsonException>(() => LabelDocumentJson.Deserialize(json));
+    }
+
+    [Fact]
+    public void Deserialize_RejectsDuplicateElementIds()
+    {
+        const string json = """
+            {"SchemaVersion":1,"Document":{"WidthMm":100,"HeightMm":60,"Dpmm":8,"Elements":[
+              {"$type":"text","Id":"00000000-0000-0000-0000-000000000001","Text":"A"},
+              {"$type":"text","Id":"00000000-0000-0000-0000-000000000001","Text":"B"}
+            ]}}
+            """;
+
+        Assert.ThrowsAny<JsonException>(() => LabelDocumentJson.Deserialize(json));
+    }
+
+    [Fact]
+    public void Deserialize_RejectsEmptyElementId()
+    {
+        const string json = """
+            {"SchemaVersion":1,"Document":{"WidthMm":100,"HeightMm":60,"Dpmm":8,"Elements":[
+              {"$type":"text","Id":"00000000-0000-0000-0000-000000000000","Text":"A"}
+            ]}}
+            """;
+
+        Assert.ThrowsAny<JsonException>(() => LabelDocumentJson.Deserialize(json));
+    }
+
+    [Theory]
+    [InlineData("""{"$type":"text","Font":"Z"}""")]
+    [InlineData("""{"$type":"barcode","WideBarRatio":0}""")]
+    [InlineData("""{"$type":"barcode","WideBarRatio":-1}""")]
+    [InlineData("""{"$type":"qr","Magnification":0}""")]
+    [InlineData("""{"$type":"datamatrix","ModuleSizeDots":0}""")]
+    [InlineData("""{"$type":"pdf417","ModuleWidthDots":11}""")]
+    [InlineData("""{"$type":"pdf417","SecurityLevel":9}""")]
+    [InlineData("""{"$type":"pdf417","DataColumns":31}""")]
+    [InlineData("""{"$type":"image","Threshold":0}""")]
+    [InlineData("""{"$type":"image","Threshold":255}""")]
+    [InlineData("""{"$type":"box","CornerRoundness":9}""")]
+    public void Deserialize_RejectsOutOfRangeFieldValues(string element)
+    {
+        string json = $$$"""
+            {"SchemaVersion":1,"Document":{"WidthMm":100,"HeightMm":60,"Dpmm":8,"Elements":[{{{element}}}]}}
+            """;
+
+        Assert.ThrowsAny<JsonException>(() => LabelDocumentJson.Deserialize(json));
+    }
+
+    [Fact]
+    public void Deserialize_StillAcceptsValuesTheAppCanSaveFromImportedLabels()
+    {
+        // Imported ZPL can carry values outside the property panel's limits; saving and
+        // reopening that label must keep working rather than reject the project.
+        const string json = """
+            {"SchemaVersion":1,"Document":{"WidthMm":100,"HeightMm":60,"Dpmm":8,
+              "Print":{"Copies":1,"DarknessDelta":40,"SpeedIps":20,"LabelTopDots":-150},
+              "Elements":[
+                {"$type":"barcode","WideBarRatio":4.0,"ModuleWidthDots":12,"Data":"123"},
+                {"$type":"text","Font":"0","FontHeightDots":0,"Text":"x"}
+              ]}}
+            """;
+
+        LabelDocument document = LabelDocumentJson.Deserialize(json);
+
+        Assert.Equal(4.0, ((BarcodeElement)document.Elements[0]).WideBarRatio);
+        Assert.Equal(12, ((BarcodeElement)document.Elements[0]).ModuleWidthDots);
+        Assert.Equal(0, ((TextElement)document.Elements[1]).FontHeightDots);
+        Assert.Equal(40, document.Print.DarknessDelta);
     }
 }

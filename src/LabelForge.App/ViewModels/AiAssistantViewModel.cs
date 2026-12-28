@@ -544,7 +544,10 @@ public sealed partial class AiAssistantViewModel : ViewModelBase, IDisposable
             AiAssistantCustomEndpoint = string.IsNullOrWhiteSpace(CustomEndpoint) ? null : CustomEndpoint.Trim(),
             AiAssistantIncludeSampleValues = IncludeSampleValues,
         };
-        _saveSettings(updated);
+        if (_saveSettings(updated) is { } error)
+        {
+            _notify(Localizer.F("Status.CouldNotSaveSettings", error));
+        }
     }
 
     private static string BuildTurnMeta(AssistantTurnResult result)

@@ -187,6 +187,29 @@ internal static class UpdateChecks
         window.Close();
         E2EPump.Pump(200);
 
+        string blockedSettings = Path.Combine(dir, "blocked-settings.json");
+        Directory.CreateDirectory(blockedSettings);
+        var silentSource = new FakeUpdates { IsInstalled = true };
+        var silentShell = new MainViewModel(
+            new LabelForge.Core.Media.UserMediaStore(Path.Combine(dir, "media.json")),
+            new LabelForge.Core.Fields.FieldCatalogStore(Path.Combine(dir, "fields.json")),
+            new RecoveryStore(Path.Combine(dir, "silent-recovery"), "silent"),
+            () => new LabelForge.Core.Rendering.BinaryKitsRenderer(),
+            new LabelForge.Core.Settings.UserSettingsStore(blockedSettings),
+            recentFilesPath: Path.Combine(dir, "recent.json"), updates: silentSource, crashLogs: crashLogs,
+            userPrinterStore: new LabelForge.Core.Printers.UserPrinterStore(Path.Combine(dir, "printers.json")),
+            virtualPrinterStore: new LabelForge.Core.Printing.VirtualPrinterStore(Path.Combine(dir, "virtual-printer")),
+            printLogStore: new LabelForge.Core.Printing.PrintLogStore(Path.Combine(dir, "history.jsonl")),
+            aiSecretStore: new LabelForge.Core.Settings.InMemoryAiSecretStore());
+        silentShell.Designer.StatusText = string.Empty;
+        silentShell.Designer.CheckForUpdatesSilentlyAsync(new DateTimeOffset(2026, 12, 3, 12, 0, 0, TimeSpan.Zero))
+            .GetAwaiter().GetResult();
+        string settingsError = LabelForge.App.Localization.Localizer.T("Status.CouldNotSaveSettings");
+        string settingsErrorPrefix = settingsError.Split("{0}")[0].TrimEnd(':', ' ');
+        check("updates: a failed silent check settings save is reported",
+            silentShell.Designer.StatusText.StartsWith(settingsErrorPrefix, StringComparison.Ordinal), true);
+        silentShell.Designer.ShutDown();
+
         CheckRestart("viewer-before", duringDownload: false, fail: false);
         CheckRestart("viewer-during", duringDownload: true, fail: false);
         CheckRestart("restart-failure", duringDownload: false, fail: true);
