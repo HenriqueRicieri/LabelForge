@@ -68,7 +68,6 @@ public static class PhotoLabelComparison
     public const long MaxDecodedPixels = 64_000_000L;
 
     private const byte InkThreshold = 128;
-    private const int MaxBarcodeScanLongSide = 1600;
 
     private static readonly BarcodeFormat[] SupportedPhotoFormats =
     [
@@ -845,21 +844,10 @@ public static class PhotoLabelComparison
         }
         else
         {
-            int longSide = Math.Max(deskewedPhoto.Width, deskewedPhoto.Height);
-            if (longSide > MaxBarcodeScanLongSide)
-            {
-                double scale = MaxBarcodeScanLongSide / (double)longSide;
-                scanWidth = Math.Max(1, (int)Math.Round(deskewedPhoto.Width * scale));
-                scanHeight = Math.Max(1, (int)Math.Round(deskewedPhoto.Height * scale));
-                using SKBitmap downscaled = ScaleToTarget(deskewedPhoto, scanWidth, scanHeight);
-                scanGray = ExtractLuma(downscaled);
-            }
-            else
-            {
-                scanWidth = deskewedPhoto.Width;
-                scanHeight = deskewedPhoto.Height;
-                scanGray = ExtractLuma(deskewedPhoto);
-            }
+            // Full resolution: downscaling erases the narrow bars of dense 1D codes.
+            scanWidth = deskewedPhoto.Width;
+            scanHeight = deskewedPhoto.Height;
+            scanGray = ExtractLuma(deskewedPhoto);
         }
 
         TryDecodeAll(

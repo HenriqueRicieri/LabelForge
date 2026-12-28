@@ -260,6 +260,43 @@ public sealed class PhotoLabelComparisonTests : IDisposable
         Assert.True(result.IntersectionOverUnion > 0.95);
     }
 
+    [Fact]
+    public void Compare_WidePhotoWithDenseBarcodes_DecodesAllAtFullResolution()
+    {
+        string[] payloads = ["PALLET-0001", "PALLET-0002", "PALLET-0003", "PALLET-0004"];
+        using var photo = new SKBitmap(4800, 320);
+        using (var canvas = new SKCanvas(photo))
+        {
+            canvas.Clear(SKColors.White);
+            using var ink = new SKPaint { Color = SKColors.Black, IsAntialias = false };
+            for (int i = 0; i < payloads.Length; i++)
+            {
+                var bars = new ZXing.OneD.Code128Writer().encode(payloads[i], ZXing.BarcodeFormat.CODE_128, 0, 1);
+                for (int x = 0; x < bars.Width; x++)
+                {
+                    if (bars[x, 0])
+                    {
+                        canvas.DrawRect(100 + (i * 1200) + (x * 2), 60, 2, 200, ink);
+                    }
+                }
+            }
+        }
+
+        using var label = new SKBitmap(800, 400);
+        label.Erase(SKColors.White);
+
+        PhotoComparisonResult result = PhotoLabelComparison.Compare(
+            label.Encode(SKEncodedImageFormat.Png, 100).ToArray(),
+            8,
+            photo.Encode(SKEncodedImageFormat.Png, 100).ToArray(),
+            new PhotoCompareOptions(AutoDeskew: false));
+
+        foreach (string payload in payloads)
+        {
+            Assert.Contains(result.PhotoBarcodes, b => b.Payload == payload);
+        }
+    }
+
     private static bool PixelsEqual(byte[] pngA, byte[] pngB)
     {
         using SKBitmap? a = SKBitmap.Decode(pngA);
