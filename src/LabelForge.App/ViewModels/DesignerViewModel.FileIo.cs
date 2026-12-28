@@ -729,7 +729,10 @@ public partial class DesignerViewModel
         }
 
         _settings = _settings with { LastUpdateCheckUtc = now };
-        _settingsStore.Save(_settings);
+        if (_settingsStore.Save(_settings) is { } error)
+        {
+            Notify(Localizer.F("Status.CouldNotSaveSettings", error));
+        }
 
         try
         {

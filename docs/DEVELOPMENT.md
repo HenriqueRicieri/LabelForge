@@ -168,8 +168,9 @@ when behavior changes. Status must distinguish inspected CI evidence from local 
 
 User data lives in `%LocalAppData%/LabelForge.UserData`, outside the Velopack
 installation directory `%LocalAppData%/LabelForge`. Normal startup migrates known
-legacy JSON files and abandoned recovery snapshots without replacing newer data.
-Live recovery sessions are left alone; close all instances before upgrading.
+legacy JSON files, local stores and abandoned recovery snapshots without replacing
+newer data. Live recovery sessions are left alone; close all instances before
+upgrading.
 
 Before upgrading a build that stores data inside the installation directory,
 close all instances and back up that directory's user JSON files and recovery
@@ -184,7 +185,9 @@ if ($LASTEXITCODE -ne 0) { throw 'Resolve the migration errors before installing
 
 The command exits without opening a window. On `main` it returns 1 if it cannot
 check or move the legacy data, or if any of `recent-files.json`,
-`user-settings.json`, `user-media.json`, `field-catalogs.json` or
+`user-settings.json`, `user-media.json`, `field-catalogs.json`,
+`user-printers.json`, `print-log.jsonl`, `print-log.1.jsonl`, `ai-secrets.dat`,
+files under `print-log-jobs`, `virtual-printer-captures` or `logs`, or
 `recovery/*.recovery.json` remain in the installation folder. This includes
 live, unreadable or conflicting snapshots. A successful move of another file
 is retained. Close running instances, compare conflicting copies, and keep

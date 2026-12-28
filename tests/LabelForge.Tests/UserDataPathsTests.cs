@@ -190,4 +190,91 @@ public sealed class UserDataPathsTests : IDisposable
         Assert.Single(UserDataPaths.MigrateBeforeInstall(_local));
         Assert.Equal("synthetic recent files", File.ReadAllText(file));
     }
+
+    [Fact]
+    public void MigrationMovesEveryStoreFileAndDirectory()
+    {
+        string legacy = Path.Combine(_local, "LabelForge");
+        string current = Path.Combine(_local, "LabelForge.UserData");
+        Directory.CreateDirectory(legacy);
+        string[] files =
+        [
+            "recent-files.json", "user-settings.json", "user-media.json", "field-catalogs.json",
+            "user-printers.json", "print-log.jsonl", "print-log.1.jsonl", "ai-secrets.dat",
+        ];
+        foreach (string name in files)
+        {
+            File.WriteAllText(Path.Combine(legacy, name), $"synthetic {name}");
+        }
+
+        string[][] folderFiles =
+        [
+            ["print-log-jobs", "saved.zpl.gz"],
+            ["virtual-printer-captures", "index.json"],
+            ["virtual-printer-captures", "captured.zpl"],
+            ["logs", "labelforge.log"],
+        ];
+        foreach (string[] entry in folderFiles)
+        {
+            string directory = Path.Combine(legacy, entry[0]);
+            Directory.CreateDirectory(directory);
+            File.WriteAllText(Path.Combine(directory, entry[1]), $"synthetic {entry[0]}/{entry[1]}");
+        }
+
+        Assert.Empty(UserDataPaths.MigrateLegacy(_local));
+
+        foreach (string name in files)
+        {
+            Assert.Equal($"synthetic {name}", File.ReadAllText(Path.Combine(current, name)));
+            Assert.False(File.Exists(Path.Combine(legacy, name)));
+        }
+
+        foreach (string[] entry in folderFiles)
+        {
+            Assert.Equal(
+                $"synthetic {entry[0]}/{entry[1]}",
+                File.ReadAllText(Path.Combine(current, entry[0], entry[1])));
+            Assert.False(File.Exists(Path.Combine(legacy, entry[0], entry[1])));
+        }
+
+        Assert.Empty(UserDataPaths.MigrateBeforeInstall(_local));
+    }
+
+    [Fact]
+    public void InstallerCheckReportsNewStoreFilesAndFoldersLeftBehind()
+    {
+        string legacy = Path.Combine(_local, "LabelForge");
+        string current = Path.Combine(_local, "LabelForge.UserData");
+        Directory.CreateDirectory(legacy);
+        Directory.CreateDirectory(current);
+        File.WriteAllText(Path.Combine(legacy, "user-printers.json"), "old printers");
+        File.WriteAllText(Path.Combine(current, "user-printers.json"), "new printers");
+        string legacyCaptures = Directory.CreateDirectory(Path.Combine(legacy, "virtual-printer-captures")).FullName;
+        string currentCaptures = Directory.CreateDirectory(Path.Combine(current, "virtual-printer-captures")).FullName;
+        File.WriteAllText(Path.Combine(legacyCaptures, "index.json"), "old captures");
+        File.WriteAllText(Path.Combine(currentCaptures, "index.json"), "new captures");
+        string legacyLogs = Directory.CreateDirectory(Path.Combine(legacy, "logs")).FullName;
+        File.WriteAllText(Path.Combine(legacyLogs, "labelforge.log"), "old log");
+        File.WriteAllText(Path.Combine(legacyCaptures, "captured.zpl"), "old capture");
+        File.WriteAllText(Path.Combine(legacy, "print-log.jsonl"), "old history");
+        File.WriteAllText(Path.Combine(current, "print-log.jsonl"), "new history");
+        string legacyJobs = Directory.CreateDirectory(Path.Combine(legacy, "print-log-jobs")).FullName;
+        File.WriteAllText(Path.Combine(legacyJobs, "saved.zpl.gz"), "old job");
+
+        Assert.Empty(UserDataPaths.MigrateLegacy(_local));
+
+        Assert.Equal("old printers", File.ReadAllText(Path.Combine(legacy, "user-printers.json")));
+        Assert.Equal("new printers", File.ReadAllText(Path.Combine(current, "user-printers.json")));
+        Assert.Equal("old captures", File.ReadAllText(Path.Combine(legacyCaptures, "index.json")));
+        Assert.Equal("new captures", File.ReadAllText(Path.Combine(currentCaptures, "index.json")));
+        Assert.Equal("old log", File.ReadAllText(Path.Combine(current, "logs", "labelforge.log")));
+
+        var issues = UserDataPaths.MigrateBeforeInstall(_local);
+
+        Assert.True(File.Exists(Path.Combine(legacyCaptures, "captured.zpl")));
+        Assert.True(File.Exists(Path.Combine(legacyJobs, "saved.zpl.gz")));
+        Assert.Equal(5, issues.Count);
+        Assert.Contains(issues, issue => issue.Contains("user-printers.json", StringComparison.Ordinal));
+        Assert.Contains(issues, issue => issue.Contains("index.json", StringComparison.Ordinal));
+    }
 }

@@ -60,6 +60,14 @@ User-visible changes on `main` since `v0.3.0`, updated through 2026-12-27.
   request use [version 2](docs/STATUS.md#project-compatibility) to prevent
   older builds from silently changing the label. Other projects stay at
   version 1.
+- Opening a project rejects non-positive schema versions, invalid label
+  dimensions, duplicate element IDs and out-of-range symbology or image
+  values. Values produced by importing foreign ZPL stay readable.
+  Edit operations that would produce such a value are refused.
+- Assistant settings and silent update check save failures are reported
+  instead of being dropped. Startup migrates printer profiles, print
+  history, captured virtual printer jobs, stored secrets and logs as well,
+  and reports legacy files it could not move.
 - Recovery remembers which local inputs to protect after a restart and
   keeps the previous snapshot until the new session saves its own.
 - `--migrate-user-data` returns exit code 1 when known settings or

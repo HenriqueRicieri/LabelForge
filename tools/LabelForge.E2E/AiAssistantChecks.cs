@@ -349,6 +349,23 @@ internal static class AiAssistantChecks
             assistant.ClearApiKeyCommand.Execute(null);
             Pump();
             Check("Clear key removes DPAPI secret", !assistant.HasApiKey && !secretStore.HasSecret(AiModelCatalog.SecretKeyName(AiProviderKind.Anthropic)), true);
+
+            // 9. A settings save failure is reported instead of silently dropped.
+            var saveErrors = new List<string>();
+            using var failingAssistant = new AiAssistantViewModel(
+                getDocument: () => new LabelDocument(),
+                getEpoch: () => 0,
+                getCheckOptions: () => new LabelForge.Core.Checks.LabelCheckOptions(),
+                applyProposal: _ => null,
+                getSettings: () => new UserSettings(),
+                saveSettings: _ => "disk full",
+                notify: saveErrors.Add,
+                renderer: new LabelForge.Core.Rendering.BinaryKitsRenderer(),
+                secretStore: new InMemoryAiSecretStore());
+            failingAssistant.IncludeSampleValues = true;
+            Pump();
+            Check("settings save failure is reported by the assistant",
+                saveErrors.Any(message => message.Contains("disk full", StringComparison.Ordinal)), true);
         }
         finally
         {
