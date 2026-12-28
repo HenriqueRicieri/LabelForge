@@ -199,6 +199,7 @@ public partial class ViewerViewModel : ViewModelBase
     public void ShutDown()
     {
         InvalidatePrintReview();
+        InvalidateComparison();
         _renderCts?.Cancel();
         Localizer.Instance.LanguageChanged -= OnLanguageChanged;
         NetworkPrinter.PropertyChanged -= OnPrinterChanged;
@@ -1095,19 +1096,39 @@ public partial class ViewerViewModel : ViewModelBase
     /// <summary>Compares the current ZPL offline against another ZPL string (file or
     /// virtual-printer capture): renders both, builds 3-color overlay, computes normalized
     /// command diff, and extracts template-marker values.</summary>
-    public async Task CompareWithZplAsync(string otherZpl, string otherLabel)
+    public async Task CompareWithZplAsync(string otherZpl, string otherLabel, bool isCapture = true)
     {
         ArgumentNullException.ThrowIfNull(otherZpl);
         InvalidateComparison();
-        InvalidateLabelDiff();
-
+        long revision = _offlineRevision;
         string currentZpl = ZplText ?? string.Empty;
+        bool received = IsReceivedJob;
+        var row = CurrentRow;
+        int labelIndex = Math.Max(0, SelectedLabelIndex);
         int dpmm = SelectedDensity?.Dpmm ?? 8;
         double? widthMm = AutoSize ? null : (double)WidthMm;
         double? heightMm = AutoSize ? null : (double)HeightMm;
 
-        LabelDiffResult diff = await Task.Run(
-            () => LabelDiff.Compare(currentZpl, otherZpl, dpmm, widthMm, heightMm, _renderer));
+        LabelDiffResult diff;
+        ViewerContent content;
+        ViewerContent other;
+        try
+        {
+            (content, other, diff) = await Task.Run(() =>
+            {
+                var a = PrepareContent(currentZpl, received, row);
+                var b = PrepareContent(otherZpl, isCapture, row);
+                var result = LabelDiff.CompareJobs(currentZpl, a.Zpl, b.Zpl, !received,
+                    dpmm, widthMm, heightMm, _renderer, labelIndex);
+                return (a, b, result);
+            });
+        }
+        catch (Exception ex)
+        {
+            if (revision == _offlineRevision) StatusText = Localizer.F("Diff.Failed", ex.Message);
+            return;
+        }
+        if (revision != _offlineRevision) return;
 
         if (diff.ImageBPng.Length > 0)
         {
@@ -1122,7 +1143,7 @@ public partial class ViewerViewModel : ViewModelBase
         }
 
         LabelDiffTitle = string.IsNullOrWhiteSpace(otherLabel) ? "Other label" : otherLabel;
-        LabelDiffSummary = diff.Summary;
+        DescribeDifference(diff, content, other, labelIndex);
 
         string[] changedLines = diff.CommandDiff
             .Where(e => e.Kind != ZplDiffKind.Same)
@@ -1130,7 +1151,7 @@ public partial class ViewerViewModel : ViewModelBase
             .ToArray();
         LabelDiffCommandsText = changedLines.Length > 0
             ? string.Join(Environment.NewLine, changedLines)
-            : "No ZPL command differences (whitespace ignored).";
+            : Localizer.T("Diff.NoCommands");
 
         LabelDiffMarkers.Clear();
         foreach (MarkerValueMatch match in diff.MarkerValues)
@@ -1145,6 +1166,9 @@ public partial class ViewerViewModel : ViewModelBase
 
     private void InvalidateLabelDiff()
     {
+        _offlineRevision++;
+        _differenceSpan = null;
+        DifferenceLink = DifferenceData = DifferenceDetail = DifferenceStats = string.Empty;
         Bitmap? prevB = LabelDiffImageB;
         Bitmap? prevOv = LabelDiffOverlayImage;
         LabelDiffImageB = null;

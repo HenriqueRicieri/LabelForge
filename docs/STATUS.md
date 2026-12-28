@@ -15,6 +15,13 @@ The published Windows package still needs the
 
 ## Corrections on main
 
+- **Offline comparison.** The Viewer uses the selected row and format.
+  Tests trace a changed value to the second of several fields and distinguish
+  a moved origin, a missing format and an unknown character set. The link
+  uses the original source location even after inserting `^FH`. Matching
+  commands and images still require a physical check if paper differs.
+  Technician diagnosis times are unmeasured.
+
 - **Finding and editing a field.** Ctrl+F works in the classic and optional
   split layouts. With two identical markers, the exact field name wins.
   Automated checks moved text to 1 cm at 8 dots/mm, set a 40-dot font

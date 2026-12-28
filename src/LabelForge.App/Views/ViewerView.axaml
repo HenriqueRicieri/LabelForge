@@ -401,6 +401,11 @@
 
                 <Grid Grid.Row="2" RowDefinitions="*,Auto">
                 <Border Grid.Row="0" Background="{DynamicResource AppPreviewSurface}">
+                    <DockPanel>
+                    <Border DockPanel.Dock="Top" IsVisible="{Binding HasLabelDiff}">
+                        <TextBlock Text="{loc:T Viewer.OverlayLegend}" FontSize="11" Opacity="0.75" Margin="4,2"
+                                   IsVisible="{Binding ShowLabelDiffOverlay}" TextWrapping="Wrap" HorizontalAlignment="Center" />
+                    </Border>
                     <ScrollViewer Name="PreviewScroll"
                                   HorizontalScrollBarVisibility="Auto"
                                   VerticalScrollBarVisibility="Auto"
@@ -424,18 +429,15 @@
 
                                 <!-- Offline two-label comparison (I14): 3-color overlay or side-by-side -->
                                 <StackPanel Spacing="4" IsVisible="{Binding HasLabelDiff}">
-                                    <StackPanel Spacing="4" IsVisible="{Binding ShowLabelDiffOverlay}">
-                                        <TextBlock Text="{loc:T Viewer.OverlayLegend}" FontSize="11" Opacity="0.75"
-                                                   HorizontalAlignment="Center" />
-                                        <Image Source="{Binding LabelDiffOverlayImage}" Stretch="None" />
-                                    </StackPanel>
+                                    <Image Source="{Binding LabelDiffOverlayImage}" Stretch="None" IsVisible="{Binding ShowLabelDiffOverlay}" />
                                     <StackPanel Orientation="Horizontal" Spacing="12" IsVisible="{Binding ShowLabelDiffSideBySide}">
                                         <StackPanel Spacing="4">
                                             <TextBlock Text="{loc:T Viewer.Current}" FontSize="11" Opacity="0.7" HorizontalAlignment="Center" />
                                             <Image Source="{Binding PreviewImage}" Stretch="None" />
                                         </StackPanel>
                                         <StackPanel Spacing="4">
-                                            <TextBlock Text="{Binding LabelDiffTitle}" FontSize="11" Opacity="0.7" HorizontalAlignment="Center" />
+                                            <TextBlock Text="{Binding LabelDiffTitle}" FontSize="11" Opacity="0.7" HorizontalAlignment="Center"
+                                                       TextTrimming="CharacterEllipsis" MaxWidth="340" />
                                             <Image Source="{Binding LabelDiffImageB}" Stretch="None" />
                                         </StackPanel>
                                     </StackPanel>
@@ -443,31 +445,56 @@
                             </StackPanel>
                         </LayoutTransformControl>
                     </ScrollViewer>
+                    </DockPanel>
                 </Border>
-                <Expander Grid.Row="1" IsVisible="{Binding HasLabelDiff}" IsExpanded="True"
-                          Header="{Binding LabelDiffSummary}" HorizontalAlignment="Stretch">
-                    <ScrollViewer MaxHeight="160" HorizontalScrollBarVisibility="Auto">
-                        <StackPanel Spacing="6" Margin="6">
-                            <StackPanel Spacing="2" IsVisible="{Binding HasLabelDiffMarkers}">
-                                <TextBlock Text="{loc:T Viewer.MatchedMarkers}" FontWeight="SemiBold" FontSize="11" />
-                                <ItemsControl ItemsSource="{Binding LabelDiffMarkers}">
-                                    <ItemsControl.ItemTemplate>
-                                        <DataTemplate x:DataType="rend:MarkerValueMatch">
-                                            <TextBlock FontFamily="Consolas,Menlo,Monospace" FontSize="11">
-                                                <Run Text="{Binding Marker}" FontWeight="SemiBold" />
-                                                <Run Text=" = " />
-                                                <Run Text="{Binding FilledValue}" />
-                                            </TextBlock>
-                                        </DataTemplate>
-                                    </ItemsControl.ItemTemplate>
-                                </ItemsControl>
-                            </StackPanel>
-                            <TextBox Text="{Binding LabelDiffCommandsText}" IsReadOnly="True"
-                                     FontFamily="Consolas,Menlo,Monospace" FontSize="11"
-                                     AcceptsReturn="True" BorderThickness="0" />
-                        </StackPanel>
-                    </ScrollViewer>
-                </Expander>
+                <Border Grid.Row="1" IsVisible="{Binding HasLabelDiff}" Padding="12,8"
+                        BorderThickness="0,1,0,0" BorderBrush="{DynamicResource AppSeparator}">
+                    <StackPanel Spacing="5">
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                            <TextBlock Text="{Binding LabelDiffSummary}" FontWeight="SemiBold" FontSize="13"
+                                       TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding LabelDiffSummary}" />
+                            <TextBlock Grid.Column="1" Name="DifferenceData" Text="{Binding DifferenceData}" FontSize="12"
+                                       MaxWidth="200" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding DifferenceData}" />
+                        </Grid>
+                        <TextBlock Text="{Binding DifferenceDetail}" Name="DifferenceDetail" TextWrapping="Wrap" FontSize="12"
+                                   MaxLines="2" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding DifferenceDetail}" />
+                        <WrapPanel>
+                            <Button Name="JumpToDifferenceButton" Command="{Binding JumpToDifferenceCommand}"
+                                    Content="{Binding DifferenceLink}" FontSize="12" Padding="8,3" Margin="0,0,6,0"
+                                    IsVisible="{Binding DifferenceLink, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                            <Button Name="DifferenceDetailsButton" Content="{loc:T Diff.Details}" FontSize="12" Padding="8,3">
+                                <Button.Flyout>
+                                    <Flyout Placement="Top">
+                                        <ScrollViewer MaxHeight="290" Width="400" HorizontalScrollBarVisibility="Disabled">
+                                            <StackPanel Spacing="6">
+                                                <TextBlock Text="{Binding LabelDiffSummary}" FontWeight="SemiBold" FontSize="12" TextWrapping="Wrap" />
+                                                <TextBlock Text="{Binding DifferenceStats}" FontSize="12" TextWrapping="Wrap" />
+                                                <StackPanel Spacing="2" IsVisible="{Binding HasLabelDiffMarkers}">
+                                                    <TextBlock Text="{loc:T Viewer.MatchedMarkers}" FontWeight="SemiBold" FontSize="11" />
+                                                    <ItemsControl ItemsSource="{Binding LabelDiffMarkers}">
+                                                        <ItemsControl.ItemTemplate>
+                                                            <DataTemplate x:DataType="rend:MarkerValueMatch">
+                                                                <TextBlock FontFamily="Consolas,Menlo,Monospace" FontSize="11" TextWrapping="Wrap">
+                                                                    <Run Text="{Binding Marker}" FontWeight="SemiBold" />
+                                                                    <Run Text=" = " />
+                                                                    <Run Text="{Binding FilledValue}" />
+                                                                </TextBlock>
+                                                            </DataTemplate>
+                                                        </ItemsControl.ItemTemplate>
+                                                    </ItemsControl>
+                                                </StackPanel>
+                                                <TextBox Text="{Binding LabelDiffCommandsText}" IsReadOnly="True"
+                                                         FontFamily="Consolas,Menlo,Monospace" FontSize="11"
+                                                         AcceptsReturn="True" BorderThickness="0" MaxHeight="180"
+                                                         ScrollViewer.HorizontalScrollBarVisibility="Auto" />
+                                            </StackPanel>
+                                        </ScrollViewer>
+                                    </Flyout>
+                                </Button.Flyout>
+                            </Button>
+                        </WrapPanel>
+                    </StackPanel>
+                </Border>
                 </Grid>
             </Grid>
         </Grid>

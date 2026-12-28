@@ -493,6 +493,50 @@ if (args.FirstOrDefault() == "viewer-compare")
     viewer.ClearLabelDiffCommand.Execute(null);
     Check("closing offline diff clears overlay", viewer.HasLabelDiff, false);
 
+    var controlled = new ViewerRenderChecks.ControlledRenderer();
+    var offline = CreateViewer(() => new DelayedComparisonRenderer(), controlled);
+    try
+    {
+        const string multi = "^XA^PW800^LL400^FO20,20^FDHeader^FS^XZ^XA^FO20,40^FD##LOT##^FS^XZ";
+        string filled = multi.Replace("##LOT##", "B-02");
+        offline.LoadZpl(multi);
+        offline.LoadCsvText("LOT\nA-01\nB-02\n");
+        offline.NextCsvRecordCommand.Execute(null);
+        offline.SelectedLabelIndex = 1;
+        Pump(650);
+        var gate = controlled.HoldNext();
+        var compare = offline.CompareWithZplAsync(filled, "batch.zpl");
+        var snapshot = gate.Entered.Task.WaitAsync(TimeSpan.FromSeconds(10)).GetAwaiter().GetResult();
+        gate.Release.SetResult();
+        for (int i = 0; i < 80 && !compare.IsCompleted; i++) Pump(50);
+        compare.GetAwaiter().GetResult();
+        Check("offline comparison renders the selected CSV record", snapshot.Text == filled, true);
+        Check("offline comparison renders the selected format", snapshot.Index, 1);
+        Check("resolved fields do not appear as differences", !offline.LabelDiffCommandsText.Contains("^FD"), true);
+        var late = controlled.HoldNext();
+        compare = offline.CompareWithZplAsync(filled, "obsolete.zpl");
+        late.Entered.Task.WaitAsync(TimeSpan.FromSeconds(10)).GetAwaiter().GetResult();
+        offline.ZplText = "^XA^FDreplacement^FS^XZ";
+        late.Release.SetResult();
+        for (int i = 0; i < 80 && !compare.IsCompleted; i++) Pump(50);
+        compare.GetAwaiter().GetResult();
+        Check("a delayed offline result cannot replace the current preview", !offline.HasLabelDiff, true);
+        offline.LoadPrintedJob(System.Text.Encoding.UTF8.GetBytes(multi), "received.zpl");
+        Pump(650);
+        var literal = controlled.HoldNext();
+        compare = offline.CompareWithZplAsync(multi, "received-copy.zpl");
+        snapshot = literal.Entered.Task.WaitAsync(TimeSpan.FromSeconds(10)).GetAwaiter().GetResult();
+        literal.Release.SetResult();
+        for (int i = 0; i < 80 && !compare.IsCompleted; i++) Pump(50);
+        compare.GetAwaiter().GetResult();
+        Check("a captured job stays literal during offline comparison", snapshot.Text, multi);
+    }
+    finally
+    {
+        offline.ShutDown();
+    }
+
+    DifferenceChecks.Run(window, vm, (label, held) => Check(label, held, true), Pump);
     Console.WriteLine($"{graded} viewer compare checks graded, {disagreed.Count} disagreed");
     vm.Designer.ShutDown();
     window.Close();

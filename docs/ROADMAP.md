@@ -51,9 +51,9 @@ including [project compatibility](STATUS.md#project-compatibility) and
    accessibility, languages, themes and mixed display scaling. Keep the
    classic default until this is demonstrated. This decision is independent
    of the corrective release.
-2. **Trace a mismatch offline.** Link a captured job and the comparison to
-   the first changed field, record and ZPL location. Test whether a technician
-   can distinguish changed data, changed placement and a printer-only issue.
+2. **Time three offline diagnoses.** Use the [first difference](STATUS.md#corrections-on-main)
+   to locate a changed value and a shifted field. With matching jobs, check
+   whether a technician identifies the need for a physical check.
 3. **Try a read-only label library.** Browse, search and validate nested
    folders together. Include duplicate names and broken files. Identify new,
    resolved, persistent and inconclusive findings per file and record, even

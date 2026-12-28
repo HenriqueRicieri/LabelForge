@@ -55,6 +55,7 @@ public partial class ViewerView : UserControl
             ToolTip.SetTip(ZplEditor, null);
         };
         DataContextChanged += OnDataContextChanged;
+        PreviewScroll.SizeChanged += (_, _) => ScheduleFit();
         PreviewScroll.EffectiveViewportChanged += (_, _) =>
         {
             if (_fitMode)
@@ -310,6 +311,11 @@ public partial class ViewerView : UserControl
     {
         switch (e.PropertyName)
         {
+            case nameof(ViewerViewModel.HasLabelDiff):
+            case nameof(ViewerViewModel.ShowLabelDiffOverlay):
+                ScheduleFit();
+                break;
+
             case nameof(ViewerViewModel.PreviewImage):
                 if (_fitMode)
                 {
@@ -662,6 +668,15 @@ public partial class ViewerView : UserControl
             _zoom >= 1 ? BitmapInterpolationMode.None : BitmapInterpolationMode.HighQuality);
     }
 
+    private void ScheduleFit()
+    {
+        if (!_fitMode) return;
+        Avalonia.Threading.Dispatcher.UIThread.Post(() =>
+        {
+            if (_fitMode && IsEffectivelyVisible) FitToWindow();
+        }, Avalonia.Threading.DispatcherPriority.Loaded);
+    }
+
     private void FitToWindow()
     {
         Bitmap? image = CurrentImage;
@@ -673,12 +688,26 @@ public partial class ViewerView : UserControl
         Size viewport = PreviewScroll.Viewport;
         double imageWidth = image.Size.Width;
         double imageHeight = image.Size.Height;
+        if (ViewModel is { HasLabelDiff: true } vm)
+        {
+            if (vm.ShowLabelDiffOverlay && vm.LabelDiffOverlayImage is { } overlay)
+            {
+                imageWidth = overlay.Size.Width;
+                imageHeight = overlay.Size.Height;
+            }
+            else if (vm.LabelDiffImageB is { } other)
+            {
+                imageWidth += other.Size.Width + 12;
+                imageHeight = Math.Max(imageHeight, other.Size.Height) + 24;
+            }
+        }
         if (imageWidth <= 0 || imageHeight <= 0 || viewport.Width <= 0 || viewport.Height <= 0)
         {
             return;
         }
 
         _zoom = Math.Min(viewport.Width / imageWidth, viewport.Height / imageHeight);
+        if (ViewModel is { HasLabelDiff: true }) _zoom *= 0.99;
         ApplyZoom();
     }
 
@@ -741,11 +770,12 @@ public partial class ViewerView : UserControl
         try
         {
             LabelForge.Core.Io.ZplTextRead read = await LabelForge.Core.Io.ZplTextFile.ReadFileAsync(path);
-            await vm.CompareWithZplAsync(read.Text, System.IO.Path.GetFileName(path));
+            bool captured = string.Equals(System.IO.Path.GetExtension(path), ".prn", StringComparison.OrdinalIgnoreCase);
+            await vm.CompareWithZplAsync(read.Text, System.IO.Path.GetFileName(path), isCapture: captured);
         }
         catch (Exception ex)
         {
-            vm.LabelDiffSummary = Localizer.F("Viewer.CompareFileError", ex.Message);
+            vm.StatusText = Localizer.F("Viewer.CompareFileError", ex.Message);
         }
     }
 

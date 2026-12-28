@@ -3084,6 +3084,63 @@
   <data name="Viewer.LabelPicker.Tip" xml:space="preserve">
     <value>Este arquivo tem várias etiquetas; escolha uma</value>
   </data>
+  <data name="Diff.Details" xml:space="preserve">
+    <value>Comandos e valores</value>
+  </data>
+  <data name="Diff.Failed" xml:space="preserve">
+    <value>Não foi possível comparar os trabalhos. {0}</value>
+  </data>
+  <data name="Diff.NoCommands" xml:space="preserve">
+    <value>Os comandos ZPL são iguais.</value>
+  </data>
+  <data name="Diff.Stats" xml:space="preserve">
+    <value>Prévia nº {0} · {1} pixels diferentes · {2} alterações de comando no trabalho</value>
+  </data>
+  <data name="Diff.Field" xml:space="preserve">
+    <value>Campo {0}</value>
+  </data>
+  <data name="Diff.Format" xml:space="preserve">
+    <value>Formato {0}</value>
+  </data>
+  <data name="Diff.Data" xml:space="preserve">
+    <value>Valor diferente</value>
+  </data>
+  <data name="Diff.Command" xml:space="preserve">
+    <value>Comando diferente</value>
+  </data>
+  <data name="Diff.Structure" xml:space="preserve">
+    <value>Estrutura diferente</value>
+  </data>
+  <data name="Diff.Encoding" xml:space="preserve">
+    <value>Codificação diferente</value>
+  </data>
+  <data name="Diff.Position" xml:space="preserve">
+    <value>Posição diferente</value>
+  </data>
+  <data name="Diff.GoTo" xml:space="preserve">
+    <value>Ver {0} na linha {1}, coluna {2}</value>
+  </data>
+  <data name="Diff.Values" xml:space="preserve">
+    <value>Esperado {0}  →  Encontrado {1}</value>
+  </data>
+  <data name="Diff.Absent" xml:space="preserve">
+    <value>(ausente)</value>
+  </data>
+  <data name="Diff.OtherFormat" xml:space="preserve">
+    <value>A primeira diferença está no formato {0}.</value>
+  </data>
+  <data name="Diff.Same" xml:space="preserve">
+    <value>Nenhuma diferença nos campos comparados</value>
+  </data>
+  <data name="Diff.CheckPrinter" xml:space="preserve">
+    <value>Se o papel estiver diferente, confira o trabalho enviado, a resolução da impressora, a mídia e a calibração.</value>
+  </data>
+  <data name="Diff.Incomplete" xml:space="preserve">
+    <value>Comparação inconclusiva</value>
+  </data>
+  <data name="Diff.CheckPreview" xml:space="preserve">
+    <value>Confira formatos ausentes, comandos sem suporte e erros da prévia antes de concluir.</value>
+  </data>
   <data name="Viewer.MatchedMarkers" xml:space="preserve">
     <value>Marcadores encontrados (melhor correspondência):</value>
   </data>

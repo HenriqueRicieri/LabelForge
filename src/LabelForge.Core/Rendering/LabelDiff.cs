@@ -35,7 +35,11 @@ public sealed record LabelDiffResult(
     IReadOnlyList<ZplDiffEntry> CommandDiff,
     int ChangedCommandCount,
     IReadOnlyList<MarkerValueMatch> MarkerValues,
-    string Summary);
+    string Summary)
+{
+    public bool PreviewComplete { get; init; }
+    public JobDifference? FirstDifference { get; init; }
+}
 
 /// <summary>
 /// Offline comparison between two ZPL labels (for example template vs virtual-printer
@@ -57,6 +61,32 @@ public static class LabelDiff
     {
         ArgumentNullException.ThrowIfNull(zplA);
         ArgumentNullException.ThrowIfNull(zplB);
+        var substitutor = new TemplateSubstitutor(markers ?? MarkerSyntax.Default);
+        return CompareCore(zplA, zplB, substitutor.Substitute(zplA), substitutor.Substitute(zplB),
+            dpmm, widthMm, heightMm, renderer, markers, 0, zplA);
+    }
+
+    /// <summary>Compare exactly what is shown or received. Never substitute values a second time.</summary>
+    public static LabelDiffResult CompareJobs(string source, string expected, string received, bool isTemplate,
+        int dpmm = 8, double? widthMm = null, double? heightMm = null, IZplRenderer? renderer = null, int labelIndex = 0)
+    {
+        var diff = CompareCore(expected, received, expected, received, dpmm, widthMm, heightMm, renderer,
+            null, labelIndex, isTemplate ? source : null);
+        JobDifference? change = JobDifference.First(source, expected, received, isTemplate);
+        return diff with
+        {
+            FirstDifference = change,
+            // Positional extraction cannot pair markers after an inserted or omitted field.
+            MarkerValues = change?.Kind == JobChange.Structure ? [] : diff.MarkerValues,
+        };
+    }
+
+    private static LabelDiffResult CompareCore(
+        string zplA, string zplB, string renderedA, string renderedB, int dpmm, double? widthMm,
+        double? heightMm, IZplRenderer? renderer, MarkerSyntax? markers, int labelIndex, string? template)
+    {
+        ArgumentNullException.ThrowIfNull(zplA);
+        ArgumentNullException.ThrowIfNull(zplB);
         if (dpmm <= 0)
         {
             throw new ArgumentOutOfRangeException(nameof(dpmm));
@@ -64,28 +94,36 @@ public static class LabelDiff
 
         IZplRenderer activeRenderer = renderer ?? new BinaryKitsRenderer();
         MarkerSyntax syntax = markers ?? MarkerSyntax.Default;
-        var substitutor = new TemplateSubstitutor();
-
-        (double wA, double hA) = ResolveSizeMm(zplA, dpmm, widthMm, heightMm);
-        (double wB, double hB) = ResolveSizeMm(zplB, dpmm, widthMm, heightMm);
+        (double wA, double hA) = ResolveSizeMm(renderedA, dpmm, widthMm, heightMm, labelIndex);
+        (double wB, double hB) = ResolveSizeMm(renderedB, dpmm, widthMm, heightMm, labelIndex);
         double renderW = widthMm ?? Math.Max(wA, wB);
         double renderH = heightMm ?? Math.Max(hA, hB);
 
-        RenderResult resA = activeRenderer.Render(substitutor.Substitute(zplA), renderW, renderH, dpmm);
-        RenderResult resB = activeRenderer.Render(substitutor.Substitute(zplB), renderW, renderH, dpmm);
+        RenderResult resA = activeRenderer.Render(renderedA, renderW, renderH, dpmm, labelIndex);
+        RenderResult resB = activeRenderer.Render(renderedB, renderW, renderH, dpmm, labelIndex);
 
         LabelVisualDiff visual = BuildOverlay(resA.Png, resB.Png);
         IReadOnlyList<ZplDiffEntry> diff = DiffZplCommands(zplA, zplB);
         int changed = diff.Count(d => d.Kind != ZplDiffKind.Same);
-        IReadOnlyList<MarkerValueMatch> markerValues = MatchTemplateValues(zplA, zplB, syntax);
+        IReadOnlyList<MarkerValueMatch> markerValues = template is null ? [] : MatchTemplateValues(template, zplB, syntax);
 
-        string summary = visual.DifferingPixels == 0 && changed == 0
+        bool complete = Complete(resA, renderedA) && Complete(resB, renderedB);
+        string summary = !complete ? "Preview incomplete. A match cannot be confirmed."
+            : visual.DifferingPixels == 0 && changed == 0
             ? "Labels match: 0 differing pixels, 0 command changes."
             : FormattableString.Invariant(
                 $"{visual.DifferingPixels} differing pixels, {changed} command change(s)")
               + (markerValues.Count > 0 ? FormattableString.Invariant($", {markerValues.Count} marker value(s) matched (best effort).") : ".");
 
-        return new LabelDiffResult(visual, resA.Png, resB.Png, diff, changed, markerValues, summary);
+        return new LabelDiffResult(visual, resA.Png, resB.Png, diff, changed, markerValues, summary)
+        {
+            PreviewComplete = complete,
+        };
+
+        bool Complete(RenderResult result, string zpl) => result.HasImage && labelIndex < result.LabelCount &&
+            !ZplCommandReader.Read(zpl).Any(c => c.Code == "CI" && !ZplCodePage.IsModelled(c.Int(0, -1))) &&
+            result.Errors.Count == 0 && ZplCommandDiagnostics.Classify(result.UnknownCommands)
+                is { HasUnsupported: false, HasPreviewGaps: false };
     }
 
     /// <summary>Builds a 3-color difference overlay PNG: gray = ink in both, blue = only A,
@@ -315,7 +353,7 @@ public static class LabelDiff
         var list = new List<string>();
         foreach (ZplCommand cmd in ZplCommandReader.Read(zpl))
         {
-            string parameters = cmd.Code is "FD" or "SN"
+            string parameters = cmd.Code is "FD" or "FV" or "SN"
                 ? cmd.Parameters.TrimEnd('\r', '\n')
                 : cmd.Parameters.Trim();
             list.Add($"{cmd.Prefix}{cmd.Code}{parameters}");
@@ -348,14 +386,14 @@ public static class LabelDiff
     }
 
     private static (double WidthMm, double HeightMm) ResolveSizeMm(
-        string zpl, int dpmm, double? explicitWidthMm, double? explicitHeightMm)
+        string zpl, int dpmm, double? explicitWidthMm, double? explicitHeightMm, int labelIndex)
     {
         if (explicitWidthMm is { } w && explicitHeightMm is { } h)
         {
             return (w, h);
         }
 
-        ZplLabelSize size = ZplSizeScanner.ForLabel(zpl, 0);
+        ZplLabelSize size = ZplSizeScanner.ForLabel(zpl, labelIndex);
         double resolvedW = explicitWidthMm ?? (size.PrintWidthDots is int pw && pw > 0 ? pw / (double)dpmm : 100);
         double resolvedH = explicitHeightMm ?? (size.LabelLengthDots is int ll && ll > 0 ? ll / (double)dpmm : 60);
         return (resolvedW, resolvedH);

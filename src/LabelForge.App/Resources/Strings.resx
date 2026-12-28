@@ -3084,6 +3084,63 @@
   <data name="Viewer.LabelPicker.Tip" xml:space="preserve">
     <value>This file has several labels; pick one</value>
   </data>
+  <data name="Diff.Details" xml:space="preserve">
+    <value>Commands and values</value>
+  </data>
+  <data name="Diff.Failed" xml:space="preserve">
+    <value>Could not compare these jobs. {0}</value>
+  </data>
+  <data name="Diff.NoCommands" xml:space="preserve">
+    <value>No ZPL command differences.</value>
+  </data>
+  <data name="Diff.Stats" xml:space="preserve">
+    <value>Preview #{0} · {1} differing pixels · {2} command changes across all formats</value>
+  </data>
+  <data name="Diff.Field" xml:space="preserve">
+    <value>Field {0}</value>
+  </data>
+  <data name="Diff.Format" xml:space="preserve">
+    <value>Format {0}</value>
+  </data>
+  <data name="Diff.Data" xml:space="preserve">
+    <value>Data changed</value>
+  </data>
+  <data name="Diff.Command" xml:space="preserve">
+    <value>Command changed</value>
+  </data>
+  <data name="Diff.Structure" xml:space="preserve">
+    <value>Structure changed</value>
+  </data>
+  <data name="Diff.Encoding" xml:space="preserve">
+    <value>Encoding changed</value>
+  </data>
+  <data name="Diff.Position" xml:space="preserve">
+    <value>Position changed</value>
+  </data>
+  <data name="Diff.GoTo" xml:space="preserve">
+    <value>Show {0} at line {1}, column {2}</value>
+  </data>
+  <data name="Diff.Values" xml:space="preserve">
+    <value>Expected {0}  →  Found {1}</value>
+  </data>
+  <data name="Diff.Absent" xml:space="preserve">
+    <value>(absent)</value>
+  </data>
+  <data name="Diff.OtherFormat" xml:space="preserve">
+    <value>The first difference is in format {0}.</value>
+  </data>
+  <data name="Diff.Same" xml:space="preserve">
+    <value>No difference in the compared fields</value>
+  </data>
+  <data name="Diff.CheckPrinter" xml:space="preserve">
+    <value>If the paper differs, check the actual job, printer resolution, media and calibration.</value>
+  </data>
+  <data name="Diff.Incomplete" xml:space="preserve">
+    <value>Comparison inconclusive</value>
+  </data>
+  <data name="Diff.CheckPreview" xml:space="preserve">
+    <value>Check missing formats, unsupported commands and preview errors before drawing a conclusion.</value>
+  </data>
   <data name="Viewer.MatchedMarkers" xml:space="preserve">
     <value>Matched template markers (best effort):</value>
   </data>

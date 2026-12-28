@@ -69,7 +69,8 @@ This overview describes `main`. For differences from the published Windows build
 ![LabelForge offline ZPL viewer with syntax highlighting and CSV preview](docs/images/viewer.png)
 *Offline ZPL Viewer with syntax-highlighted template markers, Format/Save controls, CSV record preview (`CSV 1/3`), and live rendering.*
 
-- Offline two-label comparison (`Compare... > Compare with ZPL file...` or from any Virtual printer capture) with a 3-color pixel overlay (gray for matching pixels, blue for current only, red for other only), side-by-side view, whitespace-insensitive ZPL command diff, and best-effort template-marker value matching.
+- **Trace a mismatch offline** with `Compare... > Compare with ZPL file...` or a Virtual printer capture. File comparisons fill both templates with the same selected CSV row or sample data. Captures and `.prn` comparison files stay literal. A missing column makes the comparison inconclusive.
+- The first difference across the job identifies the format, field and marker where possible. Follow the link to the command in the original editor text. The overlay shows the selected format (gray for shared ink, blue for current, red for other). Switch to side by side or open **Commands and values** for command changes and tentative marker matches. Matching previews cannot confirm physical output.
 
 ![LabelForge offline 3-color label overlay and ZPL diff](docs/images/compare.png)
 *Offline 3-color pixel overlay and ZPL command diff highlighting a changed net weight and a shifted QR code.*

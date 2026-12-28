@@ -4,6 +4,16 @@ User-visible changes on `main` since `v0.3.0`, updated through 2026-12-27.
 
 ## Unreleased
 
+### Offline comparison
+
+- The Viewer compares the selected CSV record and previews the selected
+  format. Its first difference across the job links to the original command
+  when possible. It distinguishes a change in data, position, encoding,
+  structure or another command. Captures and `.prn` files keep literal values.
+- Changing the source or record discards outdated comparisons. The overlay
+  and side-by-side views fit above the diagnosis. Detailed commands and
+  tentative marker matches are available under **Commands and values**.
+
 ### Designer
 
 - Added **Find** (Ctrl+F) for field names and content. Step through matches
