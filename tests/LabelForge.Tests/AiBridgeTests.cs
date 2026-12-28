@@ -257,4 +257,50 @@ public sealed class AiBridgeTests
         Assert.Contains("LiveLabel.lfl", text2);
         Assert.Equal(9, JsonNode.Parse(text3)!["epoch"]!.GetValue<long>());
     }
+
+    [Fact]
+    public void ApplyOpsSchema_AdvertisesIdempotencyKey()
+    {
+        using var pool = new AiBridgeClientPool("LabelForge.Ai.SchemaTest.");
+        var server = new McpServer(new AiToolContext(), tools: AiBridgeToolRegistry.CreateTools(pool));
+
+        JsonObject response = server.HandleLine("""{"jsonrpc":"2.0","id":1,"method":"tools/list"}""")!;
+        JsonObject schema = response["result"]!["tools"]!.AsArray()
+            .Single(t => t!["name"]!.GetValue<string>() == "apply_ops")!["inputSchema"]!.AsObject();
+
+        Assert.True(schema["properties"]!.AsObject().ContainsKey("idempotency_key"));
+    }
+
+    [Fact]
+    public void IdempotencyCache_ReplaysSuccessAndKeepsFailuresRetryable()
+    {
+        var cache = new IdempotencyCache(capacity: 2);
+        Assert.Equal("apply_ops:retry-1", IdempotencyCache.KeyFor("apply_ops",
+            new JsonObject { ["idempotency_key"] = " retry-1 " }));
+        Assert.Null(IdempotencyCache.KeyFor("get_open_label",
+            new JsonObject { ["idempotency_key"] = "retry-1" }));
+        int calls = 0;
+        AiBridgeResponse Create() => AiBridgeResponse.Success(new JsonObject { ["n"] = ++calls });
+
+        AiBridgeResponse first = cache.Run("apply_ops:a", Create);
+        AiBridgeResponse second = cache.Run("apply_ops:a", Create);
+        Assert.Equal(1, calls);
+        Assert.Equal(first.Result!["n"]!.GetValue<int>(), second.Result!["n"]!.GetValue<int>());
+
+        int failures = 0;
+        AiBridgeResponse Fail()
+        {
+            failures++;
+            return AiBridgeResponse.Fail("busy", "busy");
+        }
+
+        Assert.False(cache.Run("apply_ops:b", Fail).Ok);
+        Assert.False(cache.Run("apply_ops:b", Fail).Ok);
+        Assert.Equal(2, failures);
+
+        cache.Run("apply_ops:c", Create);
+        cache.Run("apply_ops:d", Create);
+        cache.Run("apply_ops:a", Create);
+        Assert.Equal(4, calls);
+    }
 }

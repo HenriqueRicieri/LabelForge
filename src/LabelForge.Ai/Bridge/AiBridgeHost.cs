@@ -13,6 +13,7 @@ namespace LabelForge.Ai.Bridge;
 public sealed class AiBridgeHost : IDisposable
 {
     private readonly IAiBridgeTarget _target;
+    private readonly IdempotencyCache _idempotency = new();
     private readonly object _gate = new();
     private readonly ConcurrentDictionary<int, ClientSession> _sessions = new();
     private CancellationTokenSource? _listenerCts;
@@ -223,10 +224,18 @@ public sealed class AiBridgeHost : IDisposable
                         }
 
                         JsonObject? parameters = req["params"] as JsonObject;
-                        response = _target
-                            .HandleRequestAsync(method, parameters, session.Token)
-                            .GetAwaiter()
-                            .GetResult();
+                        string? idempotencyKey = IdempotencyCache.KeyFor(method, parameters);
+                        response = idempotencyKey is null
+                            ? _target
+                                .HandleRequestAsync(method, parameters, session.Token)
+                                .GetAwaiter()
+                                .GetResult()
+                            : _idempotency.Run(
+                                idempotencyKey,
+                                () => _target
+                                    .HandleRequestAsync(method, parameters, session.Token)
+                                    .GetAwaiter()
+                                    .GetResult());
                     }
                 }
                 catch (JsonException ex)

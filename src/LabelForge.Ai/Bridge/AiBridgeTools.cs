@@ -218,6 +218,11 @@ internal sealed class ApplyOpsTool(AiBridgeClientPool pool) : BridgeToolBase(poo
                 ["description"] = "List of DocumentOps operations (add, update, remove, move, resize, rotate, align, distribute, group, ungroup, set_label, set_sample).",
             },
             ["epoch"] = new JsonObject { ["type"] = "integer", ["description"] = "Latest epoch from get_open_label or the last successful edit. Refresh after any change." },
+            ["idempotency_key"] = new JsonObject
+            {
+                ["type"] = "string",
+                ["description"] = "Optional caller-generated key. Retrying apply_ops with the same key returns the first result instead of applying the operations twice.",
+            },
             ["include_image"] = new JsonObject { ["type"] = "boolean", ["description"] = "Include rendered preview PNG in the response (default true)." },
             ["element_outlines"] = new JsonObject { ["type"] = "boolean", ["description"] = "Draw numbered element outlines on the preview PNG." },
             ["pipe_name"] = new JsonObject { ["type"] = "string", ["description"] = "Optional target window pipe_name from list_windows." },
@@ -240,6 +245,8 @@ internal sealed class ApplyOpsTool(AiBridgeClientPool pool) : BridgeToolBase(poo
         if (GetLong(arguments, "epoch") is not long epoch)
             return AiToolResult.Error("Read get_open_label and pass its current epoch to apply_ops.");
         req["epoch"] = epoch;
+        if (JsonArgHelpers.GetString(arguments, "idempotency_key") is { } key && !string.IsNullOrWhiteSpace(key))
+            req["idempotency_key"] = key.Trim();
         return Forward("apply_ops", arguments, req);
     }
 }
