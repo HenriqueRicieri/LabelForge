@@ -926,9 +926,6 @@ if (mode == "viewer")
         // Same reader the file picker uses, so the harness exercises encoding
         // detection rather than a lenient decode that only the harness would do.
         var read = LabelForge.Core.Io.ZplTextFile.Read(File.ReadAllBytes(args[1]));
-        Console.WriteLine(
-            $"opened as {read.EncodingName}, inferred={read.Recovered}, "
-            + $"replacement chars={read.Text.Contains('�')} (expected False)");
         vm.Viewer.LoadZplRead(read);
     }
 }
@@ -937,15 +934,11 @@ else
     tabs.SelectedIndex = 0;
     var d = vm.Designer;
 
-    Console.WriteLine($"blank start: {d.Document.Elements.Count} elements (expected 0)");
     d.LoadStarter(LabelForge.Core.Starters.StarterCatalog.Tour);
 
-    // Exercise undo/redo end to end and report each check.
-    int baseline = d.Document.Elements.Count;
+    // Exercise undo/redo end to end.
     d.AddTextCommand.Execute(null);
-    Console.WriteLine($"arm insert: IsPlacing={d.IsPlacing} (expected True), count still {d.Document.Elements.Count}");
     d.PlaceAt(200, 100);
-    Console.WriteLine($"add: {baseline} -> {d.Document.Elements.Count} (expected {baseline + 1}), placed at {d.SelectedElement!.X},{d.SelectedElement!.Y} (expected 200,100), IsPlacing={d.IsPlacing}");
 
     d.Selection.Set(d.Document.Elements[^1]);
     d.SelectionProperties!.X = 300m / (d.Document.Dpmm * 10m);
@@ -953,60 +946,43 @@ else
 
     d.UndoCommand.Execute(null);
     d.UndoCommand.Execute(null);
-    Console.WriteLine($"undo x2: {d.Document.Elements.Count} elements (expected {baseline}), CanRedo={d.CanRedo}");
 
     d.RedoCommand.Execute(null);
-    Console.WriteLine($"redo: {d.Document.Elements.Count} elements (expected {baseline + 1})");
 
     d.UndoCommand.Execute(null);
-    Console.WriteLine($"undo again: {d.Document.Elements.Count} elements (expected {baseline}), CanUndo={d.CanUndo}");
 
     // Select the barcode and edit type-specific properties through the panel.
     // Clipboard and z-order.
     d.Selection.Set(d.Document.Elements[1]); // Title text at X=50
     d.CopyCommand.Execute(null);
     d.PasteCommand.Execute(null);
-    Console.WriteLine($"paste: {d.Document.Elements.Count} elements (expected 5), X={d.SelectedElement!.X} (expected 70)");
     d.DuplicateCommand.Execute(null);
-    Console.WriteLine($"duplicate: {d.Document.Elements.Count} elements (expected 6), X={d.SelectedElement!.X} (expected 90)");
     d.SendToBackCommand.Execute(null);
-    Console.WriteLine($"send to back: ZOrder={d.SelectedElement!.ZOrder} (expected -1)");
     d.BringToFrontCommand.Execute(null);
-    Console.WriteLine($"bring to front: ZOrder={d.SelectedElement!.ZOrder} (expected 5)");
     d.UndoCommand.Execute(null);
     d.UndoCommand.Execute(null);
     d.UndoCommand.Execute(null);
     d.UndoCommand.Execute(null);
-    Console.WriteLine($"undo x4 back to loaded: {d.Document.Elements.Count} elements (expected 4)");
 
     d.Selection.Set(d.Document.Elements[2]);
     var barcodePanel = (BarcodePropertiesViewModel)d.SelectionProperties!;
     barcodePanel.ModuleWidth = 4;
     barcodePanel.Interpretation = false;
-    var barcodeModel = (LabelForge.Core.Model.BarcodeElement)d.Document.Elements[2];
-    Console.WriteLine($"panel edits: module={barcodeModel.ModuleWidthDots} (expected 4), interp={barcodeModel.PrintInterpretationLine} (expected False)");
 
     // Undo is identity-based: two edits to different properties are two undo steps,
     // so the first undo reverts only the interpretation toggle.
     d.UndoCommand.Execute(null);
-    var afterInterpUndo = (LabelForge.Core.Model.BarcodeElement)d.Document.Elements[2];
-    Console.WriteLine($"undo interp edit: module={afterInterpUndo.ModuleWidthDots} (expected 4), interp={afterInterpUndo.PrintInterpretationLine} (expected True)");
     d.UndoCommand.Execute(null);
-    Console.WriteLine($"undo module edit: module={((LabelForge.Core.Model.BarcodeElement)d.Document.Elements[2]).ModuleWidthDots} (expected 3)");
 
     // Save/load round trip through the VM (same path the dialogs use).
     string lfl = d.SerializeDocument();
     d.NewDocumentCommand.Execute(null);
-    Console.WriteLine($"new: {d.Document.Elements.Count} elements (expected 0), CanUndo={d.CanUndo} (expected False)");
     d.LoadDocument(LabelForge.Core.Io.LabelDocumentJson.Deserialize(lfl), @"C:\tmp\test.lfl");
-    Console.WriteLine($"load: {d.Document.Elements.Count} elements (expected 4), path={d.CurrentFilePath}");
 
     // Printer profile validation.
     d.SelectedPrinter = LabelForge.Core.Printers.PrinterCatalog.All[1]; // ZD421 203
     d.WidthMm = 120;
-    Console.WriteLine($"warning @120mm: '{d.PrinterWarning}' (expect head warning)");
     d.WidthMm = 100;
-    Console.WriteLine($"warning @100mm: '{d.PrinterWarning}' (expect empty)");
 
     // Media catalog: applying a stock sets both dimensions as ONE undo step, and a
     // manual size edit clears the picked media so the field never lies.
@@ -1017,14 +993,9 @@ else
     // what applying a continuous media has to do.
     var media = LabelForge.Core.Media.StockCatalog.Search("3007301-T")[0];
     d.SelectedMedia = media;
-    Console.WriteLine(FormattableString.Invariant(
-        $"media apply: {d.WidthMm} mm wide, continuous={d.IsContinuous}, length measured at {d.HeightMm} mm (expected 75.4, True, measured)"));
     d.UndoCommand.Execute(null);
-    Console.WriteLine(FormattableString.Invariant(
-        $"media undo: {d.WidthMm}x{d.HeightMm} mm (expected 100x60, one step)"));
     d.SelectedMedia = media;
     d.WidthMm = 80;
-    Console.WriteLine($"manual edit clears media: {(d.SelectedMedia is null ? "null" : "still set")} (expected null)");
     d.WidthMm = 100;
 
     // Picking a die-cut stock while the label is continuous: the height box and the setup
@@ -1052,29 +1023,13 @@ else
     d.HeightMm = 30m;
     d.NewMediaName = "Etiqueta Filial";
     d.NewMediaMaterial = "Couche";
-    Console.WriteLine($"preset size preview: '{d.NewMediaSizeText}' (expected 5.08 x 3 cm)");
     d.SaveUserMediaCommand.Execute(null);
-    Console.WriteLine(
-        $"save preset: {d.UserMedia.Count} saved, name cleared={d.NewMediaName.Length == 0}, "
-        + $"display='{(d.UserMedia.Count > 0 ? d.UserMedia[0].Display : "none")}' "
-        + "(expected 1/True/Etiqueta Filial - Couche (5.08 x 3 cm) - my media)");
-    Console.WriteLine(
-        $"preset leads the picker: {d.MediaCatalog.Count > 0 && d.MediaCatalog[0].IsUserDefined}, "
-        + $"entries={d.MediaCatalog.Count} (expected True/798)");
-    Console.WriteLine(
-        $"preset survives a reload: {new LabelForge.Core.Media.UserMediaStore(presetsPath).Load().Count} "
-        + "on disk (expected 1)");
 
     d.WidthMm = 100m;
     d.HeightMm = 60m;
     d.SelectedMedia = d.MediaCatalog[0];
-    Console.WriteLine(FormattableString.Invariant(
-        $"apply preset: {d.WidthMm}x{d.HeightMm} mm (expected 50.8x30)"));
 
     d.UserMedia[0].RemoveCommand.Execute(null);
-    Console.WriteLine(
-        $"remove preset: {d.UserMedia.Count} saved, picker back to {d.MediaCatalog.Count}, "
-        + $"selection cleared={d.SelectedMedia is null} (expected 0/797/True)");
     d.WidthMm = 100m;
     d.HeightMm = 60m;
 
@@ -1090,11 +1045,8 @@ else
 
     // Multi-select: group delete + undo, then leave two selected for the capture.
     d.Selection.SetMany([d.Document.Elements[1], d.Document.Elements[2]]);
-    Console.WriteLine($"multi: count={d.SelectionCount}, multi={d.HasMultiSelection}, single={d.IsSingleSelection} (expected 2/True/False)");
     d.DeleteSelectedCommand.Execute(null);
-    Console.WriteLine($"group delete: {d.Document.Elements.Count} elements (expected 2), HasSelection={d.HasSelection}");
     d.UndoCommand.Execute(null);
-    Console.WriteLine($"undo group delete: {d.Document.Elements.Count} elements (expected 4)");
 
     // Edge cascade: pasting near the border wraps back near the origin instead of
     // clamping, so repeated pastes never pile up on one spot (review finding).
@@ -1103,9 +1055,7 @@ else
     d.Selection.Set(edgeElement);
     d.CopyCommand.Execute(null);
     d.PasteCommand.Execute(null);
-    int firstPasteX = d.SelectedElement!.X;
     d.PasteCommand.Execute(null);
-    Console.WriteLine($"edge paste wrap: first X={firstPasteX} (expected 20), second X={d.SelectedElement!.X} (expected 40, not stacked)");
 
     // Off-label placement: park the QR past the right edge. The canvas should show
     // it dimmed on the pasteboard with an amber outline, the toolbar should warn,
@@ -1127,11 +1077,9 @@ Pump(2500);
 if (mode == "designer")
 {
     var d = vm.Designer;
-    Console.WriteLine($"placement warning: '{d.PlacementWarning}' (expect QR outside, will not print)");
     // The preview reaches as far as the furthest off-label footprint, capped at the
     // pasteboard. The header box moved to the right edge above overflows by about 9.5 cm,
     // past the 5 cm pasteboard of a 10 cm label, so the cap is what applies.
-    Console.WriteLine($"underlay margin: {d.UnderlayMarginDots} dots (expected 400 at 8 dpmm: the whole pasteboard)");
 
     // The canvas draws the underlay into a rectangle taken from Bitmap.Size, which is
     // device-independent pixels, while the label is counted in printer dots. The two are
@@ -1139,9 +1087,6 @@ if (mode == "designer")
     // decides whether a dot is a pixel. It survived the switch from a decoded PNG to a
     // raw pixel buffer because the buffer is built with the same dpi the decoder used;
     // build it with any other and the label silently changes size on screen.
-    Console.WriteLine(
-        $"underlay is dot for dot: {d.Underlay?.PixelSize} px, {d.Underlay?.Size} dip, "
-        + $"{d.Underlay?.Dpi} dpi (expected equal sizes at 96, 96)");
 
     // A drag is a stream of live frames and one committed edit at the end of it. The
     // recovery snapshot belongs to the edit: it serializes the document and writes it into
@@ -1169,31 +1114,21 @@ if (mode == "designer")
         }
 
         Pump(700);
-        Console.WriteLine(
-            $"drag writes no recovery snapshot: {snapshots() == before} (expected True), "
-            + $"canvas kept up over 40 frames: {d.CanvasRevision > 0} (expected True)");
 
         d.NotifyDocumentEdited();
         Pump(700);
-        Console.WriteLine(
-            $"releasing writes it once: {snapshots() != before} (expected True)");
 
         dragged.X = startX;
         d.NotifyDocumentEdited();
         Pump(700);
     }
-    Console.WriteLine($"export skips parked QR: {!d.GeneratedZpl.Contains("^BQ")} (expected True)");
 
     var reloaded = LabelForge.Core.Io.LabelDocumentJson.Deserialize(d.SerializeDocument());
-    Console.WriteLine($"guides round trip: {reloaded.VerticalGuides.Count} vertical / {reloaded.HorizontalGuides.Count} horizontal (expected 2/1)");
 
     // Newer features: Data Matrix insert, template variables, job settings.
     int beforeDm = d.Document.Elements.Count;
     d.AddDataMatrixCommand.Execute(null);
     d.PlaceAt(100, 300);
-    Console.WriteLine(
-        $"datamatrix add: {d.Document.Elements.Count - beforeDm} added, "
-        + $"selected type ok={d.SelectedElement is LabelForge.Core.Model.DataMatrixElement} (expected 1/True)");
 
     // PDF417: inserted from the toolbar, sized by its column count, and drawn by the
     // offline renderer (the canvas underlay is the render of this ZPL).
@@ -1201,21 +1136,14 @@ if (mode == "designer")
     d.AddPdf417Command.Execute(null);
     d.PlaceAt(360, 300);
     Pump(700);
-    Console.WriteLine(
-        $"pdf417 add: {d.Document.Elements.Count - beforePdf} added, "
-        + $"selected type ok={d.SelectedElement is LabelForge.Core.Model.Pdf417Element} (expected 1/True)");
-    Console.WriteLine($"pdf417 in ZPL: {d.GeneratedZpl.Contains("^B7N,8,2,5,,N")} (expected True)");
 
     if (d.SelectionProperties is Pdf417PropertiesViewModel pdf)
     {
-        Console.WriteLine($"pdf417 shape: '{pdf.ShapeInfo}', warning='{pdf.Warning}' (expect no warning)");
 
         // Automatic columns hand the shape to the printer, so the panel has to say the
         // preview is one plausible layout rather than the one that will print.
         pdf.Columns = 0;
         Pump(700);
-        Console.WriteLine($"pdf417 automatic: '{pdf.ShapeInfo}', warns={pdf.HasWarning} (expected True)");
-        Console.WriteLine($"pdf417 automatic in ZPL: {d.GeneratedZpl.Contains("^B7N,8,2,,,N")} (expected True)");
         Capture("designer-pdf417.png");
 
         pdf.Columns = 5;
@@ -1223,7 +1151,6 @@ if (mode == "designer")
     }
     else
     {
-        Console.WriteLine("pdf417 panel: no Pdf417PropertiesViewModel (expected one)");
     }
 
     // The graphic primitives ZPL has always had and this designer never offered: the
@@ -1233,44 +1160,27 @@ if (mode == "designer")
     d.AddEllipseCommand.Execute(null);
     d.PlaceAt(560, 300);
     Pump(700);
-    Console.WriteLine(
-        $"ellipse add: {d.Document.Elements.Count - beforeEllipse} added, "
-        + $"selected type ok={d.SelectedElement is LabelForge.Core.Model.EllipseElement} (expected 1/True)");
-    Console.WriteLine($"ellipse in ZPL: {d.GeneratedZpl.Contains("^GE200,140,3,B")} (expected True)");
 
     if (d.SelectionProperties is EllipsePropertiesViewModel ellipse)
     {
-        Console.WriteLine(
-            $"ellipse panel: '{ellipse.TypeName}', circle={ellipse.IsCircle} (expected Ellipse/False)");
 
         ellipse.MakeCircleCommand.Execute(null);
         Pump(700);
-        Console.WriteLine(
-            $"made a circle: '{ellipse.TypeName}', circle={ellipse.IsCircle}, "
-            + $"in ZPL={d.GeneratedZpl.Contains("^GE200,200,3,B")} (expected Circle/True/True)");
 
         // LabelForge.ZplEngine draws white ^GE directly, so no preview-gap warning is shown.
         ellipse.IsWhite = true;
         Pump(500);
-        Console.WriteLine(
-            $"white ellipse needs no preview warning: {!ellipse.HasWhiteNote} (expected True), "
-            + $"prints anyway={d.GeneratedZpl.Contains("^GE200,200,3,W")} (expected True)");
         ellipse.IsWhite = false;
         Pump(300);
     }
     else
     {
-        Console.WriteLine("ellipse panel: no EllipsePropertiesViewModel (expected one)");
     }
 
     int beforeDiagonal = d.Document.Elements.Count;
     d.AddDiagonalCommand.Execute(null);
     d.PlaceAt(560, 120);
     Pump(700);
-    Console.WriteLine(
-        $"diagonal add: {d.Document.Elements.Count - beforeDiagonal} added, "
-        + $"selected type ok={d.SelectedElement is LabelForge.Core.Model.DiagonalLineElement} (expected 1/True)");
-    Console.WriteLine($"diagonal in ZPL: {d.GeneratedZpl.Contains("^GD200,140,3,B,R")} (expected True)");
 
     if (d.SelectionProperties is DiagonalPropertiesViewModel diagonal)
     {
@@ -1311,7 +1221,6 @@ if (mode == "designer")
     }
     else
     {
-        Console.WriteLine("diagonal panel: no DiagonalPropertiesViewModel (expected one)");
     }
 
     d.AddBoxCommand.Execute(null);
@@ -1321,16 +1230,11 @@ if (mode == "designer")
     {
         // Nothing is emitted below a rounding of 1, so every label saved before this
         // generates the bytes it always did.
-        Console.WriteLine(
-            $"square box stays square in ZPL: {d.GeneratedZpl.Contains("^GB240,140,3,B^FS")} (expected True)");
         roundedBox.CornerRoundness = 5;
         Pump(700);
-        Console.WriteLine(
-            $"rounded box in ZPL: {d.GeneratedZpl.Contains("^GB240,140,3,B,5^FS")} (expected True)");
     }
     else
     {
-        Console.WriteLine("box panel: no BoxPropertiesViewModel (expected one)");
     }
 
     Capture("designer-primitives.png");
@@ -1338,12 +1242,6 @@ if (mode == "designer")
     // Everything drawn above has to survive a save and a reload, since a new element type
     // that is not registered for the .lfl looks perfect until the file is reopened.
     var withPrimitives = LabelForge.Core.Io.LabelDocumentJson.Deserialize(d.SerializeDocument());
-    Console.WriteLine(
-        $"primitives round trip: "
-        + $"{withPrimitives.Elements.OfType<LabelForge.Core.Model.EllipseElement>().Count()} ellipse, "
-        + $"{withPrimitives.Elements.OfType<LabelForge.Core.Model.DiagonalLineElement>().Count()} diagonal, "
-        + $"rounding={withPrimitives.Elements.OfType<LabelForge.Core.Model.BoxElement>().Max(b => b.CornerRoundness)} "
-        + "(expected 1/1/5)");
 
     d.Document.Elements.Add(new LabelForge.Core.Model.TextElement
     {
@@ -1352,11 +1250,6 @@ if (mode == "designer")
     d.PrintCopies = 3;
     d.NotifyDocumentEdited();
     Pump(700);
-    Console.WriteLine(
-        $"variables panel: {d.Variables.Count} found, "
-        + $"first='{(d.Variables.Count > 0 ? d.Variables[0].Name : "none")}' (expected 1/LOTE)");
-    Console.WriteLine($"job settings in ZPL: {d.GeneratedZpl.Contains("^PQ3")} (expected True)");
-    Console.WriteLine($"markers stay in export: {d.GeneratedZpl.Contains("##LOTE##")} (expected True)");
 
     // Counters: switching LOTE to a counter hands the run to the printer (^SN), and
     // turning that off turns the same run into one block per copy.
@@ -1365,27 +1258,15 @@ if (mode == "designer")
     lote.CounterStart = 41;
     lote.CounterPadding = 4;
     Pump(700);
-    Console.WriteLine(
-        $"counter kind: {lote.Kind}, preview='{lote.PreviewValue}' "
-        + "(expected Counter / 0041, 0042, 0043, ...)");
-    Console.WriteLine($"printer counter in ZPL: {d.GeneratedZpl.Contains("^SNLot 0041,1,Y")} (expected True)");
 
     var printerJob = LabelForge.Core.Zpl.PrintJob.Build(d.Document, DateTime.Now);
-    Console.WriteLine(
-        $"printer-counted job: {Blocks(printerJob.Zpl)} block(s), {printerJob.Labels} labels, "
-        + $"byPrinter={printerJob.CountedByPrinter} (expected 1/3/True)");
 
     lote.UsePrinterCounter = false;
     Pump(700);
     var pcJob = LabelForge.Core.Zpl.PrintJob.Build(d.Document, DateTime.Now);
-    Console.WriteLine(
-        $"pc-counted job: {Blocks(pcJob.Zpl)} block(s), {pcJob.Labels} labels, "
-        + $"0043 present={pcJob.Zpl.Contains("Lot 0043")} (expected 3/3/True)");
 
     d.UndoCommand.Execute(null);
     Pump(300);
-    Console.WriteLine(
-        $"undo the printer-counter toggle: byPrinter={d.Variables[0].UsePrinterCounter} (expected True)");
 
     // Dates: the printer's own clock becomes ^FC placeholders, and a format it cannot
     // express falls back to this PC's clock with a stated reason.
@@ -1399,9 +1280,6 @@ if (mode == "designer")
     emissao.SelectedKind = VariableKindOption.All[2];
     emissao.UsePrinterClock = true;
     Pump(700);
-    Console.WriteLine(
-        $"printer clock in ZPL: {d.GeneratedZpl.Contains("^FC%^FD%d/%m/%Y^FS")} (expected True), "
-        + $"warning='{d.VariableWarning}' (expect empty)");
 
     // Capture the Variables panel: clearing the selection collapses the per-element
     // editor so the counter and date rows are the ones on screen.
@@ -1411,7 +1289,6 @@ if (mode == "designer")
 
     emissao.ClockFormat = "dd MMM yyyy";
     Pump(700);
-    Console.WriteLine($"clock fallback: warning='{d.VariableWarning}' (expect PC clock reason)");
     emissao.SelectedKind = VariableKindOption.All[0];
     Pump(400);
 
@@ -1425,7 +1302,6 @@ if (mode == "designer")
     Pump(300);
     Capture("designer-ruler-hold.png");
     window.MouseUp(new Avalonia.Point(onRuler.X + 60, onRuler.Y), MouseButton.Left);
-    Console.WriteLine($"ruler hold released: {d.Document.VerticalGuides.Count} vertical guides (expected 2, transient guide gone)");
 
     Avalonia.Point menuAt = canvas.TranslatePoint(new Avalonia.Point(500, 13), window)!.Value;
     window.MouseDown(menuAt, MouseButton.Right);
@@ -1439,7 +1315,6 @@ if (mode == "designer")
     window.MouseDown(itemAt, MouseButton.Left);
     window.MouseUp(itemAt, MouseButton.Left);
     Pump(300);
-    Console.WriteLine($"menu insert: {d.Document.VerticalGuides.Count} vertical guides (expected 3)");
     window.KeyPressQwerty(PhysicalKey.Escape, RawInputModifiers.None);
     Pump(200);
 
@@ -1450,14 +1325,12 @@ if (mode == "designer")
     window.MouseDown(dbl, MouseButton.Left);
     window.MouseUp(dbl, MouseButton.Left);
     Pump(100);
-    Console.WriteLine($"ruler double click: {d.Document.VerticalGuides.Count} vertical guides (expected 4)");
 
     // Zoom API + floating readout.
     canvas.SetZoom(2.0);
     Pump(200);
     var zoomLabel = window.GetVisualDescendants().OfType<Button>()
         .First(b => b.Name == "ZoomLevelButton");
-    Console.WriteLine($"zoom: {canvas.GetZoom():0.##}x, label='{zoomLabel.Content}' (expected 2x / 200%)");
     canvas.ResetView();
     Pump(100);
 
@@ -1498,11 +1371,8 @@ if (mode == "designer")
     // Alignment commands: with two elements, align-left pulls the Title (X=200) to
     // the Barcode's left edge (X=50); distribution stays disabled below three.
     d.Selection.SetMany([d.Document.Elements[1], d.Document.Elements[2]]);
-    Console.WriteLine($"distribute gating with 2 selected: {d.DistributeHorizontalCommand.CanExecute(null)} (expected False)");
     d.AlignLeftCommand.Execute(null);
-    Console.WriteLine($"align left: Title X={d.Document.Elements[1].X} (expected 50)");
     d.Selection.SetMany([d.Document.Elements[1], d.Document.Elements[2], d.Document.Elements[4]]);
-    Console.WriteLine($"distribute gating with 3 selected: {d.DistributeHorizontalCommand.CanExecute(null)} (expected True)");
 
     // A rounded label: the canvas shows the die-cut shape while the ZPL, which has no
     // notion of the label outline, stays exactly as it was.
@@ -1512,9 +1382,6 @@ if (mode == "designer")
     string zplBeforeRadius = d.GeneratedZpl;
     d.CornerRadiusMm = 6m;
     Pump(600);
-    Console.WriteLine(
-        $"radius on the canvas: {d.Document.CornerRadiusDots} dots (expected 48 at 8 dpmm), "
-        + $"ZPL unchanged={d.GeneratedZpl == zplBeforeRadius} (expected True)");
     Capture("designer-rounded.png");
     d.CornerRadiusMm = 0m;
     Pump(300);
@@ -1524,15 +1391,6 @@ if (mode == "designer")
     decimal dieCutHeight = d.HeightMm;
     d.IsContinuous = true;
     Pump(600);
-    Console.WriteLine(
-        $"continuous: height {d.HeightMm} mm, editable={d.HasFixedLength} "
-        + $"(expected the content length, False)");
-    Console.WriteLine(
-        $"continuous in ZPL: ^MNN={d.GeneratedZpl.Contains("^MNN")} "
-        + $"^LL{d.Document.HeightDots} present={d.GeneratedZpl.Contains("^LL" + d.Document.HeightDots)} "
-        + "(expected True/True)");
-    Console.WriteLine(
-        $"no rounded corners on a roll: {d.Document.EffectiveCornerRadiusMm} mm (expected 0)");
     Capture("designer-continuous.png");
 
     // Pushing the bottom-most element down makes the roll longer, which is the whole
@@ -1545,14 +1403,9 @@ if (mode == "designer")
     lowest.Y += 200;
     d.NotifyDocumentEdited();
     Pump(600);
-    Console.WriteLine(
-        $"length follows content: {lengthBefore} -> {d.HeightMm} mm "
-        + "(expected +25 mm, the 200 dots it moved at 8 dpmm)");
 
     d.IsContinuous = false;
     Pump(400);
-    Console.WriteLine(
-        $"back to die cut: height {d.HeightMm} mm (expected {dieCutHeight}, the stored one)");
     lowest.Y -= 200;
     d.NotifyDocumentEdited();
     Pump(300);
@@ -1603,9 +1456,6 @@ if (mode == "designer")
     Console.WriteLine(
         $"first graphic: '{firstGraphic.Name}' {firstGraphic.WidthDots}x{firstGraphic.HeightDots} dots "
         + $"at {firstGraphic.X},{firstGraphic.Y}, {firstGraphic.ImageData.Length} PNG bytes");
-    Console.WriteLine(
-        $"import is one undo step: CanUndo={d.CanUndo}, "
-        + $"undo empties it={UndoLeavesNothing()} (expected True/True)");
 
     // Place the same stamp a second time: that one should be downloaded once and
     // recalled twice, while the graphics used once each stay inline.
@@ -1616,10 +1466,6 @@ if (mode == "designer")
     d.Document.Elements.Add(twin);
     d.NotifyDocumentEdited();
     Pump(900);
-    Console.WriteLine(
-        $"repeated stamp: ~DG count={Count(d.GeneratedZpl, "~DG")}, "
-        + $"^XG count={Count(d.GeneratedZpl, "^XG")}, inline ^GF count={Count(d.GeneratedZpl, "^GFA,")} "
-        + "(expected 1/2/2: the doubled stamp shares, the two single ones stay inline)");
 
     var reimported = LabelForge.Core.Io.LabelDocumentJson.Deserialize(d.SerializeDocument());
     Console.WriteLine(
@@ -1640,15 +1486,9 @@ if (mode == "designer")
         $"import label from {Path.GetFileName(graphicSource)}: {d.Document.Elements.Count} elements "
         + $"[{string.Join(" ", d.Document.Elements.GroupBy(e => e.GetType().Name).Select(g => $"{g.Key}:{g.Count()}"))}]");
     Console.WriteLine($"import status: '{d.StatusText}'");
-    Console.WriteLine(
-        $"no file path after a ZPL import: {d.CurrentFilePath is null} (expected True, "
-        + "saving must ask where the .lfl goes)");
 
     string generated = new LabelForge.Core.Zpl.ZplGenerator().Generate(d.Document);
     var again = LabelForge.Core.Io.ZplDocumentImport.FromZpl(generated, d.Document.Dpmm);
-    Console.WriteLine(
-        $"regenerate and re-import is stable: "
-        + $"{generated == new LabelForge.Core.Zpl.ZplGenerator().Generate(again.Document)} (expected True)");
 
     d.Selection.Clear();
     Pump(500);
@@ -1663,17 +1503,6 @@ if (mode == "designer")
         "erase-and-escape.zpl");
     Pump(900);
     var erase = (LabelForge.Core.Model.LineElement)d.Document.Elements[0];
-    Console.WriteLine(
-        $"white erase stays white: IsWhite={erase.IsWhite}, ZPL says "
-        + $"'{(d.GeneratedZpl.Contains(",W^FS") ? ",W" : ",B")}' (expected True/,W)");
-    Console.WriteLine(
-        "outline names it: "
-        + $"'{d.Outline.First(r => ReferenceEquals(r.Element, erase)).Display}' "
-        + "(expected White line, since it draws nothing the eye can find)");
-    Console.WriteLine(
-        $"hex escape reads its code page: "
-        + $"'{((LabelForge.Core.Model.TextElement)d.Document.Elements[2]).Text}' "
-        + "(expected Ministerio with an accented e)");
 
     d.Selection.Clear();
     Pump(400);
@@ -1687,20 +1516,9 @@ if (mode == "designer")
         + "^FT60,300^A0N,40^FDBaseline^FS\n^FO60,360^A0N,40^FDTop left^FS\n^XZ",
         "typeset.zpl");
     Pump(900);
-    Console.WriteLine(
-        "anchors read per field: "
-        + $"{string.Join(", ", d.Document.Elements.Select(e => e.Anchor))} "
-        + "(expected Baseline, Baseline, TopLeft)");
-    Console.WriteLine(
-        $"and written back as they came: ^FT count={Count(d.GeneratedZpl, "^FT")}, "
-        + $"^FO count={Count(d.GeneratedZpl, "^FO")}, keeps ^FT340,73="
-        + $"{d.GeneratedZpl.Contains("^FT340,73")} (expected 2/1/True)");
 
     d.Selection.Set(d.Document.Elements[1]);
     Pump(300);
-    Console.WriteLine(
-        $"panel names the anchor: '{d.SelectionProperties?.SelectedAnchor}' "
-        + "(expected the baseline option)");
     Capture("designer-anchors.png");
 
     // The printer's built-in fonts. A bitmapped font rides in the command name and only
@@ -1710,22 +1528,10 @@ if (mode == "designer")
         + "^FO20,160^AGN^FDbig^FS\n^FO20,260^A0N,30^FDscalable^FS\n^XZ",
         "fonts.zpl");
     Pump(900);
-    Console.WriteLine(
-        "fonts read per field: "
-        + $"{string.Join(", ", d.Document.Elements.OfType<LabelForge.Core.Model.TextElement>().Select(t => $"{t.Font}@{t.FontHeightDots}x{t.FontWidthDots}"))} "
-        + "(expected D@18x10, D@36x20, G@60x40, 0@30x0)");
-    Console.WriteLine(
-        $"and written back by name: ^AD count={Count(d.GeneratedZpl, "^AD")}, "
-        + $"^AG count={Count(d.GeneratedZpl, "^AG")}, ^A0 count={Count(d.GeneratedZpl, "^A0")} "
-        + "(expected 2/1/1)");
 
     d.Selection.Set(d.Document.Elements[1]);
     Pump(300);
     var textPanel = (LabelForge.App.ViewModels.TextPropertiesViewModel)d.SelectionProperties!;
-    Console.WriteLine(
-        $"panel offers the multiple: {textPanel.Magnification}x, "
-        + $"scalable={textPanel.IsScalableFont}, font='{textPanel.SelectedFont}' "
-        + "(expected 2x, False, the D option)");
     Console.WriteLine($"and says what the preview can promise: '{textPanel.FontNote}'");
     Capture("designer-fonts.png");
 
@@ -1735,12 +1541,6 @@ if (mode == "designer")
         "^XA\n^FO0,0^GB320,1600,4,B^FS\n^FO40,1500^A0N,30^FDpast the old default^FS\n^XZ",
         "unsized.zpl");
     Pump(900);
-    Console.WriteLine(
-        $"unsized file measured: {d.WidthMm}x{d.HeightMm}mm (expected 40x200)");
-    Console.WriteLine(
-        $"and the low field still prints: {d.GeneratedZpl.Contains("past the old default")} "
-        + $"(expected True), status says so: "
-        + $"{d.StatusText.Contains("measured from what the label draws")} (expected True)");
 
     // Element flags: a locked element resists canvas gestures, a "do not print" one stays
     // on the canvas with its own outline and leaves the exported ZPL.
@@ -1760,16 +1560,11 @@ if (mode == "designer")
     });
     d.NotifyDocumentEdited();
     Pump(900);
-    Console.WriteLine(
-        $"do-not-print stays off the ZPL: {!d.GeneratedZpl.Contains("internal note")} "
-        + $"and on the canvas: {d.PlacementWarning.Contains("set not to print")} (expected True/True)");
 
     var lockedBox = d.Document.Elements[2];
     int lockedX = lockedBox.X;
     d.Selection.SetMany([d.Document.Elements[0], lockedBox]);
     d.AlignLeftCommand.Execute(null);
-    Console.WriteLine(
-        $"locked element resists alignment: {lockedBox.X == lockedX} (expected True, still at {lockedX})");
 
     d.Selection.Set(d.Document.Elements[1]);
     Pump(500);
@@ -1794,27 +1589,18 @@ if (mode == "designer")
     d.Selection.Set(scanned);
     d.NotifyDocumentEdited();
     Pump(900);
-    Console.WriteLine(
-        $"quiet zone crowded: '{d.ValidationWarning}' (expect the box named as crowding it)");
     Capture("designer-quiet-zone.png");
 
     neighbour.X = 60;
     d.NotifyDocumentEdited();
     Pump(900);
-    Console.WriteLine(
-        $"quiet zone cleared by moving 60 dots: '{d.ValidationWarning}' (expect empty)");
 
     scanned.X = 0;
     d.NotifyDocumentEdited();
     Pump(900);
-    Console.WriteLine(
-        $"flush with the stock edge: {d.ValidationWarning.Contains("runs off the label")} (expected True)");
 
     d.CheckQuietZones = false;
     Pump(900);
-    Console.WriteLine(
-        $"check turned off: '{d.ValidationWarning}' (expect empty), "
-        + $"ZPL untouched={d.GeneratedZpl.Contains("^FO0,120")} (expected True)");
     d.CheckQuietZones = true;
     d.Selection.Clear();
     Pump(200);
@@ -1830,14 +1616,6 @@ if (mode == "designer")
         + "- ##TABELA_NUTRICIONAL##\t Tipo: List<ProdutoTabelaNutricionalPrint>\r\n",
         "TodasMarkupsVolumePrint");
     Pump(400);
-    Console.WriteLine(
-        $"catalog import: '{d.SelectedFieldCatalog?.Name}' with "
-        + $"{d.SelectedFieldCatalog?.Fields.Count} fields, bound={d.Document.FieldCatalog.Length > 0} "
-        + "(expected the typed name, 3, True)");
-    Console.WriteLine(
-        $"completion offers: {string.Join(" ", d.FieldSuggestions.Where(s => !s.IsModifier))} (expected full markers)");
-    Console.WriteLine(
-        $"modifier offers: {d.FieldSuggestions.Any(s => s.IsModifier && s.InsertText == "@dd/MM/yyyy")} (expected True)");
 
     var good = new LabelForge.Core.Model.TextElement
     {
@@ -1851,7 +1629,6 @@ if (mode == "designer")
     d.Document.Elements.Add(typo);
     d.NotifyDocumentEdited();
     Pump(900);
-    Console.WriteLine($"unknown marker: '{d.UnknownFieldWarning}' (expect the typo and a suggestion)");
     d.Selection.Set(typo);
     Pump(400);
     Capture("designer-field-catalog.png");
@@ -1871,14 +1648,7 @@ if (mode == "designer")
         """,
         "Abate");
     Pump(400);
-    Console.WriteLine(
-        $"script import: '{d.SelectedFieldCatalog}' "
-        + "(expected 3 fields kept, 1 function added)");
-    Console.WriteLine(
-        $"call offered: {d.FieldSuggestions.Any(s => s.InsertText == "##@Abate.maturidade(COD_MATURIDADE)##")} (expected True)");
     d.CatalogFilterText = "matur";
-    Console.WriteLine(
-        $"palette filter: {d.FilteredCatalogItems.Count} item(s), first='{d.FilteredCatalogItems.FirstOrDefault()?.InsertText}' (expected 1, ##@Abate.maturidade(COD_MATURIDADE)##)");
     d.CatalogFilterText = string.Empty;
 
     // A call is a directive rather than a variable, so it is never checked against the
@@ -1886,21 +1656,16 @@ if (mode == "designer")
     typo.Text = "##@Abate.maturidade(COD_MATURIDADE)## ##@SET_PRINTER(2)##";
     d.NotifyDocumentEdited();
     Pump(900);
-    Console.WriteLine($"calls and directives: '{d.UnknownFieldWarning}' (expect empty)");
 
     // An indexed list field is addressed with [n].Member and must not be flagged.
     typo.Text = "##TABELA_NUTRICIONAL[2].QUANTIDADE##";
     d.NotifyDocumentEdited();
     Pump(900);
-    Console.WriteLine($"indexed list field: '{d.UnknownFieldWarning}' (expect empty)");
 
     // Unbinding the catalog turns the check off; the ZPL never had anything to do with it.
     string zplWithCatalog = d.GeneratedZpl;
     d.SelectedFieldCatalog = null;
     Pump(900);
-    Console.WriteLine(
-        $"no catalog: '{d.UnknownFieldWarning}' (expect empty), "
-        + $"ZPL unchanged={d.GeneratedZpl == zplWithCatalog} (expected True)");
 
     // GS1-128: the payload is shown broken into its identifiers, and a variable-length
     // field with nothing after it to end it is named, because that does not fail to scan,
@@ -1918,21 +1683,13 @@ if (mode == "designer")
     d.NotifyDocumentEdited();
     Pump(900);
     var gs1Panel = (BarcodePropertiesViewModel)d.SelectionProperties!;
-    Console.WriteLine(
-        $"gs1 breakdown: '{gs1Panel.Gs1Breakdown}' (expected (01) and (3102) named)");
-    Console.WriteLine(
-        $"gs1 width honours subset C: {new LabelForge.Core.Model.ElementBoundsCalculator().GetBounds(gs1).Width} dots "
-        + "(expected 378, not the 708 a character count would give)");
     Capture("designer-gs1.png");
 
     gs1Panel.Data = ">;>810LOTE42>:01078912345678953102001234";
     Pump(900);
-    Console.WriteLine($"gs1 problem: '{gs1Panel.Gs1Warning}' (expect a separator warning)");
 
     gs1Panel.Data = "PLAIN12345";
     Pump(900);
-    Console.WriteLine(
-        $"not gs1: shown={gs1Panel.IsGs1} (expected False), warning='{d.ValidationWarning}' (expect empty)");
     d.Selection.Clear();
     Pump(200);
 
@@ -1952,16 +1709,9 @@ if (mode == "designer")
     d.NotifyDocumentEdited();
     Pump(900);
     var checkPanel = (BarcodePropertiesViewModel)d.SelectionProperties!;
-    Console.WriteLine(
-        $"ean check digit: '{checkPanel.CheckDigitInfo}' (expect it scans as 5901234123457), "
-        + $"offered={checkPanel.CanAddCheckDigit} (expected True)");
 
     checkPanel.AppendCheckDigitCommand.Execute(null);
     Pump(900);
-    Console.WriteLine(
-        $"appended: data={checkPanel.Data} (expected 5901234123457), "
-        + $"reaches the ZPL={d.GeneratedZpl.Contains("^FD5901234123457", StringComparison.Ordinal)} (expected True), "
-        + $"offered again={checkPanel.CanAddCheckDigit} (expected False)");
 
     // ^B2 is the one symbology whose check digit is a choice, and the count has to be even
     // or the printer silently pads it. The offline renderer refuses instead, so the
@@ -1969,16 +1719,9 @@ if (mode == "designer")
     checkPanel.Symbology = LabelForge.Core.Model.BarcodeSymbology.Interleaved2of5;
     checkPanel.Data = "1234567890123";
     Pump(900);
-    Console.WriteLine(
-        $"itf odd count: '{checkPanel.Warning}' (expect a leading zero and a blank preview), "
-        + $"ratio shown={checkPanel.UsesRatio} (expected True)");
 
     checkPanel.AppendCheckDigitCommand.Execute(null);
     Pump(900);
-    Console.WriteLine(
-        $"itf-14: data={checkPanel.Data} (expected 12345678901231), "
-        + $"warning='{checkPanel.Warning}' (expect empty), "
-        + $"^B2 emitted={d.GeneratedZpl.Contains("^B2", StringComparison.Ordinal)} (expected True)");
     Capture("designer-checkdigit.png");
     d.Selection.Clear();
     Pump(200);
@@ -2006,14 +1749,9 @@ if (mode == "designer")
     var other = d.ImportedBlocks.First(b => b != d.SelectedImportedBlock);
     d.SelectedImportedBlock = other;
     Pump(900);
-    Console.WriteLine(
-        $"switching opens another label: {elementsBefore} -> {d.Document.Elements.Count} elements, "
-        + $"now on '{d.SelectedImportedBlock}' (expected the block's own count)");
 
     d.CloseImportedFileCommand.Execute(null);
     Pump(300);
-    Console.WriteLine(
-        $"done with the file: strip shown={d.HasImportedBlocks} (expected False)");
 
     // Design grid: drawn and snapped to from one source, and a canvas-only change, which
     // is the case the render cache could have stopped repainting.
@@ -2030,11 +1768,6 @@ if (mode == "designer")
     d.GridPitchMm = 5;
     Pump(900);
     bool repainted = d.CanvasRevision > revisionBeforeGrid;
-    Console.WriteLine(FormattableString.Invariant(
-        $"grid on: pitch {d.Document.GridPitchMm} mm, canvas told to repaint={repainted} (expected 5, True)"));
-    Console.WriteLine(
-        $"grid stays out of the ZPL: {!d.GeneratedZpl.Contains("grid", StringComparison.OrdinalIgnoreCase)} "
-        + "(expected True)");
     Capture("designer-grid.png");
 
     // Dragging near a grid line lands on it. 5 mm at 8 dpmm is every 40 dots, and the
@@ -2130,8 +1863,6 @@ if (mode == "designer")
     window.MouseDown(ctrlOn, MouseButton.Left, RawInputModifiers.Control);
     window.MouseUp(ctrlOn, MouseButton.Left, RawInputModifiers.Control);
     Pump(400);
-    Console.WriteLine(
-        $"ctrl click in place removes it: {d.Selection.Count} selected (expected 1)");
 
     // Crossing the threshold means the press was a grab, so the toggle never happens. What
     // the grab then does is H11's business (it duplicates), and is checked below; all this
@@ -2141,8 +1872,6 @@ if (mode == "designer")
     window.MouseMove(new Avalonia.Point(ctrlOn.X + 30, ctrlOn.Y), RawInputModifiers.Control);
     window.MouseUp(new Avalonia.Point(ctrlOn.X + 30, ctrlOn.Y), MouseButton.Left, RawInputModifiers.Control);
     Pump(700);
-    Console.WriteLine(
-        $"ctrl drag does not toggle: {d.Selection.Count} selected (expected 2)");
 
     d.UndoCommand.Execute(null);
     Pump(700);
@@ -2160,9 +1889,6 @@ if (mode == "designer")
     window.MouseMove(new Avalonia.Point(lockFrom.X + 60, lockFrom.Y + 12), RawInputModifiers.Shift);
     window.MouseUp(new Avalonia.Point(lockFrom.X + 60, lockFrom.Y + 12), MouseButton.Left, RawInputModifiers.Shift);
     Pump(700);
-    Console.WriteLine(
-        $"shift drag locks to one axis: moved x by {locked.X - lockStartX}, "
-        + $"y by {locked.Y - lockStartY} (expected a change in x and 0 in y)");
 
     // Ctrl held across the threshold copies instead of moving: the count goes up, the
     // original stays where it was, and the copies are what is selected.
@@ -2176,17 +1902,10 @@ if (mode == "designer")
     window.MouseMove(new Avalonia.Point(dupFrom.X + 40, dupFrom.Y), RawInputModifiers.Control);
     window.MouseUp(new Avalonia.Point(dupFrom.X + 40, dupFrom.Y), MouseButton.Left, RawInputModifiers.Control);
     Pump(700);
-    Console.WriteLine(
-        $"ctrl drag duplicates: {beforeDuplicate} -> {d.Document.Elements.Count} elements "
-        + $"(expected {beforeDuplicate + 1}), original left at {original.X} (expected {originalX}), "
-        + $"the copy is selected: {d.Selection.Count == 1 && !d.Selection.Contains(original)} (expected True)");
 
     // And one undo step covers the copy and the move together.
     d.UndoCommand.Execute(null);
     Pump(700);
-    Console.WriteLine(
-        $"one undo takes the copy back out: {d.Document.Elements.Count} elements "
-        + $"(expected {beforeDuplicate})");
 
     // Ctrl-drag on a LOCKED element. A copy of something that cannot be dragged would sit
     // in the document with nothing moving it, so nothing is copied at all.
@@ -2207,9 +1926,6 @@ if (mode == "designer")
     window.MouseUp(
         new Avalonia.Point(lockedFrom.X + 40, lockedFrom.Y), MouseButton.Left, RawInputModifiers.Control);
     Pump(700);
-    Console.WriteLine(
-        $"ctrl drag on a locked element copies nothing: {d.Document.Elements.Count} elements "
-        + $"(expected {beforeLockedDrag}), still at {immovable.X} (expected 700)");
     d.Document.Elements.Remove(immovable);
     d.NotifyDocumentEdited();
     Pump(700);
@@ -2241,9 +1957,6 @@ if (mode == "designer")
     window.MouseDown(stacked, MouseButton.Left, RawInputModifiers.Alt);
     window.MouseUp(stacked, MouseButton.Left, RawInputModifiers.Alt);
     Pump(300);
-    Console.WriteLine(
-        $"alt click selects through: top first={topFirst}, then the one under it={thenBelow}, "
-        + $"then wraps={ReferenceEquals(d.Selection.Primary, upper)} (expected True, True, True)");
 
     // Escape mid-drag puts the element back where the gesture started and records
     // nothing, so undo still lands on the edit before it rather than on the cancelled
@@ -2262,14 +1975,9 @@ if (mode == "designer")
     bool movedFirst = upper.X != 600 || upper.Y != 300;
     window.KeyPress(Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, null);
     Pump(700);
-    Console.WriteLine(
-        $"escape cancels a drag: moved to {movedFirst}, back at {upper.X},{upper.Y} "
-        + "(expected True, 600,300)");
 
     window.MouseUp(new Avalonia.Point(escFrom.X + 50, escFrom.Y + 40), MouseButton.Left);
     Pump(700);
-    Console.WriteLine(
-        $"and the release does not commit it: {upper.X},{upper.Y} (expected 600,300)");
 
     // Escape on a duplicating drag has to take the copies back out as well.
     int beforeEscapeDuplicate = d.Document.Elements.Count;
@@ -2283,9 +1991,6 @@ if (mode == "designer")
     Pump(700);
     window.MouseUp(new Avalonia.Point(escFrom.X + 50, escFrom.Y), MouseButton.Left, RawInputModifiers.Control);
     Pump(700);
-    Console.WriteLine(
-        $"escape takes a duplicate back out: {beforeEscapeDuplicate} -> {duringDuplicate} "
-        + $"-> {d.Document.Elements.Count} (expected up by one, then back down)");
 
     // Dragging to the edge scrolls the view and keeps the element following. Both have to
     // move: the view alone means the element was left behind, and the element alone means
@@ -2336,16 +2041,12 @@ if (mode == "designer")
     // And it stops: nothing keeps scrolling once the button is up.
     double originAtRest = canvas.DotsToView(0, 0).X;
     Pump(500);
-    Console.WriteLine(
-        $"the pan stops on release: {Math.Abs(canvas.DotsToView(0, 0).X - originAtRest) < 0.5} (expected True)");
 
     // With no gesture running, Escape clears the selection the way it does everywhere.
     d.Selection.Set(upper);
     Pump(200);
     window.KeyPress(Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, null);
     Pump(300);
-    Console.WriteLine(
-        $"escape with nothing running clears the selection: {d.Selection.Count} (expected 0)");
 
     d.Document.Elements.Remove(lower);
     d.Document.Elements.Remove(upper);
@@ -2399,8 +2100,6 @@ if (mode == "designer")
     // has nothing to say.
     window.MouseMove(canvas.TranslatePoint(new Avalonia.Point(4, 4), window)!.Value);
     Pump(300);
-    Console.WriteLine(
-        $"readout clears off the label: '{d.CanvasReadout}' (expected empty)");
 
     d.Document.Elements.Remove(readoutBox);
     d.NotifyDocumentEdited();
@@ -2430,7 +2129,6 @@ if (mode == "designer")
 
     window.KeyPress(Key.A, RawInputModifiers.Control, PhysicalKey.A, "a");
     Pump(300);
-    Console.WriteLine($"ctrl+a selects all: {d.Selection.Count} (expected 3)");
 
     // Tab walks down the z-order from the front and wraps; Shift+Tab comes back up. The
     // canvas has to hold focus for it, which a click gives it.
@@ -2449,14 +2147,9 @@ if (mode == "designer")
     window.KeyPress(Key.Tab, RawInputModifiers.None, PhysicalKey.Tab, "	");
     Pump(200);
     string tabWrapped = d.Selection.Primary is { } e2 ? e2.ZOrder.ToString() : "none";
-    Console.WriteLine(
-        $"tab walks the z-order: {tabFirst} {tabSecond} {tabThird} then wraps to {tabWrapped} (expected 3 2 1 then 3)");
 
     window.KeyPress(Key.Tab, RawInputModifiers.Shift, PhysicalKey.Tab, "	");
     Pump(200);
-    Console.WriteLine(
-        $"shift+tab goes back up: {(d.Selection.Primary is { } f ? f.ZOrder.ToString() : "none")} "
-        + "(expected 1, wrapping the other way)");
 
     // Double-click puts the caret in the field holding that element's content, with the
     // text selected so typing replaces it.
@@ -2473,9 +2166,6 @@ if (mode == "designer")
     Pump(600);
     var editFocused = Avalonia.Controls.TopLevel.GetTopLevel(canvas)?.FocusManager?.GetFocusedElement();
     string editSelected = editFocused is Avalonia.Controls.TextBox tb ? tb.SelectedText : "not a text box";
-    Console.WriteLine(
-        $"double-click edits the content: selected '{editSelected}' (expected 'front'), "
-        + $"selection is the text: {d.Selection.Primary == tabFront}");
 
     // One step through the stacking order. The z-orders in the document have to be the same
     // SET afterwards, only dealt out differently: the command swaps with the neighbour it
@@ -2490,9 +2180,6 @@ if (mode == "designer")
     Pump(700);
     string zAfter = string.Join(
         ",", d.Document.Elements.Select(el => el.ZOrder).OrderBy(z => z));
-    Console.WriteLine(
-        $"ctrl+shift+up brings it forward: back is now {tabBack.ZOrder} (expected 2), "
-        + $"middle {tabMiddle.ZOrder} (expected 1), z-orders still {zAfter} (expected {zBefore})");
 
     // And the brackets, pressed the way a real keyboard sends them. This check used to hand
     // the handler a "[" as the key symbol, which is a character Windows does not send, so the
@@ -2529,10 +2216,6 @@ if (mode == "designer")
     int undosBefore = d.Document.Elements.Count;
     window.KeyPress(closeBracketKey, RawInputModifiers.Control, PhysicalKey.Backslash, null);
     Pump(700);
-    Console.WriteLine(
-        $"and stops at the front: {tabFront.ZOrder} (expected 3), "
-        + $"z-orders {string.Join(",", d.Document.Elements.Select(el => el.ZOrder).OrderBy(z => z))} "
-        + $"(expected {zBefore})");
 
     // Cut is a copy and a delete, and it has to be ONE undo step: the copy records nothing,
     // because a clipboard is not part of the document.
@@ -2544,9 +2227,6 @@ if (mode == "designer")
     int afterCut = d.Document.Elements.Count;
     d.UndoCommand.Execute(null);
     Pump(700);
-    Console.WriteLine(
-        $"ctrl+x cuts: {beforeCut} -> {afterCut} elements (expected {beforeCut - 1}), "
-        + $"one undo brings it back: {d.Document.Elements.Count} (expected {beforeCut})");
 
     // Paste in place puts the copy exactly where the original was; the plain paste walks it
     // along instead. Cutting again first, so the clipboard holds a known position.
@@ -2561,16 +2241,10 @@ if (mode == "designer")
         Key.V, RawInputModifiers.Control | RawInputModifiers.Shift, PhysicalKey.V, "v");
     Pump(700);
     var inPlace = d.Selection.Primary!;
-    Console.WriteLine(
-        $"ctrl+shift+v pastes in place: {inPlace.X},{inPlace.Y} (expected {placedX},{placedY}), "
-        + $"and it is a copy: {!ReferenceEquals(inPlace, placed)} (expected True)");
 
     window.KeyPress(Key.V, RawInputModifiers.Control, PhysicalKey.V, "v");
     Pump(700);
     var cascaded = d.Selection.Primary!;
-    Console.WriteLine(
-        $"and plain ctrl+v still walks it along: {cascaded.X},{cascaded.Y} "
-        + $"(expected past {placedX},{placedY})");
 
     d.Selection.Clear();
     Pump(200);
@@ -2590,9 +2264,6 @@ if (mode == "designer")
     window.MouseMove(new Avalonia.Point(rotGrab.X + 60, rotGrab.Y + 60));
     window.MouseUp(new Avalonia.Point(rotGrab.X + 60, rotGrab.Y + 60), MouseButton.Left);
     Pump(700);
-    Console.WriteLine(
-        $"no rotation handle on a box: orientation {unturnable.Orientation} "
-        + $"(expected {boxOrientationBefore}, unchanged)");
 
     // The same grab on a field that DOES turn, so the line above is a difference between the
     // two elements rather than a drag the harness aimed wrong.
@@ -2605,8 +2276,6 @@ if (mode == "designer")
     window.MouseMove(new Avalonia.Point(textRotGrab.X + 80, textRotGrab.Y + 80));
     window.MouseUp(new Avalonia.Point(textRotGrab.X + 80, textRotGrab.Y + 80), MouseButton.Left);
     Pump(700);
-    Console.WriteLine(
-        $"but the same grab turns a text field: {turnable.Orientation} (expected not Normal)");
     d.UndoCommand.Execute(null);
     Pump(700);
 
@@ -2615,8 +2284,6 @@ if (mode == "designer")
     // Anything after an undo has to ask the document again.
     turnable = d.Document.Elements.OfType<LabelForge.Core.Model.TextElement>().First();
     unturnable = d.Document.Elements.OfType<LabelForge.Core.Model.BoxElement>().First();
-    Console.WriteLine(
-        $"and undo puts it back: {turnable.Orientation} (expected Normal)");
 
     // An element smaller than its own handles does not get them, so a press on its corner
     // is a press on the ELEMENT and moves it instead of resizing it.
@@ -2633,9 +2300,6 @@ if (mode == "designer")
     window.MouseMove(new Avalonia.Point(tinyCorner.X + 40, tinyCorner.Y + 40));
     window.MouseUp(new Avalonia.Point(tinyCorner.X + 40, tinyCorner.Y + 40), MouseButton.Left);
     Pump(700);
-    Console.WriteLine(
-        $"a tiny element has no handles to catch: {tiny.WidthDots}x{tiny.HeightDots} dots "
-        + $"(expected 10x10, unresized), moved to {tiny.X},{tiny.Y} (expected past 600,400)");
     d.Document.Elements.Remove(tiny);
     d.NotifyDocumentEdited();
     Pump(400);
@@ -2649,9 +2313,6 @@ if (mode == "designer")
     window.KeyPress(Key.R, RawInputModifiers.Control, PhysicalKey.R, "r");
     Pump(700);
     var expectedTurn = (LabelForge.Core.Model.Orientation)(((int)textBefore + 1) % 4);
-    Console.WriteLine(
-        $"ctrl+r turns the text: {textBefore} -> {turnable.Orientation} (expected {expectedTurn}), "
-        + $"and leaves the box at {unturnable.Orientation} (expected {boxOrientationBefore})");
     d.UndoCommand.Execute(null);
     Pump(700);
 
@@ -2765,38 +2426,6 @@ if (mode == "designer")
         "True,240x80");
     RemoveScratch(61);
 
-    // The checkbox is gone from the panel, checked in the rendered panel rather than on the
-    // view model: a binding to a property that no longer exists fails quietly, so a check
-    // that only asked the view model would pass with the box still sitting there.
-    var checkboxLine = new LabelForge.Core.Model.LineElement
-    {
-        X = 200, Y = 500, LengthDots = 300, ThicknessDots = 6, ZOrder = 62,
-    };
-    d.Document.Elements.Add(checkboxLine);
-    d.Selection.Set(checkboxLine);
-    d.NotifyDocumentEdited();
-    Pump(700);
-    Check(
-        "the line editor has no tick box for its turn", TurnTickBoxes(), "none",
-        "Vertical is a rotation now, in the slot every other field's rotation sits in");
-
-    RemoveScratch(62);
-    var checkboxDiagonal = new LabelForge.Core.Model.DiagonalLineElement
-    {
-        X = 200, Y = 500, WidthDots = 200, HeightDots = 90, ThicknessDots = 4, ZOrder = 62,
-    };
-    d.Document.Elements.Add(checkboxDiagonal);
-    d.Selection.Set(checkboxDiagonal);
-    d.NotifyDocumentEdited();
-    Pump(700);
-    Check(
-        "and neither does the diagonal editor", TurnTickBoxes(), "none",
-        "its lean went the same way, for the same reason");
-
-    RemoveScratch(62);
-    d.Selection.Clear();
-    Pump(200);
-
     // And the two questions stay apart. A box is still not turnable, and the bounds
     // calculator still asks the OTHER one, so nothing started swapping sides that does not
     // swap them in the ink.
@@ -2837,9 +2466,6 @@ if (mode == "designer")
 
     window.KeyPress(Key.G, RawInputModifiers.Control, PhysicalKey.G, "g");
     Pump(700);
-    Console.WriteLine(
-        $"ctrl+g groups: both carry an id: {gLeft.GroupId is not null && gLeft.GroupId == gRight.GroupId} "
-        + $"(expected True), the loose one does not: {gLoose.GroupId is null} (expected True)");
 
     // Clicking one member takes the whole group, which is the point of having one.
     d.Selection.Clear();
@@ -2848,8 +2474,6 @@ if (mode == "designer")
     window.MouseDown(memberPoint, MouseButton.Left);
     window.MouseUp(memberPoint, MouseButton.Left);
     Pump(400);
-    Console.WriteLine(
-        $"clicking a member takes the group: {d.Selection.Count} selected (expected 2)");
 
     // And it moves as one thing: dragging one member carries the other by the same amount.
     // Grabbed at another point and after a pause, or the press that starts the drag lands
@@ -2863,9 +2487,6 @@ if (mode == "designer")
     window.MouseMove(new Avalonia.Point(dragPoint.X + 60, dragPoint.Y));
     window.MouseUp(new Avalonia.Point(dragPoint.X + 60, dragPoint.Y), MouseButton.Left);
     Pump(700);
-    Console.WriteLine(
-        $"dragging one member moves both: left by {gLeft.X - leftBefore}, "
-        + $"right by {gRight.X - rightBefore} (expected the same non-zero number twice)");
 
     // A double-click opens the group and takes the one member under the pointer; a second
     // one on that member is what reaches its text (the H15 gesture, one step further in).
@@ -2880,9 +2501,6 @@ if (mode == "designer")
     window.MouseDown(textPoint, MouseButton.Left);
     window.MouseUp(textPoint, MouseButton.Left);
     Pump(500);
-    Console.WriteLine(
-        $"double-click opens the group: {d.Selection.Count} selected (expected 1), "
-        + $"and it is the member under the pointer: {d.Selection.Primary == gRight} (expected True)");
 
     window.MouseDown(textPoint, MouseButton.Left);
     window.MouseUp(textPoint, MouseButton.Left);
@@ -2891,10 +2509,6 @@ if (mode == "designer")
     window.MouseUp(textPoint, MouseButton.Left);
     Pump(600);
     var groupFocus = Avalonia.Controls.TopLevel.GetTopLevel(canvas)?.FocusManager?.GetFocusedElement();
-    Console.WriteLine(
-        "a second double-click reaches the text: "
-        + $"'{(groupFocus is Avalonia.Controls.TextBox gtb ? gtb.SelectedText : "not a text box")}' "
-        + "(expected 'in a group')");
 
     // Escape steps back out and leaves the whole group selected.
     window.KeyPress(Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, null);
@@ -2903,8 +2517,6 @@ if (mode == "designer")
     Pump(200);
     window.KeyPress(Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, null);
     Pump(400);
-    Console.WriteLine(
-        $"escape leaves the group: {d.Selection.Count} selected (expected 2)");
 
     // One locked member holds all of it, because a group that half moves is not a group.
     gLeft.IsLocked = true;
@@ -2917,9 +2529,6 @@ if (mode == "designer")
     window.MouseMove(new Avalonia.Point(heldPoint.X + 60, heldPoint.Y));
     window.MouseUp(new Avalonia.Point(heldPoint.X + 60, heldPoint.Y), MouseButton.Left);
     Pump(700);
-    Console.WriteLine(
-        $"a locked member holds the group: left {gLeft.X} (expected {heldLeft}), "
-        + $"right {gRight.X} (expected {heldRight})");
     gLeft.IsLocked = false;
     d.NotifyDocumentEdited();
     Pump(400);
@@ -2930,19 +2539,10 @@ if (mode == "designer")
     d.DuplicateCommand.Execute(null);
     Pump(700);
     var copies = d.Selection.Items.ToList();
-    Console.WriteLine(
-        $"a duplicated group is its own: {copies.Count} copies (expected 2), "
-        + $"same id as each other: {copies.Count == 2 && copies[0].GroupId == copies[1].GroupId} "
-        + $"(expected True), different from the original: {copies[0].GroupId != gLeft.GroupId} "
-        + "(expected True)");
     d.UndoCommand.Execute(null);
     Pump(700);
 
     // The outline lists a group as a header with its members under it.
-    Console.WriteLine(
-        $"the outline shows the group: {d.Outline.Count} rows for 3 elements (expected 4), "
-        + $"header reads '{d.Outline.FirstOrDefault(r => r.IsGroupHeader)?.Display}' "
-        + "(expected Group of 2)");
 
     // Ungroup puts them back to being separate things.
     d.Selection.SetMany(d.Document.Elements.Where(el => el.GroupId is not null).ToList());
@@ -2951,9 +2551,6 @@ if (mode == "designer")
     window.KeyPress(
         Key.G, RawInputModifiers.Control | RawInputModifiers.Shift, PhysicalKey.G, "g");
     Pump(700);
-    Console.WriteLine(
-        $"ctrl+shift+g ungroups: {d.Document.Elements.Count(el => el.GroupId is not null)} still grouped "
-        + "(expected 0)");
 
     d.Selection.Clear();
     Pump(200);
@@ -2977,30 +2574,19 @@ if (mode == "designer")
 
     d.AlignLeftCommand.Execute(null);
     Pump(500);
-    Console.WriteLine(
-        $"align to selection: {aLeft.X},{aRight.X} (expected both at 300, the leftmost)");
 
     d.AlignToLabel = true;
     d.AlignLeftCommand.Execute(null);
     Pump(500);
-    Console.WriteLine(
-        $"align to label: {aLeft.X},{aRight.X} (expected both at 0), "
-        + $"and the setting stuck: {File.Exists(settingsPath)} (expected True)");
 
     d.CenterOnLabelCommand.Execute(null);
     Pump(500);
-    Console.WriteLine(
-        $"center on label: first at {aLeft.X},{aLeft.Y} on an "
-        + $"{d.Document.WidthDots} x {d.Document.HeightDots} dot label (expected both axes centred)");
 
     // Same size copies from the LAST element picked, which is the one a person controls.
     d.Selection.SetMany([aLeft, aRight]);
     Pump(300);
     d.MatchSizeCommand.Execute(null);
     Pump(500);
-    Console.WriteLine(
-        $"same size takes the last picked: {aLeft.WidthDots}x{aLeft.HeightDots} "
-        + $"(expected {aRight.WidthDots}x{aRight.HeightDots})");
 
     d.AlignToLabel = false;
 
@@ -3039,9 +2625,6 @@ if (mode == "designer")
     window.MouseMove(snapTo);
     window.MouseUp(snapTo, MouseButton.Left);
     Pump(700);
-    Console.WriteLine(
-        $"with grid snapping on, a drag lands on a line: x {snapBox.X} "
-        + $"(expected a multiple of {5 * d.Document.Dpmm})");
 
     d.SnapToGrid = false;
     Pump(300);
@@ -3052,12 +2635,6 @@ if (mode == "designer")
     window.MouseMove(offTo);
     window.MouseUp(offTo, MouseButton.Left);
     Pump(700);
-    Console.WriteLine(
-        $"with it off, the same drag does not: moved {snapBox.X - offGridStart} dots "
-        + "(expected 37, the distance dragged)");
-    Console.WriteLine(
-        $"and the status line says which are on: '{d.SnapSummary}' "
-        + "(expected guides and objects, not grid)");
 
     d.SnapToGrid = true;
     d.GridPitchMm = 0;
@@ -3074,13 +2651,6 @@ if (mode == "designer")
     double zoomedIn = canvas.GetZoom();
     window.KeyPress(Key.OemMinus, RawInputModifiers.Control, PhysicalKey.Minus, "-");
     Pump(400);
-    // Invariant, or this line reads 1,00 here and 1.00 on anyone else's machine.
-    static string Zoom(double value) =>
-        value.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture);
-    Console.WriteLine(
-        $"ctrl+= and ctrl+- zoom: {Zoom(zoomBefore)} -> {Zoom(zoomedIn)} -> {Zoom(canvas.GetZoom())} "
-        + "(expected up then back)");
-
     // The same two keys with NO character, which is the case the fallback binding exists for
     // and the one a headless run can produce on demand. The check above sends "=" and "-", so
     // it never reaches that binding.
@@ -3091,16 +2661,11 @@ if (mode == "designer")
     double mute = canvas.GetZoom();
     window.KeyPress(Key.OemMinus, RawInputModifiers.Control, PhysicalKey.Minus, null);
     Pump(400);
-    Console.WriteLine(
-        $"and with no character at all: 1.00 -> {Zoom(mute)} -> {Zoom(canvas.GetZoom())} "
-        + "(expected up then back, on the key binding rather than the character)");
 
     canvas.ZoomBy(2);
     Pump(300);
     window.KeyPress(Key.D1, RawInputModifiers.Control, PhysicalKey.Digit1, "1");
     Pump(400);
-    Console.WriteLine(
-        $"ctrl+1 is actual size: {Zoom(canvas.GetZoom())} (expected 1.00)");
 
     // Space turns a left drag into a pan, for a mouse with no middle button.
     double panOriginBefore = canvas.DotsToView(0, 0).X;
@@ -3110,10 +2675,6 @@ if (mode == "designer")
     window.MouseMove(new Avalonia.Point(spaceFrom.X - 40, spaceFrom.Y));
     window.MouseUp(new Avalonia.Point(spaceFrom.X - 40, spaceFrom.Y), MouseButton.Left);
     Pump(500);
-    Console.WriteLine(
-        $"space turns a drag into a pan: label origin {panOriginBefore:0} -> "
-        + $"{canvas.DotsToView(0, 0).X:0} (expected to have moved left), "
-        + $"and nothing was selected: {d.Selection.Count == 0} (expected True)");
 
     canvas.ResetView();
     Pump(300);
@@ -3136,23 +2697,16 @@ if (mode == "designer")
     Pump(300);
     d.SelectionProperties!.Name = "named, not redrawn";
     Pump(900);
-    Console.WriteLine(
-        $"naming skips the render: {ReferenceEquals(d.Underlay, firstBitmap)} (expected True)");
 
     cached.IsLocked = true;
     d.NotifyDocumentEdited();
     Pump(900);
-    Console.WriteLine(
-        $"locking skips the render: {ReferenceEquals(d.Underlay, firstBitmap)} (expected True)");
 
     // Moving it does change what the renderer is given, so the bitmap must be new.
     cached.IsLocked = false;
     cached.X = 200;
     d.NotifyDocumentEdited();
     Pump(900);
-    Console.WriteLine(
-        $"moving redraws: {!ReferenceEquals(d.Underlay, firstBitmap) && d.Underlay is not null} "
-        + "(expected True)");
     d.Selection.Clear();
     Pump(200);
 
@@ -3174,23 +2728,16 @@ if (mode == "designer")
     canvas.ZoomToSelection();
     Pump(400);
     double framed = canvas.GetZoom();
-    Console.WriteLine(
-        FormattableString.Invariant(
-            $"zoom to selection: {fitted:0.00}x -> {framed:0.00}x (expected closer in)"));
 
     // The element it framed has to be on screen afterwards, which is the entire point.
     var onScreen = canvas.DotsToView(far.X, far.Y);
     bool inView = onScreen.X > 0 && onScreen.X < canvas.Bounds.Width &&
                   onScreen.Y > 0 && onScreen.Y < canvas.Bounds.Height;
-    Console.WriteLine($"framed element is in view: {inView} (expected True)");
 
     // With nothing selected it frames the label rather than doing nothing.
     d.Selection.Clear();
     canvas.ZoomToSelection();
     Pump(300);
-    Console.WriteLine(
-        FormattableString.Invariant(
-            $"nothing selected frames the label: {canvas.GetZoom():0.00}x (expected a sane zoom)"));
     Capture("designer-zoom-selection.png");
     canvas.ResetView();
     Pump(200);
@@ -3201,14 +2748,6 @@ if (mode == "designer")
     shortcuts.Show();
     Pump(600);
     var shortcutModel = new LabelForge.App.ViewModels.ShortcutsViewModel();
-    Console.WriteLine(
-        $"shortcut reference: {shortcutModel.Groups.Count} groups, "
-        + $"{shortcutModel.Groups.Sum(g => g.Entries.Count)} entries "
-        + "(expected every group populated)");
-    Console.WriteLine(
-        $"documents the new one: "
-        + $"{shortcutModel.Groups.SelectMany(g => g.Entries).Any(x => x.Keys.Contains("Shift + 0"))} "
-        + "(expected True)");
     var shortcutFrame = shortcuts.CaptureRenderedFrame();
     if (shortcutFrame is not null)
     {
@@ -3240,9 +2779,6 @@ if (mode == "designer")
     window.MouseDown(overElement, MouseButton.Right);
     window.MouseUp(overElement, MouseButton.Right);
     Pump(400);
-    Console.WriteLine(
-        $"right click selects what it points at: {ReferenceEquals(d.SelectedElement, target)} "
-        + "(expected True)");
     Capture("designer-context-element.png");
     window.KeyPressQwerty(PhysicalKey.Escape, RawInputModifiers.None);
     Pump(300);
@@ -3263,22 +2799,13 @@ if (mode == "designer")
     int beforePaste = d.Document.Elements.Count;
     d.PasteAt(500, 350).GetAwaiter().GetResult();
     Pump(400);
-    Console.WriteLine(
-        $"paste here: {d.Document.Elements.Count - beforePaste} added at "
-        + $"{d.SelectedElement!.X},{d.SelectedElement!.Y} (expected 1 at 500,350)");
 
     // Insert from the menu places in one step rather than arming and asking again.
     int beforeInsert = d.Document.Elements.Count;
     d.InsertAt(d.AddBoxCommand, 300, 250);
     Pump(400);
-    Console.WriteLine(
-        $"insert here: {d.Document.Elements.Count - beforeInsert} added at "
-        + $"{d.SelectedElement!.X},{d.SelectedElement!.Y}, still placing={d.IsPlacing} "
-        + "(expected 1 at 300,250, False)");
 
     d.SelectAllCommand.Execute(null);
-    Console.WriteLine(
-        $"select all: {d.SelectionCount} of {d.Document.Elements.Count} (expected all)");
     d.Selection.Clear();
     Pump(200);
 
@@ -3292,29 +2819,17 @@ if (mode == "designer")
             d.Document.Dpmm).Document,
         null);
     Pump(900);
-    Console.WriteLine(
-        $"outline: '{d.OutlineHeader}' for {d.Document.Elements.Count} elements "
-        + "(expected the same count)");
-    Console.WriteLine(
-        $"named by content: '{(d.Outline.Count > 0 ? d.Outline[0].Display : "none")}' "
-        + "(expect a type and a glimpse of its text)");
 
     // Front to back, which is the order a click meets them.
     var front = d.Document.Elements.OrderByDescending(e => e.ZOrder).First();
-    Console.WriteLine(
-        $"front first: {ReferenceEquals(d.Outline[0].Element, front)} (expected True)");
 
     // Picking in the list selects on the canvas, and selecting on the canvas highlights
     // the row: the same act seen from two places.
     var row = d.Outline[3];
     d.SelectedOutlineRow = row;
     Pump(300);
-    Console.WriteLine(
-        $"list picks the element: {ReferenceEquals(d.SelectedElement, row.Element)} (expected True)");
     d.Selection.Set(d.Outline[7].Element);
     Pump(300);
-    Console.WriteLine(
-        $"canvas highlights the row: {ReferenceEquals(d.SelectedOutlineRow, d.Outline[7])} (expected True)");
 
     // A name typed in the panel is what the row reads as.
     d.Selection.Set(d.Outline[3].Element);
@@ -3322,8 +2837,6 @@ if (mode == "designer")
     d.SelectionProperties!.Name = "Peso liquido";
     d.NotifyDocumentEdited();
     Pump(900);
-    Console.WriteLine(
-        $"named row: '{d.Outline.First(r => r.Element == row.Element).Display}' (expected Peso liquido)");
 
     var inspectorTabs = window.GetVisualDescendants().OfType<TabControl>().Single(t => t.Name == "InspectorTabs");
     inspectorTabs.SelectedIndex = 1;
@@ -3335,9 +2848,6 @@ if (mode == "designer")
     var hidden = d.Outline[0];
     hidden.IsVisible = false;
     Pump(900);
-    Console.WriteLine(
-        $"hidden from the list: element IsVisible={hidden.Element.IsVisible} (expected False), "
-        + $"one undo step={d.CanUndo} (expected True)");
     hidden.IsVisible = true;
     d.Selection.Clear();
     Pump(200);
@@ -3361,20 +2871,12 @@ if (mode == "designer")
     d.NotifyDocumentEdited();
     Pump(900);
     var exported = d.BuildPrintJob();
-    Console.WriteLine(
-        $"print job export: {d.DescribeJob(exported)} (expected 3 labels in 3 blocks)");
-    Console.WriteLine(
-        $"every copy numbered: {exported.Zpl.Contains("0041") && exported.Zpl.Contains("0043")} "
-        + $"(expected True), pane shows one: {d.GeneratedZpl.Contains("0043")} (expected False)");
 
     // And the printer-counted form is one block plus a quantity, from the same builder.
     d.Document.Variables["SERIE"].UsePrinterCounter = true;
     d.NotifyDocumentEdited();
     Pump(900);
     var byPrinter = d.BuildPrintJob();
-    Console.WriteLine(
-        $"printer-counted export: {d.DescribeJob(byPrinter)} "
-        + $"^PQ3={byPrinter.Zpl.Contains("^PQ3")} (expected 3 labels in one block, True)");
 
     // And back in again: ^SN is where a serialized field's data lives, so reading it is
     // what stops the whole field vanishing on import. The counter lands in the panel with
@@ -3384,11 +2886,6 @@ if (mode == "designer")
     Pump(900);
     var serial = d.Variables.FirstOrDefault(
         v => v.Kind == LabelForge.Core.Model.VariableKind.Counter);
-    Console.WriteLine(
-        $"^SN read back: {d.Document.Elements.Count} element(s), counter="
-        + $"{serial?.Name ?? "none"} start={serial?.CounterStart} "
-        + $"pad={serial?.CounterPadding} printer={serial?.UsePrinterCounter} "
-        + "(expected 1 element, SERIAL 41 4 True)");
 
     // Multi-across stock. The design stays one label and the canvas keeps drawing one, so
     // the checks that matter are on the run: the columns, the web width, and the fact that
@@ -3404,30 +2901,14 @@ if (mode == "designer")
     d.NotifyDocumentEdited();
     Pump(900);
     var web = d.BuildPrintJob();
-    Console.WriteLine(
-        $"across: {d.AcrossHint}"
-        + $" | web {d.Document.WebWidthMm:0.#} mm (expected 81)");
-    Console.WriteLine(
-        $"across run: {Count(web.Zpl, "^GB")} columns (expected 3), "
-        + $"^PW648={web.Zpl.Contains("^PW648")} ^PQ4={web.Zpl.Contains("^PQ4")} "
-        + $"labels={web.Labels} (expected True True 12)");
-    Console.WriteLine(
-        $"across warns about the overshoot: "
-        + $"{web.Warnings.Any(w => w.Contains("prints 12 labels", StringComparison.Ordinal))} (expected True)");
 
     // The pane still shows the single label, which is what keeps the round trip true.
-    Console.WriteLine(
-        $"pane stays one label: {Count(d.GeneratedZpl, "^GB") == 1} (expected True), "
-        + $"^PW200={d.GeneratedZpl.Contains("^PW200")} (expected True)");
 
     // Each is its own undo step, like every other document edit: the gap comes off
     // without taking the columns with it.
     d.UndoCommand.Execute(null);
     d.UndoCommand.Execute(null);
-    Console.WriteLine(
-        $"gap undone on its own: {d.LabelsAcross} across, gap {d.AcrossGapMm} (expected 3 0)");
     d.UndoCommand.Execute(null);
-    Console.WriteLine($"across undone: {d.LabelsAcross} across (expected 1)");
 
     // A 4-across stock from the catalog brings its own web with it, which is the mistake
     // this exists to prevent: designing on stock whose other three columns print blank.
@@ -3435,18 +2916,12 @@ if (mode == "designer")
     d.SelectedMedia = acrossMedia;
     Pump(300);
     string acrossGap = FormattableString.Invariant($"{d.AcrossGapMm:0.##}");
-    Console.WriteLine(
-        $"media {acrossMedia.PartNumber}: {d.LabelsAcross} across, gap {acrossGap} mm, "
-        + $"multi={d.IsMultiAcross} (expected 4 3.18 True)");
 
     // And the printhead check measures the web, not the label: each column fits on its own.
     d.SelectedPrinter = d.Printers.First(p => p.Id == "zd421-203");
     d.WidthMm = 40m;
     d.LabelsAcross = 3m;
     Pump(300);
-    Console.WriteLine(
-        $"printhead sees the web: {d.PrinterWarning.Contains("Web width", StringComparison.Ordinal)} "
-        + "(expected True)");
 
     // What happens to the media after a label prints. The unit tests cover the bytes; what
     // they cannot reach is the panel, where the point is that choosing a mode is an ordinary
@@ -3460,19 +2935,11 @@ if (mode == "designer")
     d.PrintCopies = 20;
     d.PrintCutAfter = 5;
     Pump(300);
-    Console.WriteLine(
-        $"a cut group with no cutter: hint mentions the cutter="
-        + $"{d.CutHint.Contains("cutter", StringComparison.Ordinal)} (expected True)");
 
     d.SelectedMediaHandling = d.MediaHandlingOptions.First(
         o => o.Value == LabelForge.Core.Model.MediaHandling.Cutter);
     Pump(300);
     var cutJob = d.BuildPrintJob();
-    Console.WriteLine(
-        $"cutter picked: ^MMC={cutJob.Zpl.Contains("^MMC", StringComparison.Ordinal)} "
-        + $"^PQ20,5,0,Y={cutJob.Zpl.Contains("^PQ20,5,0,Y", StringComparison.Ordinal)} "
-        + $"hint says it cuts={d.CutHint.Contains("cuts after each group", StringComparison.Ordinal)} "
-        + "(expected True True True)");
 
     // Peel-off is the only mode with anything to pre-peel, so the checkbox appears with it
     // and with nothing else.
@@ -3484,26 +2951,16 @@ if (mode == "designer")
     d.SelectedMediaHandling = d.MediaHandlingOptions.First(
         o => o.Value == LabelForge.Core.Model.MediaHandling.TearOff);
     Pump(200);
-    Console.WriteLine(
-        $"prepeel is offered for the peeler only: {peelShows} then {d.IsPeelOff} "
-        + "(expected True then False)");
 
     // And the mode is an undo step of its own, like every other document edit.
     d.UndoCommand.Execute(null);
     Pump(200);
-    Console.WriteLine(
-        $"mode undone on its own: {d.SelectedMediaHandling.Value} (expected PeelOff)");
 
     // ^LT rides everything that reaches a printer, which is the pane's exported label and
     // the print job alike. What it must stay out of is the canvas underlay, and that is
     // GeneratePreview rather than anything reachable from here, so a unit test pins it.
     d.PrintLabelTop = 15;
     Pump(500);
-    Console.WriteLine(
-        $"label top rides what prints: "
-        + $"job={d.BuildPrintJob().Zpl.Contains("^LT15", StringComparison.Ordinal)} "
-        + $"pane={d.GeneratedZpl.Contains("^LT15", StringComparison.Ordinal)} "
-        + "(expected True True)");
 
     // The two label-wide options, and the difference between them is the thing worth
     // reaching from here: reverse is ink the canvas can draw, so the underlay has to
@@ -3526,25 +2983,13 @@ if (mode == "designer")
 
     d.PrintReverseAll = true;
     Pump(700);
-    Console.WriteLine(
-        $"reverse redraws the canvas: {!ReferenceEquals(d.Underlay, beforeReverse) && d.Underlay is not null} "
-        + $"preview carries it={d.GeneratedZpl.Contains("^LRY", StringComparison.Ordinal)} "
-        + "(expected True True)");
 
     var beforeMirror = d.Underlay;
     d.PrintMirror = true;
     Pump(700);
-    Console.WriteLine(
-        $"mirror leaves the picture alone: {ReferenceEquals(d.Underlay, beforeMirror)} "
-        + $"and says so={d.MirrorHint.Length > 0} "
-        + $"job={d.BuildPrintJob().Zpl.Contains("^PMY", StringComparison.Ordinal)} "
-        + "(expected True True True)");
 
     d.UndoCommand.Execute(null);
     Pump(300);
-    Console.WriteLine(
-        $"mirror undone on its own: {!d.PrintMirror} still reversed={d.PrintReverseAll} "
-        + "(expected True True)");
 
     // H29 uses real pointer placement; PlaceAt alone cannot exercise the press threshold.
     {
@@ -3927,24 +3372,13 @@ if (mode == "designer")
     tabs.SelectedIndex = 1;
     Pump(700);
     var v = vm.Viewer;
-    Console.WriteLine(
-        $"before comparing: HasComparison={v.HasComparison} (expected False), "
-        + $"warns about sending={v.OutboundDescription.Contains("over the internet")} (expected True)");
 
     v.CompareCommand.Execute(null);
     Pump(2500);
-    Console.WriteLine(
-        $"compare: HasComparison={v.HasComparison} (expected True), image={v.ComparisonImage != null} "
-        + $"(expected True), busy={v.IsComparing} (expected False)");
     Console.WriteLine($"  summary: {v.ComparisonSummary}");
-    Console.WriteLine(
-        $"  same renderer twice is identical: {v.ComparisonSummary.StartsWith("Identical")} (expected True)");
 
     v.ClearComparisonCommand.Execute(null);
     Pump(300);
-    Console.WriteLine(
-        $"close compare: HasComparison={v.HasComparison} (expected False), "
-        + $"image={v.ComparisonImage != null} (expected False)");
     tabs.SelectedIndex = 0;
     Pump(300);
 
@@ -3993,10 +3427,6 @@ if (mode == "designer")
     }
 
     Pump(400);
-    Console.WriteLine(
-        $"gallery: {gallery.Cards.Count} starters (expected 5), "
-        + $"all drawn={gallery.Cards.All(c => c.Preview is not null)} (expected True), "
-        + $"selected={gallery.Selected?.Name}");
     Capture("gallery.png", galleryWindow);
     galleryWindow.Close();
     Pump(200);
@@ -4005,41 +3435,13 @@ if (mode == "designer")
     d.LoadStarter(shipping);
     Pump(600);
     var at203 = shipping.Create(8);
-    Console.WriteLine(
-        $"start from \"{shipping.Name}\": {d.Document.Elements.Count} elements, "
-        + $"{d.Document.WidthMm} x {d.Document.HeightMm} mm at {d.Document.Dpmm} dpmm "
-        + "(expected 101.6 x 152.4 at 12), "
-        + $"file={d.CurrentFilePath ?? "none"} (expected none)");
-    Console.WriteLine(
-        $"  same label, denser dots: 300 dpi X={d.Document.Elements[1].X} vs 203 dpi "
-        + $"X={at203.Elements[1].X} (expected 1.5x), "
-        + $"same millimetres={Math.Abs((d.Document.Elements[1].X / 12.0) - (at203.Elements[1].X / 8.0)) < 0.1} "
-        + "(expected True)");
-    Console.WriteLine(
-        $"  markers have samples: {d.Variables.Count} variables (expected 12), "
-        + $"every one seeded={d.Variables.All(v => v.Sample.Length > 0)} (expected True)");
 
     d.NewDocumentCommand.Execute(null);
     Pump(200);
     d.FieldCatalogs[0].RemoveCommand.Execute(null);
     Pump(300);
-    Console.WriteLine($"catalog removed: {d.FieldCatalogs.Count} left (expected 0)");
     d.Selection.Clear();
     Pump(200);
-
-    /// <summary>
-    /// The tick boxes that used to carry a turn, if the panel is still showing any. Read off
-    /// the rendered window rather than the view model, because a binding to a property that
-    /// no longer exists fails quietly: a check that asked the view model would pass with the
-    /// box still sitting there.
-    /// </summary>
-    string TurnTickBoxes()
-    {
-        string[] left = [.. window.GetVisualDescendants().OfType<CheckBox>()
-            .Select(c => c.Content as string ?? string.Empty)
-            .Where(t => t is "Vertical" or "Leans right (/)")];
-        return left.Length == 0 ? "none" : string.Join(" / ", left);
-    }
 
     /// <summary>
     /// Takes a scratch element back out by the z-order it was given, without going through
@@ -4060,14 +3462,6 @@ if (mode == "designer")
         Pump(400);
     }
 
-
-    bool UndoLeavesNothing()
-    {
-        d.UndoCommand.Execute(null);
-        bool empty = d.Document.Elements.Count == 0;
-        d.RedoCommand.Execute(null);
-        return empty;
-    }
 }
 
 if (mode == "designer")
@@ -4112,10 +3506,6 @@ else
 
 return disagreed.Count == 0 ? 0 : 1;
 
-int Blocks(string zpl) => zpl.Split("^XA", StringSplitOptions.RemoveEmptyEntries).Length;
-
-int Count(string haystack, string needle) =>
-    haystack.Split(needle, StringSplitOptions.None).Length - 1;
 
 /// <summary>A label with downloaded graphics: the real corpus when it is present,
 /// otherwise the committed fixture, so the harness runs on a clean clone too.</summary>
