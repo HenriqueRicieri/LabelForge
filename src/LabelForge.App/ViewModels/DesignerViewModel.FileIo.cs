@@ -5,6 +5,7 @@ using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Runtime.InteropServices;
+using System.Security.Cryptography;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
@@ -121,6 +122,13 @@ public partial class DesignerViewModel
         string lfl = SerializeDocument();
         byte[] content = Encoding.UTF8.GetBytes(lfl);
         byte[]? baseline = _savedProjectBytes;
+        if (IsDirty)
+        {
+            // Keep the snapshot aligned with what is about to be committed, so a crash
+            // between the file write and ClearRecovery cannot offer older work back.
+            SaveRecovery(lfl, path, Convert.ToHexString(SHA256.HashData(content)));
+        }
+
         try
         {
             bool inPlace = CurrentFilePath is { } current && FileIdentity.SamePath(path, current);
@@ -145,6 +153,8 @@ public partial class DesignerViewModel
         catch (Exception ex)
         {
             SaveConflict = ex as SaveConflictException;
+            // Nothing was committed: point the snapshot back at the file still open.
+            if (IsDirty) SaveRecovery(lfl);
             Notify(Localizer.F("Status.CouldNotSave", ex.Message));
             return false;
         }
@@ -341,30 +351,38 @@ public partial class DesignerViewModel
     }
 
     private string? SaveRecovery(string lfl)
+        => SaveRecovery(lfl, CurrentFilePath, savedFileHash: null);
+
+    private string? SaveRecovery(string lfl, string? originalPath, string? savedFileHash = null)
     {
-        string? error = _recovery.Save(lfl, CurrentFilePath, _importSources.Paths);
+        string? error = _recovery.Save(lfl, originalPath, _importSources.Paths, savedFileHash);
         if (error is null)
         {
-            _lastSnapshot = (lfl, CurrentFilePath, _importSources);
+            _lastSnapshot = (lfl, originalPath, _importSources);
         }
 
         return error;
     }
 
 
-    public Task<byte[]> RenderPngAsync()
+    internal string BuildCurrentZpl()
     {
-        RenderRequest request = CaptureRenderRequest();
-        return Task.Run(() => RenderPng(request));
+        LabelDocument document = Document.CopyForRender();
+        return new ZplGenerator().Generate(document, new GenerationContext { Now = DateTime.Now });
     }
+
+    public Task<byte[]> RenderPngAsync() => RenderPngAsync(CaptureRenderRequest());
+
+    internal Task<byte[]> RenderPngAsync(RenderRequest request) => Task.Run(() => RenderPng(request));
 
     private byte[] RenderPng(RenderRequest request) =>
         Core.Export.LabelImage.Png(_renderer, request.Document, request.Now, request.CsvPreviewValues);
 
     /// <summary>Renders the current document to a PDF page at its physical size.</summary>
-    public Task<byte[]> RenderPdfAsync()
+    public Task<byte[]> RenderPdfAsync() => RenderPdfAsync(CaptureRenderRequest());
+
+    internal Task<byte[]> RenderPdfAsync(RenderRequest request)
     {
-        RenderRequest request = CaptureRenderRequest();
         LabelDocument document = request.Document;
         return Task.Run(() => Core.Export.PdfExporter.FromPng(
             RenderPng(request), document.WidthMm, document.HeightMm, document.EffectiveCornerRadiusMm));

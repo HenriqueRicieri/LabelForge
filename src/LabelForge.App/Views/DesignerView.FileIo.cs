@@ -384,6 +384,18 @@ public partial class DesignerView
             return;
         }
 
+        string zpl;
+        DocumentSources sources = vm.Sources;
+        try
+        {
+            zpl = vm.BuildCurrentZpl();
+        }
+        catch (Exception ex)
+        {
+            vm.StatusText = Localizer.F("Status.CouldNotExport", ex.Message);
+            return;
+        }
+
         var file = await top.StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
         {
             Title = Localizer.T("Picker.ExportZpl"),
@@ -400,7 +412,7 @@ public partial class DesignerView
             // void handler, where it would take the app down with it.
             try
             {
-                await vm.Sources.WriteExportAsync(path, LabelForge.Core.Io.ZplTextFile.ToBytes(vm.GeneratedZpl));
+                await sources.IncludingInputsOf(vm.Sources).WriteExportAsync(path, LabelForge.Core.Io.ZplTextFile.ToBytes(zpl));
                 vm.StatusText = Localizer.F("Status.Exported", Path.GetFileName(path));
             }
             catch (Exception ex)
@@ -426,6 +438,22 @@ public partial class DesignerView
             return;
         }
 
+        LabelForge.Core.Zpl.PrintJobResult job;
+        byte[] bytes;
+        string description;
+        DocumentSources sources = vm.Sources;
+        try
+        {
+            job = vm.BuildPrintJob();
+            bytes = LabelForge.Core.Io.ZplTextFile.ToBytes(job.Zpl);
+            description = vm.DescribeJob(job);
+        }
+        catch (Exception ex)
+        {
+            vm.StatusText = Localizer.F("Status.CouldNotExportJob", ex.Message);
+            return;
+        }
+
         var file = await top.StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
         {
             Title = Localizer.T("Picker.ExportPrintJob"),
@@ -441,8 +469,7 @@ public partial class DesignerView
 
         try
         {
-            LabelForge.Core.Zpl.PrintJobResult job = vm.BuildPrintJob();
-            await vm.Sources.WriteExportAsync(path, LabelForge.Core.Io.ZplTextFile.ToBytes(job.Zpl));
+            await sources.IncludingInputsOf(vm.Sources).WriteExportAsync(path, bytes);
 
             // A run that fell back from a printer-side feature says so here as well as at
             // print time, since this file is the thing someone will read later.
@@ -450,7 +477,7 @@ public partial class DesignerView
                 ? " " + string.Join(" ", job.Warnings)
                 : string.Empty;
             vm.StatusText =
-                Localizer.F("Status.ExportedJob", Path.GetFileName(path), vm.DescribeJob(job), warnings);
+                Localizer.F("Status.ExportedJob", Path.GetFileName(path), description, warnings);
         }
         catch (Exception ex)
         {
@@ -462,6 +489,18 @@ public partial class DesignerView
     {
         if (TopLevel.GetTopLevel(this) is not { } top || ViewModel is not { } vm)
         {
+            return;
+        }
+
+        DesignerViewModel.RenderRequest request;
+        DocumentSources sources = vm.Sources;
+        try
+        {
+            request = vm.CaptureRenderRequest();
+        }
+        catch (Exception ex)
+        {
+            vm.StatusText = Localizer.F("Status.CouldNotExport", ex.Message);
             return;
         }
 
@@ -477,9 +516,8 @@ public partial class DesignerView
         {
             try
             {
-                DocumentSources sources = vm.Sources;
-                byte[] pdf = await vm.RenderPdfAsync();
-                await sources.WriteExportAsync(path, pdf);
+                byte[] pdf = await vm.RenderPdfAsync(request);
+                await sources.IncludingInputsOf(vm.Sources).WriteExportAsync(path, pdf);
                 vm.StatusText = Localizer.F("Status.Exported", Path.GetFileName(path));
             }
             catch (Exception ex)
@@ -496,6 +534,18 @@ public partial class DesignerView
             return;
         }
 
+        DesignerViewModel.RenderRequest request;
+        DocumentSources sources = vm.Sources;
+        try
+        {
+            request = vm.CaptureRenderRequest();
+        }
+        catch (Exception ex)
+        {
+            vm.StatusText = Localizer.F("Status.CouldNotExport", ex.Message);
+            return;
+        }
+
         var file = await top.StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
         {
             Title = Localizer.T("Picker.ExportPng"),
@@ -508,9 +558,8 @@ public partial class DesignerView
         {
             try
             {
-                DocumentSources sources = vm.Sources;
-                byte[] png = await vm.RenderPngAsync();
-                await sources.WriteExportAsync(path, png);
+                byte[] png = await vm.RenderPngAsync(request);
+                await sources.IncludingInputsOf(vm.Sources).WriteExportAsync(path, png);
                 vm.StatusText = Localizer.F("Status.Exported", Path.GetFileName(path));
             }
             catch (Exception ex)
