@@ -42,6 +42,8 @@ User-visible changes on `main` since `v0.3.0`, updated through 2026-12-29.
   key with changed arguments now returns `idempotency_conflict`.
 - `open_file` protects unsaved work. Operation batches reject edits to held
   groups and updates to unknown or read-only properties.
+- The [technician trial](docs/evals/TECHNICIAN-TRIAL.md) prepares four
+  synthetic troubleshooting cases and verifies saved copies offline.
 
 ### Windows distribution
 

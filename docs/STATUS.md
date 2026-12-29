@@ -48,7 +48,10 @@ The published Windows package still needs the
   operations or epoch under that key returns `idempotency_conflict`
   without editing the document. The assistant drops delayed suggestions.
   `open_file` refuses to replace unsaved work. Tests use local pipes and
-  a simulated assistant. A technician trial is still pending.
+  a simulated assistant. The [trial kit](evals/TECHNICIAN-TRIAL.md)
+  checks four synthetic corrections against the original files, approved
+  models, ZPL, preview bounds and decoded barcodes. A technician has yet
+  to measure the time to a verified correction.
 
 - **Unsaved edits.** Designer compares the original project bytes before
   saving in place. An update asks about unsaved edits in both tabs and

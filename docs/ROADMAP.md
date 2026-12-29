@@ -54,8 +54,9 @@ including [project compatibility](STATUS.md#project-compatibility) and
 2. **Time three offline diagnoses.** Use the [first difference](STATUS.md#corrections-on-main)
    to locate a changed value and a shifted field. With matching jobs, check
    whether a technician identifies the need for a physical check.
-3. **Test assisted troubleshooting with one technician.** Compare time to a
-   verified correction with and without MCP. Check the [live editing
+3. **Test assisted troubleshooting with one technician.** Use the
+   [four synthetic tickets](evals/TECHNICIAN-TRIAL.md) to compare time to
+   a verified correction with and without MCP. Check the [live editing
    safeguards](STATUS.md#corrections-on-main), undo and explicit human
    control of printing before expanding the workflow.
 

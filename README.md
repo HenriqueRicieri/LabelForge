@@ -168,6 +168,7 @@ proposal. Changing any arguments under a cached key returns `idempotency_conflic
 An optional in-app **Assistant** tab in the Designer inspector also supports your own API key (Anthropic or OpenAI-compatible, encrypted locally with Windows DPAPI and never written to `.lfl` files or logs). Nothing leaves the machine until you enter a key and click Send; a disclosure line shows payload size and redaction state before each request, and proposed edits render a before/after preview that applies in one undo step only when confirmed.
 
 Deterministic C# eval results (25 synthetic, photo-reconstruction, and adversarial tasks graded against `LabelForge.Core`) live in [docs/evals/README.md](docs/evals/README.md).
+The [one-technician trial](docs/evals/TECHNICIAN-TRIAL.md) provides four synthetic tickets, a timing sheet and a checker for saved corrections in Designer and with MCP.
 
 ## Tech stack
 

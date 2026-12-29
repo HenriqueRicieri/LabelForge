@@ -37,6 +37,8 @@ internal static class Program
 {
     public static int Main(string[] args)
     {
+        if (args is ["--trial", .. var trialArgs]) return TechnicianTrial.Run(trialArgs);
+
         string tasksPath = Path.Combine(AppContext.BaseDirectory, "tasks.json");
         string? outputDir = null;
         for (int i = 0; i < args.Length; i++)
