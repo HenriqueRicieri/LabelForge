@@ -1,6 +1,6 @@
 # Project status
 
-As of 2026-12-27 the [corrections on main](#corrections-on-main) include
+As of 2026-12-29 the [corrections on main](#corrections-on-main) include
 [CSV script result checks](#csv-batches-on-2026-12-27) and the
 [project compatibility change](#project-compatibility) that followed the
 [first Windows package rehearsal](#windows-package-rehearsal-on-2026-12-26).
@@ -14,6 +14,18 @@ The published Windows package still needs the
 | [Reviewed main at `20ad488`](https://github.com/HenriqueRicieri/LabelForge/compare/v0.10.0...20ad488) | 19 commits after the tag. [Changes before the review](#changes-between-the-release-and-the-reviewed-commit) are available from source. |
 
 ## Corrections on main
+
+- **Label library.** Tests cover duplicate names in subfolders, unreadable
+  inputs, unchanged source bytes, cancellation and a new error on one CSV
+  record while the overall count falls. Comparisons use relative paths
+  and record and format positions. Reordering rows can change the match.
+  Missing inputs remain inconclusive. A cancelled or failed scan retains
+  the previous report. The library skips linked directories and checks
+  raw ZPL at 8 dots/mm. A scan accepts up to 5,000 files and 64 MiB of
+  input, with 8 MiB per file. Matching CSVs allow 256 columns and 2,000
+  records. Raw jobs allow 100 formats and 2,000 record/format combinations
+  per file. Previews are limited to 24 million pixels. These offline
+  checks cannot establish how a physical printer will handle a job.
 
 - **Offline comparison.** The Viewer uses the selected row and format.
   Tests trace a changed value to the second of several fields and distinguish

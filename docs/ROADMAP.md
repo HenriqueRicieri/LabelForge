@@ -1,6 +1,6 @@
 # Roadmap
 
-Updated 2026-12-27. This is the public work order. See [Project status](STATUS.md)
+Updated 2026-12-29. This is the public work order. See [Project status](STATUS.md)
 for tested behavior and workarounds, and the [changelog](../CHANGELOG.md) for history.
 
 The first priority is to protect the original file and the data that reaches a
@@ -54,11 +54,7 @@ including [project compatibility](STATUS.md#project-compatibility) and
 2. **Time three offline diagnoses.** Use the [first difference](STATUS.md#corrections-on-main)
    to locate a changed value and a shifted field. With matching jobs, check
    whether a technician identifies the need for a physical check.
-3. **Try a read-only label library.** Browse, search and validate nested
-   folders together. Include duplicate names and broken files. Identify new,
-   resolved, persistent and inconclusive findings per file and record, even
-   when the total falls.
-4. **Test assisted troubleshooting with one technician.** Compare time to a
+3. **Test assisted troubleshooting with one technician.** Compare time to a
    verified correction with and without MCP. Check the [live editing
    safeguards](STATUS.md#corrections-on-main), undo and explicit human
    control of printing before expanding the workflow.

@@ -29,7 +29,12 @@ public static class ZplChecks
         double? widthMm = null,
         double? heightMm = null,
         IZplRenderer? renderer = null,
-        LabelCheckOptions? options = null)
+        LabelCheckOptions? options = null) =>
+        Inspect(zpl, dpmm, widthMm, heightMm, renderer, options, -1, false, null);
+
+    internal static ZplCheckResult Inspect(
+        string zpl, int dpmm, double? widthMm, double? heightMm, IZplRenderer? renderer,
+        LabelCheckOptions? options, int labelIndex, bool prepared, Dictionary<Guid, ZplLineRange>? sources)
     {
         ArgumentNullException.ThrowIfNull(zpl);
         if (dpmm <= 0)
@@ -38,7 +43,7 @@ public static class ZplChecks
         }
 
         var findings = new List<LabelFinding>();
-        ZplDocumentImportResult import = ZplDocumentImport.FromZpl(zpl, dpmm);
+        ZplDocumentImportResult import = ZplDocumentImport.FromZpl(zpl, dpmm, labelIndex, null, sources);
         LabelDocument document = import.Document;
 
         foreach (string warning in import.Warnings)
@@ -67,7 +72,7 @@ public static class ZplChecks
             ?? (scanned.LabelLengthDots is int ll && ll > 0 ? ll / (double)dpmm : document.HeightMm);
 
         IZplRenderer activeRenderer = renderer ?? new BinaryKitsRenderer();
-        string previewZpl = new TemplateSubstitutor().Substitute(zpl);
+        string previewZpl = prepared ? zpl : new TemplateSubstitutor().Substitute(zpl);
         RenderResult rendered = activeRenderer.Render(
             previewZpl,
             effectiveWidthMm,

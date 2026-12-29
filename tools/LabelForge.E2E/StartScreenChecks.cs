@@ -114,6 +114,7 @@ internal static class StartScreenChecks
 
         afterCrash.Designer.DismissRecoveryCommand.Execute(null);
         afterCrash.Designer.ShutDown();
+        LibraryChecks.Run(window, vm.Designer, dir, check);
         vm.Designer.AcceptDiscard();
         vm.Designer.ShutDown();
         crashWindow.Close();

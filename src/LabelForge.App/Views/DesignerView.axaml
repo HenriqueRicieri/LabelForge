@@ -659,6 +659,7 @@
                         <MenuItem Name="StartScreenMenu" Header="{loc:T Menu.File.StartScreen}" Click="OnShowStartScreen" />
                         <MenuItem Header="{loc:T Menu.File.Open}" Click="OnOpenFile" InputGesture="Ctrl+O" />
                         <MenuItem x:Name="RecentMenu" Header="{loc:T Menu.File.OpenRecent}" IsEnabled="{Binding HasRecentFiles}" />
+                        <MenuItem Name="LibraryMenu" Header="{loc:T Menu.File.Library}" Click="OnShowLibrary" />
                         <MenuItem Header="{loc:T Menu.File.ImportZpl}" Click="OnImportZpl" />
                         <Separator />
                         <MenuItem Header="{loc:T Menu.File.Save}" Click="OnSaveFile" InputGesture="Ctrl+S" />

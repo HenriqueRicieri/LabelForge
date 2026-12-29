@@ -50,6 +50,21 @@ This overview describes `main`. For differences from the published Windows build
 ![LabelForge dark theme with Preflight barcode verification and Generated ZPL](docs/images/designer-dark.png)
 *Dark theme showing offline ZXing barcode decode verification in the Preflight panel alongside live Generated ZPL.*
 
+### Read-only label library
+
+In the Designer, open **File > Label library** and choose a folder. Browse
+thumbnails of `.lfl`, `.zpl` and `.prn` files in its subfolders. Search by
+relative path, label text, project field name, marker, ZPL command or issue
+code. Select a result for the record, format and source excerpt when available.
+The scan leaves your open design, recent files and originals untouched.
+
+Enable **Use matching CSV files** to check `box.csv` beside `box.lfl` or
+`box.zpl`. Captured `.prn` jobs always keep their original data. Choose
+**Rescan** to compare with the last completed scan. Filter for new,
+persistent, resolved or inconclusive results. Changing the folder or CSV
+option starts a new comparison. Closing the window discards the report.
+See [scan limits](docs/STATUS.md#corrections-on-main).
+
 ### Offline ZPL viewer and comparison
 
 - Designer and Viewer each mark unsaved edits with an asterisk. Closing the window or installing an update checks both tabs. Opening a file, a capture or a history entry prompts before replacing edited work.

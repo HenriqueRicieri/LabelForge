@@ -3090,6 +3090,117 @@
   <data name="Diff.Details" xml:space="preserve">
     <value>Commands and values</value>
   </data>
+  <data name="Menu.File.Library" xml:space="preserve">
+    <value>Label library…</value>
+  </data>
+  <data name="Library.Title" xml:space="preserve">
+    <value>Label library</value>
+  </data>
+  <data name="Library.Choose" xml:space="preserve">
+    <value>Choose folder…</value>
+  </data>
+  <data name="Library.UseCsv" xml:space="preserve">
+    <value>Use matching CSV files</value>
+  </data>
+  <data name="Library.CsvHint" xml:space="preserve">
+    <value>For each .lfl or .zpl, check the rows of the CSV with the same name in the same folder. Changing this option starts a fresh comparison.</value>
+  </data>
+  <data name="Library.Refresh" xml:space="preserve">
+    <value>Rescan</value>
+  </data>
+  <data name="Library.Search" xml:space="preserve">
+    <value>Find a path, text, marker, ZPL command or issue code</value>
+  </data>
+  <data name="Library.All" xml:space="preserve">
+    <value>All files</value>
+  </data>
+  <data name="Library.Active" xml:space="preserve">
+    <value>Needs attention</value>
+  </data>
+  <data name="Library.New" xml:space="preserve">
+    <value>New</value>
+  </data>
+  <data name="Library.Persistent" xml:space="preserve">
+    <value>Persistent</value>
+  </data>
+  <data name="Library.Resolved" xml:space="preserve">
+    <value>Resolved</value>
+  </data>
+  <data name="Library.Inconclusive" xml:space="preserve">
+    <value>Inconclusive</value>
+  </data>
+  <data name="Library.Error" xml:space="preserve">
+    <value>Error</value>
+  </data>
+  <data name="Library.Warning" xml:space="preserve">
+    <value>Warning</value>
+  </data>
+  <data name="Library.Intro" xml:space="preserve">
+    <value>Choose a folder to find and check .lfl, .zpl and .prn files in its subfolders. Rescan to see which findings changed. The comparison lasts until you close this window or change the folder or CSV option.</value>
+  </data>
+  <data name="Library.Footer" xml:space="preserve">
+    <value>Read-only · Offline checks · Raw ZPL at 8 dots/mm · PRN jobs keep their original values</value>
+  </data>
+  <data name="Library.Empty" xml:space="preserve">
+    <value>No .lfl, .zpl or .prn files in this folder or its subfolders.</value>
+  </data>
+  <data name="Library.Uncompared" xml:space="preserve">
+    <value>No baseline {0}</value>
+  </data>
+  <data name="Library.NoMatches" xml:space="preserve">
+    <value>No files match this search or filter.</value>
+  </data>
+  <data name="Library.LocalOnly" xml:space="preserve">
+    <value>Choose a folder with a local path.</value>
+  </data>
+  <data name="Library.Scanning" xml:space="preserve">
+    <value>Checking files… {0} read</value>
+  </data>
+  <data name="Library.Failed" xml:space="preserve">
+    <value>Could not scan the folder. {0}</value>
+  </data>
+  <data name="Library.Cancelled" xml:space="preserve">
+    <value>Scan cancelled.</value>
+  </data>
+  <data name="Library.Files" xml:space="preserve">
+    <value>Files shown {0} of {1}</value>
+  </data>
+  <data name="Library.Summary" xml:space="preserve">
+    <value>Errors {0}   ·   Warnings {1}   ·   Inconclusive {2}</value>
+  </data>
+  <data name="Library.Comparison" xml:space="preserve">
+    <value>New {0}   ·   Persistent {1}   ·   Resolved {2}   ·   Inconclusive {3}</value>
+  </data>
+  <data name="Library.Missing" xml:space="preserve">
+    <value>Missing from this scan</value>
+  </data>
+  <data name="Library.MissingPart" xml:space="preserve">
+    <value>This file, record or format could not be checked again.</value>
+  </data>
+  <data name="Library.Clear" xml:space="preserve">
+    <value>No errors or warnings</value>
+  </data>
+  <data name="Library.Records" xml:space="preserve">
+    <value>CSV records {0} · Formats per record {1}</value>
+  </data>
+  <data name="Library.Formats" xml:space="preserve">
+    <value>Formats {0}</value>
+  </data>
+  <data name="Library.Totals" xml:space="preserve">
+    <value>Errors {0} · Warnings {1}</value>
+  </data>
+  <data name="Library.Record" xml:space="preserve">
+    <value>CSV record {0}</value>
+  </data>
+  <data name="Library.Format" xml:space="preserve">
+    <value>Format {0}</value>
+  </data>
+  <data name="Library.Line" xml:space="preserve">
+    <value>ZPL line {0}</value>
+  </data>
+  <data name="Library.Previous" xml:space="preserve">
+    <value>Previous scan</value>
+  </data>
   <data name="Diff.Failed" xml:space="preserve">
     <value>Could not compare these jobs. {0}</value>
   </data>

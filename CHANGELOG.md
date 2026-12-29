@@ -1,8 +1,17 @@
 # Changelog
 
-User-visible changes on `main` since `v0.3.0`, updated through 2026-12-27.
+User-visible changes on `main` since `v0.3.0`, updated through 2026-12-29.
 
 ## Unreleased
+
+### Read-only label library
+
+- **File > Label library** in the Designer scans nested folders offline.
+  Search `.lfl`, `.zpl` and `.prn` files by path, text, field name, marker,
+  ZPL or issue code. Broken files appear alongside usable previews.
+- **Rescan** compares findings by file, record and format. A new issue
+  stays visible even if the total falls. Matching CSV files are optional.
+  Captured `.prn` jobs keep their literal values.
 
 ### Offline comparison
 

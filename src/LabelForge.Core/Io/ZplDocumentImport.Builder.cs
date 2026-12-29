@@ -230,6 +230,13 @@ public static partial class ZplDocumentImport
             element.X = Math.Max((_originX ?? 0) + _homeX, 0);
             element.Y = Math.Max((_originY ?? 0) + _homeY, 0);
             _current?.Elements.Add(element);
+            if (sources != null && labelIndex == _blocks.Count - 1)
+            {
+                // Link to the field that actually produced the element. Counting ^FS
+                // commands also counts comments and unsupported or empty fields.
+                ZplCommandSpan start = _origin ?? _command;
+                sources[element.Id] = new(start.Line, _command.Line, start.Offset, _command.Offset + _command.Length);
+            }
         }
 
         /// <summary>

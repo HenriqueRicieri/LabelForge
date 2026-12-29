@@ -3090,6 +3090,117 @@
   <data name="Diff.Details" xml:space="preserve">
     <value>Comandos e valores</value>
   </data>
+  <data name="Menu.File.Library" xml:space="preserve">
+    <value>Biblioteca de etiquetas…</value>
+  </data>
+  <data name="Library.Title" xml:space="preserve">
+    <value>Biblioteca de etiquetas</value>
+  </data>
+  <data name="Library.Choose" xml:space="preserve">
+    <value>Escolher pasta…</value>
+  </data>
+  <data name="Library.UseCsv" xml:space="preserve">
+    <value>Usar CSVs correspondentes</value>
+  </data>
+  <data name="Library.CsvHint" xml:space="preserve">
+    <value>Para cada .lfl ou .zpl, verifica os registros do CSV de mesmo nome na mesma pasta. Alterar esta opção reinicia a comparação.</value>
+  </data>
+  <data name="Library.Refresh" xml:space="preserve">
+    <value>Verificar de novo</value>
+  </data>
+  <data name="Library.Search" xml:space="preserve">
+    <value>Buscar caminho, texto, marcador, comando ZPL ou código de aviso</value>
+  </data>
+  <data name="Library.All" xml:space="preserve">
+    <value>Todos os arquivos</value>
+  </data>
+  <data name="Library.Active" xml:space="preserve">
+    <value>Requer atenção</value>
+  </data>
+  <data name="Library.New" xml:space="preserve">
+    <value>Novo</value>
+  </data>
+  <data name="Library.Persistent" xml:space="preserve">
+    <value>Persistente</value>
+  </data>
+  <data name="Library.Resolved" xml:space="preserve">
+    <value>Resolvido</value>
+  </data>
+  <data name="Library.Inconclusive" xml:space="preserve">
+    <value>Inconclusivo</value>
+  </data>
+  <data name="Library.Error" xml:space="preserve">
+    <value>Erro</value>
+  </data>
+  <data name="Library.Warning" xml:space="preserve">
+    <value>Aviso</value>
+  </data>
+  <data name="Library.Intro" xml:space="preserve">
+    <value>Escolha uma pasta para buscar e verificar arquivos .lfl, .zpl e .prn, incluindo as subpastas. Verifique de novo para comparar os resultados. A comparação dura até fechar esta janela ou mudar a pasta ou a opção de CSV.</value>
+  </data>
+  <data name="Library.Footer" xml:space="preserve">
+    <value>Somente leitura · Verificação offline · ZPL a 8 pontos/mm · Trabalhos PRN mantêm os valores originais</value>
+  </data>
+  <data name="Library.Empty" xml:space="preserve">
+    <value>Nenhum arquivo .lfl, .zpl ou .prn nesta pasta ou nas subpastas.</value>
+  </data>
+  <data name="Library.Uncompared" xml:space="preserve">
+    <value>Sem referência anterior {0}</value>
+  </data>
+  <data name="Library.NoMatches" xml:space="preserve">
+    <value>Nenhum arquivo corresponde à busca ou ao filtro.</value>
+  </data>
+  <data name="Library.LocalOnly" xml:space="preserve">
+    <value>Escolha uma pasta com caminho local.</value>
+  </data>
+  <data name="Library.Scanning" xml:space="preserve">
+    <value>Verificando arquivos… {0} lidos</value>
+  </data>
+  <data name="Library.Failed" xml:space="preserve">
+    <value>Não foi possível verificar a pasta. {0}</value>
+  </data>
+  <data name="Library.Cancelled" xml:space="preserve">
+    <value>Verificação cancelada.</value>
+  </data>
+  <data name="Library.Files" xml:space="preserve">
+    <value>Arquivos exibidos {0} de {1}</value>
+  </data>
+  <data name="Library.Summary" xml:space="preserve">
+    <value>Erros {0}   ·   Avisos {1}   ·   Inconclusivos {2}</value>
+  </data>
+  <data name="Library.Comparison" xml:space="preserve">
+    <value>Novos {0}   ·   Persistentes {1}   ·   Resolvidos {2}   ·   Inconclusivos {3}</value>
+  </data>
+  <data name="Library.Missing" xml:space="preserve">
+    <value>Ausente nesta verificação</value>
+  </data>
+  <data name="Library.MissingPart" xml:space="preserve">
+    <value>Não foi possível verificar este arquivo, registro ou formato de novo.</value>
+  </data>
+  <data name="Library.Clear" xml:space="preserve">
+    <value>Sem erros ou avisos</value>
+  </data>
+  <data name="Library.Records" xml:space="preserve">
+    <value>Registros do CSV {0} · Formatos por registro {1}</value>
+  </data>
+  <data name="Library.Formats" xml:space="preserve">
+    <value>Formatos {0}</value>
+  </data>
+  <data name="Library.Totals" xml:space="preserve">
+    <value>Erros {0} · Avisos {1}</value>
+  </data>
+  <data name="Library.Record" xml:space="preserve">
+    <value>Registro CSV {0}</value>
+  </data>
+  <data name="Library.Format" xml:space="preserve">
+    <value>Formato {0}</value>
+  </data>
+  <data name="Library.Line" xml:space="preserve">
+    <value>Linha ZPL {0}</value>
+  </data>
+  <data name="Library.Previous" xml:space="preserve">
+    <value>Verificação anterior</value>
+  </data>
   <data name="Diff.Failed" xml:space="preserve">
     <value>Não foi possível comparar os trabalhos. {0}</value>
   </data>

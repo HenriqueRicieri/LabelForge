@@ -106,11 +106,15 @@ public static partial class ZplDocumentImport
     /// <param name="markers">Delimiters this file writes its template markers with.
     /// Needed because a marker must survive ^FH hex escaping verbatim; see Unescape.</param>
     public static ZplDocumentImportResult FromZpl(
-        string zpl, int dpmm = 8, int labelIndex = -1, MarkerSyntax? markers = null)
+        string zpl, int dpmm = 8, int labelIndex = -1, MarkerSyntax? markers = null) =>
+        FromZpl(zpl, dpmm, labelIndex, markers, null);
+
+    internal static ZplDocumentImportResult FromZpl(
+        string zpl, int dpmm, int labelIndex, MarkerSyntax? markers, Dictionary<Guid, ZplLineRange>? sources)
     {
         ArgumentNullException.ThrowIfNull(zpl);
         MarkerSyntax syntax = markers ?? MarkerSyntax.Default;
-        var state = new ParseState(dpmm, labelIndex, syntax);
+        var state = new ParseState(dpmm, labelIndex, syntax, sources);
 
         // Downloaded graphics are defined outside the block that recalls them, so they
         // are collected up front by the same scanner the viewer and the graphic import
@@ -125,9 +129,9 @@ public static partial class ZplDocumentImport
             .Select(s => syntax.NameOf(s.Inner))
             .ToHashSet(StringComparer.Ordinal);
 
-        foreach (ZplCommand command in ZplCommandReader.Read(zpl))
+        foreach (ZplCommandSpan span in ZplCommandReader.ReadWithSpans(zpl))
         {
-            state.Apply(command);
+            state.Apply(span);
         }
 
         return state.Build();
@@ -135,8 +139,12 @@ public static partial class ZplDocumentImport
 
     /// <summary>Everything one pass needs to remember. ZPL is a stream of modal
     /// commands, so an element only exists once the field that owns it is closed.</summary>
-    private sealed partial class ParseState(int dpmm, int labelIndex, MarkerSyntax markers)
+    private sealed partial class ParseState(int dpmm, int labelIndex, MarkerSyntax markers,
+        Dictionary<Guid, ZplLineRange>? sources)
     {
+        private ZplCommandSpan? _origin;
+        private ZplCommandSpan _command;
+
         /// <summary>What a counter recovered from ^SN is called, after ZPL's own name for
         /// the command. A second one that is not the same counter gets a number after it.</summary>
         private const string SerialVariableName = "SERIAL";
@@ -294,8 +302,16 @@ public static partial class ZplDocumentImport
         /// must not take for itself.</summary>
         public HashSet<string> ReservedNames { get; set; } = new(StringComparer.Ordinal);
 
-        public void Apply(ZplCommand command)
+        public void Apply(ZplCommandSpan span)
         {
+            ZplCommand command = span.Command;
+            if (sources != null)
+            {
+                _command = span;
+                if (command.Code is "FO" or "FT") _origin = span;
+                if (command.Code is "XA" or "FS") _origin = null;
+            }
+
             if (command.Code == "XA")
             {
                 // The size in force carries into the new block: a block that states its own

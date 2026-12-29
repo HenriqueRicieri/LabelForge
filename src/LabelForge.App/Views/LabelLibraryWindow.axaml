@@ -1,0 +1,140 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:LabelForge.App.ViewModels"
+        xmlns:loc="using:LabelForge.App.Localization"
+        x:Class="LabelForge.App.Views.LabelLibraryWindow"
+        x:DataType="vm:LabelLibraryViewModel"
+        Title="{loc:T Library.Title}" WindowStartupLocation="CenterOwner"
+        Width="1000" Height="650" MinWidth="780" MinHeight="460"
+        Background="{DynamicResource AppPanelBackground}">
+    <Window.Styles>
+        <Style Selector="ListBoxItem">
+            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+            <Setter Property="Padding" Value="10,8" />
+        </Style>
+        <Style Selector="TextBlock.subtle">
+            <Setter Property="Foreground" Value="{DynamicResource AppTabMutedForeground}" />
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="TextWrapping" Value="Wrap" />
+        </Style>
+        <Style Selector="ListBox">
+            <Setter Property="Background" Value="{DynamicResource AppControlBackground}" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Disabled" />
+        </Style>
+    </Window.Styles>
+    <Grid Margin="18,16" RowDefinitions="Auto,Auto,Auto,*,Auto" RowSpacing="12">
+        <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="12">
+            <Button Name="ChooseFolder" Content="{loc:T Library.Choose}" Classes="accent"
+                    IsEnabled="{Binding !IsScanning}" Click="OnChooseFolder" />
+            <TextBlock Grid.Column="1" VerticalAlignment="Center" Text="{Binding Folder}"
+                       TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Folder}" />
+            <CheckBox Grid.Column="2" Name="LibraryCsv" Content="{loc:T Library.UseCsv}"
+                      ToolTip.Tip="{loc:T Library.CsvHint}" IsEnabled="{Binding !IsScanning}"
+                      IsChecked="{Binding UseCsv, Mode=TwoWay}" />
+            <Button Grid.Column="3" Name="LibraryRefresh" Content="{loc:T Library.Refresh}"
+                    IsEnabled="{Binding CanRefresh}" IsVisible="{Binding !IsScanning}"
+                    Command="{Binding RefreshCommand}" />
+            <Button Grid.Column="3" Name="LibraryCancel" Content="{loc:T Common.Cancel}"
+                    IsVisible="{Binding IsScanning}" Command="{Binding CancelCommand}" />
+        </Grid>
+        <Grid Grid.Row="1" ColumnDefinitions="*,Auto" ColumnSpacing="10" IsVisible="{Binding HasFolder}">
+            <TextBox Name="LibrarySearch" PlaceholderText="{loc:T Library.Search}"
+                     Text="{Binding Query, Mode=TwoWay}" />
+            <ComboBox Grid.Column="1" Name="LibraryFilter" SelectedIndex="{Binding Filter, Mode=TwoWay}"
+                      MinWidth="185" MaxDropDownHeight="320">
+                <ComboBoxItem Content="{loc:T Library.All}" />
+                <ComboBoxItem Content="{loc:T Library.Active}" />
+                <ComboBoxItem Content="{loc:T Library.New}" />
+                <ComboBoxItem Content="{loc:T Library.Persistent}" />
+                <ComboBoxItem Content="{loc:T Library.Resolved}" />
+                <ComboBoxItem Content="{loc:T Library.Inconclusive}" />
+            </ComboBox>
+        </Grid>
+        <StackPanel Grid.Row="2" Spacing="6">
+            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="16" IsVisible="{Binding HasFolder}">
+                <TextBlock FontWeight="SemiBold" Text="{Binding CountText}" />
+                <TextBlock Grid.Column="1" Text="{Binding Summary}" TextWrapping="Wrap" HorizontalAlignment="Right" />
+            </Grid>
+            <TextBlock Text="{Binding Notice}" IsVisible="{Binding Notice, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                       FontWeight="SemiBold" TextWrapping="Wrap" MaxLines="3" ToolTip.Tip="{Binding Notice}" />
+        </StackPanel>
+        <StackPanel Grid.Row="3" IsVisible="{Binding !HasFolder}" MaxWidth="480"
+                    HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="10">
+            <TextBlock Text="{loc:T Library.Title}" FontSize="21" FontWeight="SemiBold" TextAlignment="Center" />
+            <TextBlock Text="{loc:T Library.Intro}" TextAlignment="Center" TextWrapping="Wrap" />
+        </StackPanel>
+        <Grid Grid.Row="3" IsVisible="{Binding HasFolder}" ColumnDefinitions="2*,3*" ColumnSpacing="12">
+            <Border IsVisible="{Binding !NoMatches}" BorderBrush="{DynamicResource AppSeparator}"
+                    BorderThickness="1" CornerRadius="5" ClipToBounds="True">
+                <ListBox Name="LibraryFiles" ItemsSource="{Binding Files}" SelectedItem="{Binding Selected, Mode=TwoWay}">
+                    <ListBox.ItemTemplate>
+                        <DataTemplate x:DataType="vm:LibraryEntry">
+                            <Grid ColumnDefinitions="90,*" ColumnSpacing="12">
+                                <Border Background="{DynamicResource AppPreviewSurface}" Height="56"
+                                        BorderThickness="1" BorderBrush="{DynamicResource AppSeparator}" CornerRadius="2">
+                                    <Image Source="{Binding Preview}" Stretch="Uniform" RenderOptions.BitmapInterpolationMode="HighQuality" />
+                                </Border>
+                                <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="4">
+                                    <TextBlock Text="{Binding Path}" TextWrapping="Wrap" FontWeight="SemiBold"
+                                               MaxLines="2" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Path}" />
+                                    <TextBlock Classes="subtle" Text="{Binding Status}" />
+                                </StackPanel>
+                            </Grid>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+            </Border>
+            <Border Grid.Column="1" IsVisible="{Binding !NoMatches}" Background="{DynamicResource AppControlBackground}"
+                    BorderBrush="{DynamicResource AppSeparator}" BorderThickness="1" CornerRadius="5" ClipToBounds="True">
+                <ContentControl Content="{Binding Selected}" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch">
+                    <ContentControl.ContentTemplate>
+                        <DataTemplate x:DataType="vm:LibraryEntry">
+                            <Grid RowDefinitions="Auto,*">
+                                <Border BorderBrush="{DynamicResource AppSeparator}" BorderThickness="0,0,0,1" Padding="14,12">
+                                    <StackPanel Spacing="4">
+                                        <SelectableTextBlock Text="{Binding Path}" FontSize="16" FontWeight="SemiBold"
+                                                             TextWrapping="Wrap" MaxLines="3" ToolTip.Tip="{Binding Path}" />
+                                        <TextBlock Text="{Binding Details}" Classes="subtle" />
+                                    </StackPanel>
+                                </Border>
+                                <ListBox Grid.Row="1" Name="LibraryIssues" ItemsSource="{Binding Issues}">
+                                    <ListBox.ItemTemplate>
+                                        <DataTemplate x:DataType="vm:LibraryIssueView">
+                                            <StackPanel Spacing="5" Margin="0,2">
+                                                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
+                                                    <TextBlock Text="{Binding Status}" FontWeight="SemiBold" />
+                                                    <TextBlock Grid.Column="1" Text="{Binding Location}" Classes="subtle"
+                                                               VerticalAlignment="Center" />
+                                                </Grid>
+                                                <SelectableTextBlock Text="{Binding Message}" TextWrapping="Wrap" />
+                                                <Border Background="{DynamicResource AppToolbarBackground}" CornerRadius="3"
+                                                        Padding="8,6" IsVisible="{Binding HasSource}">
+                                                    <SelectableTextBlock Text="{Binding Source}" TextWrapping="Wrap"
+                                                                         FontFamily="Consolas, monospace" FontSize="12" />
+                                                </Border>
+                                                <TextBlock Text="{Binding Code}" Classes="subtle" />
+                                            </StackPanel>
+                                        </DataTemplate>
+                                    </ListBox.ItemTemplate>
+                                </ListBox>
+                                <Grid Grid.Row="1" IsVisible="{Binding IsClear}" RowDefinitions="*,Auto"
+                                      Margin="16" RowSpacing="12" VerticalAlignment="Center">
+                                    <Image Source="{Binding Preview}" Stretch="Uniform" MaxWidth="256" MaxHeight="160" />
+                                    <TextBlock Grid.Row="1" Text="{loc:T Library.Clear}" TextAlignment="Center" TextWrapping="Wrap" />
+                                </Grid>
+                            </Grid>
+                        </DataTemplate>
+                    </ContentControl.ContentTemplate>
+                </ContentControl>
+            </Border>
+            <TextBlock Grid.ColumnSpan="2" IsVisible="{Binding NoMatches}" Text="{Binding EmptyMessage}"
+                       HorizontalAlignment="Center" VerticalAlignment="Center" />
+        </Grid>
+        <Grid Grid.Row="4" ColumnDefinitions="*,Auto" ColumnSpacing="12">
+            <TextBlock Classes="subtle" Text="{loc:T Library.Footer}" VerticalAlignment="Center" />
+            <Button Grid.Column="1" Name="LibraryClose" Content="{loc:T Common.Close}" IsCancel="True" Click="OnClose" />
+        </Grid>
+    </Grid>
+</Window>

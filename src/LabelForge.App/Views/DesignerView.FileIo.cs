@@ -20,6 +20,14 @@ namespace LabelForge.App.Views;
 
 public partial class DesignerView
 {
+    private async void OnShowLibrary(object? sender, RoutedEventArgs e)
+    {
+        if (TopLevel.GetTopLevel(this) is Window owner)
+        {
+            await new LabelLibraryWindow().ShowDialog(owner);
+        }
+    }
+
     private void WireRecentFiles()
     {
         if (ViewModel is not { } vm)

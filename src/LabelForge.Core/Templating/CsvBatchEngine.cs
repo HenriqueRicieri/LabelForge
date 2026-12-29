@@ -74,7 +74,12 @@ public sealed class CsvTable
     /// Parses RFC 4180 CSV text. Automatically detects semicolon delimiters when the header
     /// line contains ';' and no ',' (common on European/Brazilian Excel exports).
     /// </summary>
-    public static CsvTable Parse(string text, char? delimiter = null)
+    public static CsvTable Parse(string text, char? delimiter = null) =>
+        Parse(text, delimiter, int.MaxValue, int.MaxValue);
+
+    // Folder scans pick up neighbouring CSVs automatically. Bound both axes before
+    // padding sparse rows out to the full header width.
+    internal static CsvTable Parse(string text, char? delimiter, int maxColumns, int maxRecords)
     {
         ArgumentNullException.ThrowIfNull(text);
         if (text.Length > 0 && text[0] == '\uFEFF')
@@ -88,13 +93,13 @@ public sealed class CsvTable
         }
 
         char sep = delimiter ?? DetectDelimiter(text);
-        List<List<string>> rawRows = ReadRows(text, sep);
-        if (rawRows.Count == 0)
+        using var rows = ReadRows(text, sep, maxColumns).GetEnumerator();
+        if (!rows.MoveNext())
         {
             throw new FormatException("CSV header row is missing.");
         }
 
-        string[] headers = rawRows[0].Select(h => h.Trim()).ToArray();
+        string[] headers = rows.Current.Select(h => h.Trim()).ToArray();
         if (headers.Length == 0 || headers.All(string.IsNullOrEmpty))
         {
             throw new FormatException("CSV header row contains no column names.");
@@ -114,13 +119,18 @@ public sealed class CsvTable
             }
         }
 
-        var records = new List<CsvRecord>(Math.Max(0, rawRows.Count - 1));
-        for (int r = 1; r < rawRows.Count; r++)
+        var records = new List<CsvRecord>();
+        for (int r = 1; rows.MoveNext(); r++)
         {
-            List<string> cells = rawRows[r];
+            List<string> cells = rows.Current;
             if (cells.Count == 1 && string.IsNullOrWhiteSpace(cells[0]))
             {
                 continue;
+            }
+
+            if (records.Count >= maxRecords)
+            {
+                throw new FormatException($"CSV exceeds {maxRecords} data records.");
             }
 
             if (cells.Count > headers.Length)
@@ -174,9 +184,8 @@ public sealed class CsvTable
         return semis > 0 && commas == 0 ? ';' : ',';
     }
 
-    private static List<List<string>> ReadRows(string text, char delimiter)
+    private static IEnumerable<List<string>> ReadRows(string text, char delimiter, int maxColumns)
     {
-        var rows = new List<List<string>>();
         var row = new List<string>();
         var cell = new StringBuilder();
         bool inQuotes = false;
@@ -213,6 +222,10 @@ public sealed class CsvTable
             else if (c == delimiter)
             {
                 row.Add(cell.ToString());
+                if (row.Count >= maxColumns)
+                {
+                    throw new FormatException($"CSV exceeds {maxColumns} columns.");
+                }
                 cell.Clear();
             }
             else if (c == '\r' || c == '\n')
@@ -224,7 +237,7 @@ public sealed class CsvTable
 
                 row.Add(cell.ToString());
                 cell.Clear();
-                rows.Add(row);
+                yield return row;
                 row = [];
             }
             else
@@ -241,10 +254,8 @@ public sealed class CsvTable
         if (cell.Length > 0 || row.Count > 0)
         {
             row.Add(cell.ToString());
-            rows.Add(row);
+            yield return row;
         }
-
-        return rows;
     }
 }
 
@@ -394,16 +405,21 @@ public static class CsvBatchEngine
     public static IReadOnlyList<CsvRowResult> ValidateAllRows(
         LabelDocument document,
         CsvTable table,
-        LabelCheckOptions? checkOptions = null)
+        LabelCheckOptions? checkOptions = null) =>
+        ValidateAllRows(document, table, checkOptions, default);
+
+    internal static IReadOnlyList<CsvRowResult> ValidateAllRows(
+        LabelDocument document, CsvTable table, LabelCheckOptions? checkOptions, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(document);
         ArgumentNullException.ThrowIfNull(table);
 
-        return table.Rows.Count == 0 ? [] : ValidateRows(document, Isolate(document), table, checkOptions);
+        return table.Rows.Count == 0 ? [] : ValidateRows(document, Isolate(document), table, checkOptions, cancellationToken);
     }
 
     private static List<CsvRowResult> ValidateRows(
-        LabelDocument document, LabelDocument template, CsvTable table, LabelCheckOptions? checkOptions)
+        LabelDocument document, LabelDocument template, CsvTable table, LabelCheckOptions? checkOptions,
+        CancellationToken cancellationToken = default)
     {
         IReadOnlyList<string> requiredVars = GetRequiredVariables(document);
         var results = new List<CsvRowResult>(table.Rows.Count);
@@ -411,6 +427,7 @@ public static class CsvBatchEngine
 
         foreach (CsvRecord row in table.Rows)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             IReadOnlyList<string> errors = ValidateColumns(requiredVars, document.Markers, headerSet, row);
             LabelDocument filled = Fill(template.CopyForRow(), row.Values);
             IReadOnlyList<LabelFinding> findings = LabelChecks.Run(filled, checkOptions);
