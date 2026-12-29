@@ -8,7 +8,8 @@ public sealed class IdempotencyCache
 {
     private readonly int _capacity;
     private readonly object _gate = new();
-    private readonly Dictionary<string, AiBridgeResponse> _entries = new(StringComparer.Ordinal);
+    private sealed record Entry(JsonObject? Request, AiBridgeResponse Response);
+    private readonly Dictionary<string, Entry> _entries = new(StringComparer.Ordinal);
     private readonly Queue<string> _order = new();
 
     public IdempotencyCache(int capacity = 128) => _capacity = Math.Max(1, capacity);
@@ -26,15 +27,28 @@ public sealed class IdempotencyCache
         return method + ":" + key.Trim();
     }
 
-    public AiBridgeResponse Run(string key, Func<AiBridgeResponse> create)
+    public AiBridgeResponse Run(string key, Func<AiBridgeResponse> create) => Run(key, null, create);
+
+    public AiBridgeResponse Run(string key, JsonObject? request, Func<AiBridgeResponse> create)
     {
         ArgumentException.ThrowIfNullOrEmpty(key);
         ArgumentNullException.ThrowIfNull(create);
         lock (_gate)
         {
-            if (_entries.TryGetValue(key, out AiBridgeResponse? existing))
+            if (_entries.TryGetValue(key, out Entry? existing))
             {
-                return existing;
+                if (!JsonNode.DeepEquals(request, existing.Request))
+                {
+                    return AiBridgeResponse.Fail(
+                        "This idempotency key already identifies a different edit. Read get_open_label and use a new key.",
+                        "idempotency_conflict");
+                }
+
+                // The operator may since have undone the edit or opened another label.
+                // An identical retry acknowledges the original edit only.
+                JsonObject receipt = existing.Response.Result?.DeepClone().AsObject() ?? new();
+                receipt["replayed"] = true;
+                return existing.Response with { Result = receipt };
             }
 
             AiBridgeResponse response = create();
@@ -43,7 +57,7 @@ public sealed class IdempotencyCache
                 return response;
             }
 
-            _entries[key] = response;
+            _entries[key] = new Entry(request?.DeepClone().AsObject(), response);
             _order.Enqueue(key);
             while (_order.Count > _capacity)
             {

@@ -37,6 +37,9 @@ User-visible changes on `main` since `v0.3.0`, updated through 2026-12-29.
 - Live MCP clients must pass the current `epoch` to `apply_ops`. Read it from
   `get_open_label` or the last successful edit. Undo, redo and edits to the
   same file invalidate older proposals, including delayed assistant replies.
+- An optional `idempotency_key` identifies one reviewed edit. An identical
+  retry can return the original result with `replayed: true`. Reusing that
+  key with changed arguments now returns `idempotency_conflict`.
 - `open_file` protects unsaved work. Operation batches reject edits to held
   groups and updates to unknown or read-only properties.
 

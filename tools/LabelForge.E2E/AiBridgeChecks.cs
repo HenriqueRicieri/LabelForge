@@ -135,6 +135,7 @@ internal static class AiBridgeChecks
             },
         };
 
+        applyArgs["idempotency_key"] = "two-fields";
         AiToolResult applyRes = RunWithPump(() => Task.FromResult(Tool("apply_ops").Execute(applyArgs, aiCtx)));
         Check("apply_ops succeeds", applyRes.IsError, false);
         Check("apply_ops returns PNG render evidence", applyRes.ImagePng is { Length: > 0 }, true);
@@ -142,11 +143,34 @@ internal static class AiBridgeChecks
         Check("document marked dirty", d.IsDirty, true);
         Check("generated ZPL includes BRIDGE LIVE", d.GeneratedZpl.Contains("BRIDGE LIVE", StringComparison.Ordinal), true);
 
+        long acceptedEpoch = d.DocumentEpoch;
+        AiToolResult receipt = RunWithPump(() => Task.FromResult(Tool("apply_ops").Execute(applyArgs, aiCtx)));
+        Check("an identical keyed retry identifies the original result and makes no second edit",
+            !receipt.IsError && receipt.Payload["replayed"]?.GetValue<bool>() == true &&
+            receipt.Payload["epoch"]?.GetValue<long>() == acceptedEpoch && d.DocumentEpoch == acceptedEpoch, true);
+
+        var different = applyArgs.DeepClone().AsObject();
+        different["ops"]![0]!["element"]!["Text"] = "DIFFERENT PROPOSAL";
+        AiToolResult conflict = RunWithPump(() => Task.FromResult(Tool("apply_ops").Execute(different, aiCtx)));
+        Check("a reused key cannot acknowledge different operations",
+            conflict.IsError && conflict.Payload["code"]?.GetValue<string>() == "idempotency_conflict" &&
+            conflict.ImagePng == null && d.DocumentEpoch == acceptedEpoch, true);
+
         // Single undo reverts BOTH ops at once.
         Check("CanUndo is true after apply_ops", d.CanUndo, true);
         d.UndoCommand.Execute(null);
         Pump();
         Check("one undo step reverts entire apply_ops batch", d.Document.Elements.Count, beforeCount);
+        AiToolResult afterUndo = RunWithPump(() => Task.FromResult(Tool("apply_ops").Execute(applyArgs, aiCtx)));
+        Check("a replay after undo is historical and keeps the edit undone",
+            !afterUndo.IsError && afterUndo.Payload["replayed"]?.GetValue<bool>() == true &&
+            afterUndo.Payload["epoch"]?.GetValue<long>() != d.DocumentEpoch && d.Document.Elements.Count == beforeCount, true);
+        applyArgs["epoch"] = d.DocumentEpoch;
+        AiToolResult newEpoch = RunWithPump(() => Task.FromResult(Tool("apply_ops").Execute(applyArgs, aiCtx)));
+        Check("a different reviewed epoch needs its own key",
+            newEpoch.IsError && newEpoch.Payload["code"]?.GetValue<string>() == "idempotency_conflict" &&
+            d.Document.Elements.Count == beforeCount, true);
+        applyArgs.Remove("idempotency_key");
         d.RedoCommand.Execute(null);
         Pump();
         Check("redo restores apply_ops batch", d.Document.Elements.Count, beforeCount + 2);

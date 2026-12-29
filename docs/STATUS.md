@@ -42,8 +42,11 @@ The published Windows package still needs the
   not measure operator speed or justify changing the default layout.
 
 - **Live editing.** `apply_ops` requires the reviewed `epoch`. An edit,
-  undo or redo invalidates older requests, including retries after a lost
-  reply. The assistant drops delayed suggestions for a changed label.
+  undo or redo invalidates older proposals. The live bridge remembers
+  up to 128 successful keyed requests. An identical retry returns a
+  marked copy of the original response, even after undo. Changing the
+  operations or epoch under that key returns `idempotency_conflict`
+  without editing the document. The assistant drops delayed suggestions.
   `open_file` refuses to replace unsaved work. Tests use local pipes and
   a simulated assistant. A technician trial is still pending.
 

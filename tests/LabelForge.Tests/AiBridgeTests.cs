@@ -272,6 +272,30 @@ public sealed class AiBridgeTests
     }
 
     [Fact]
+    public void KeyedRetryComparesTheReviewedRequestAndKeepsTheOriginalReceipt()
+    {
+        var cache = new IdempotencyCache();
+        int calls = 0;
+        AiBridgeResponse Apply() => AiBridgeResponse.Success(new JsonObject { ["epoch"] = ++calls + 4 });
+        var request = JsonNode.Parse("""{"epoch":4,"ops":[{"op":"move","dx":2}],"include_image":true}""")!.AsObject();
+        AiBridgeResponse original = cache.Run("apply_ops:review", request, Apply);
+        request["ops"]![0]!["dx"] = 4;
+        AiBridgeResponse changed = cache.Run("apply_ops:review", request, Apply);
+        Assert.Equal("idempotency_conflict", changed.ErrorCode);
+        Assert.Null(changed.Result);
+
+        var retry = JsonNode.Parse("""{"ops":[{"dx":2,"op":"move"}],"include_image":true,"epoch":4}""")!.AsObject();
+        AiBridgeResponse receipt = cache.Run("apply_ops:review", retry, Apply);
+        Assert.True(receipt.Ok);
+        Assert.True(receipt.Result!["replayed"]!.GetValue<bool>());
+        Assert.Equal(5, receipt.Result["epoch"]!.GetValue<int>());
+        Assert.Null(original.Result!["replayed"]);
+        retry["include_image"] = false;
+        Assert.Equal("idempotency_conflict", cache.Run("apply_ops:review", retry, Apply).ErrorCode);
+        Assert.Equal(1, calls);
+    }
+
+    [Fact]
     public void IdempotencyCache_ReplaysSuccessAndKeepsFailuresRetryable()
     {
         var cache = new IdempotencyCache(capacity: 2);

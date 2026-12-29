@@ -159,6 +159,12 @@ Pass `--attach` and enable `Tools > Allow AI control` (off by default) to connec
 
 On `main`, read `get_open_label` before editing. Each live `apply_ops` requires the `epoch` of the reviewed label. Use the new epoch returned on success. After an edit, undo, redo or file change, read the label again and review the proposed change before retrying. A successful batch is one undo step. The bridge refuses edits during a gesture or save and refuses to open another file over unsaved edits.
 
+For a lost reply, retry the same request with its original `idempotency_key`
+if you supplied one. While the successful response is cached, `replayed: true`
+identifies that earlier result. The operator may have undone it since then.
+Read `get_open_label` for the current state. Use a fresh key for every new
+proposal. Changing any arguments under a cached key returns `idempotency_conflict`.
+
 An optional in-app **Assistant** tab in the Designer inspector also supports your own API key (Anthropic or OpenAI-compatible, encrypted locally with Windows DPAPI and never written to `.lfl` files or logs). Nothing leaves the machine until you enter a key and click Send; a disclosure line shows payload size and redaction state before each request, and proposed edits render a before/after preview that applies in one undo step only when confirmed.
 
 Deterministic C# eval results (25 synthetic, photo-reconstruction, and adversarial tasks graded against `LabelForge.Core`) live in [docs/evals/README.md](docs/evals/README.md).

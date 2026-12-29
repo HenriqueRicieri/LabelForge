@@ -232,6 +232,7 @@ public sealed class AiBridgeHost : IDisposable
                                 .GetResult()
                             : _idempotency.Run(
                                 idempotencyKey,
+                                parameters,
                                 () => _target
                                     .HandleRequestAsync(method, parameters, session.Token)
                                     .GetAwaiter()

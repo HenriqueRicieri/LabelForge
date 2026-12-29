@@ -221,7 +221,7 @@ internal sealed class ApplyOpsTool(AiBridgeClientPool pool) : BridgeToolBase(poo
             ["idempotency_key"] = new JsonObject
             {
                 ["type"] = "string",
-                ["description"] = "Optional caller-generated key. Retrying apply_ops with the same key returns the first result instead of applying the operations twice.",
+                ["description"] = "Unique key for one reviewed edit. An identical retry can return the original result with replayed=true. Read get_open_label for current state. Changed arguments require a new key.",
             },
             ["include_image"] = new JsonObject { ["type"] = "boolean", ["description"] = "Include rendered preview PNG in the response (default true)." },
             ["element_outlines"] = new JsonObject { ["type"] = "boolean", ["description"] = "Draw numbered element outlines on the preview PNG." },
