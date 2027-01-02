@@ -27,6 +27,10 @@ User-visible changes on `main` since `v0.3.0`, updated through 2027-01-01.
 
 - Editing during a slow preview no longer starts several renders in parallel.
   The Viewer finishes the running one, then draws only the latest edit.
+- Automatic size now follows the label on screen when the file also stores a
+  format with `^DF`. The stored format was counted as a label, so the next one
+  lost its size or took another's. Library and assistant checks had the same
+  mismatch.
 
 ### Designer
 

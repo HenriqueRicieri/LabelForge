@@ -65,7 +65,8 @@ public static class ZplChecks
                 measuredNote));
         }
 
-        ZplLabelSize scanned = ZplSizeScanner.ForLabel(zpl, Math.Max(import.SelectedIndex, 0));
+        int printed = ZplSizeScanner.PrintedLabelsBefore(zpl, import.SelectedIndex);
+        ZplLabelSize scanned = ZplSizeScanner.ForLabel(zpl, printed);
         double effectiveWidthMm = widthMm
             ?? (scanned.PrintWidthDots is int pw && pw > 0 ? pw / (double)dpmm : document.WidthMm);
         double effectiveHeightMm = heightMm
@@ -78,7 +79,7 @@ public static class ZplChecks
             effectiveWidthMm,
             effectiveHeightMm,
             dpmm,
-            Math.Max(import.SelectedIndex, 0),
+            printed,
             RenderOutput.Pixels);
 
         foreach (string error in rendered.Errors)

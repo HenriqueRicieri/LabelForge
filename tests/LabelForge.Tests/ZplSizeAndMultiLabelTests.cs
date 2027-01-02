@@ -44,6 +44,25 @@ public sealed class ZplSizeAndMultiLabelTests
         Assert.Equal(new ZplLabelSize(400, 600), ZplSizeScanner.ForLabel(zpl, 9));
     }
 
+    /// <summary>The Viewer picks a label by the renderer's index and sizes it by the
+    /// scanner's, so both have to agree on what counts as a label.</summary>
+    [Theory]
+    [InlineData("stored format", "^XA^DFR:F.ZPL^FO0,0^A0N,30^FN1^FS^XZ^XA^PW400^LL200^XFR:F.ZPL^FN1^FDx^FS^XZ", "400x200")]
+    [InlineData("stored format between labels",
+        "^XA^PW800^LL400^XZ^XA^DFR:F.ZPL^FO0,0^A0N,30^FN1^FS^XZ^XA^PW400^LL200^XFR:F.ZPL^FN1^FDx^FS^XZ", "800x400 400x200")]
+    [InlineData("stray end", "^XZ^XA^PW400^LL200^FO0,0^GB9,9,1^FS^XZ", "x 400x200")]
+    [InlineData("restarted label", "^XA^PW800^LL400^XA^PW400^LL200^XZ^XA^PW600^LL300^XZ", "400x200 600x300")]
+    [InlineData("unfinished last label", "^XA^PW800^LL400^XZ^XA^PW400^LL200", "800x400")]
+    [InlineData("size text in a comment", "^XA^FX PW100 LL100^PW400^LL200^FO0,0^A0N,30^FDPW50^FS^XZ", "400x200")]
+    public void SizeScanner_CountsTheSameLabelsAsTheRenderer(string _, string zpl, string expected)
+    {
+        string[] sizes = expected.Split(' ');
+        Assert.Equal(sizes.Length, new BinaryKitsRenderer().Render(zpl, 50, 30, 8).LabelCount);
+        Assert.Equal(sizes, sizes.Select((_, i) => ZplSizeScanner.ForLabel(zpl, i))
+            .Select(s => $"{s.PrintWidthDots}x{s.LabelLengthDots}"));
+        Assert.Equal(ZplSizeScanner.ForLabel(zpl, sizes.Length - 1), ZplSizeScanner.ForLabel(zpl, 99));
+    }
+
     [Fact]
     public void Renderer_ReportsLabelCount_ForMultipleBlocks()
     {

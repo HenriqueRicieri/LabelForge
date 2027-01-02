@@ -8,12 +8,14 @@ public readonly record struct ZplLabelSize(int? PrintWidthDots, int? LabelLength
 
 /// <summary>
 /// Reads the dimensions in force at each ^XA block. BinaryKits ignores ^PW and ^LL,
-/// so the viewer supplies the selected label's size to the renderer itself.
+/// so the viewer supplies the selected label's size to the renderer itself. Labels are
+/// counted the way the renderer counts them: each ^XZ ends one, except a ^DF block, which
+/// stores a format instead of printing.
 /// </summary>
 public static partial class ZplSizeScanner
 {
     [GeneratedRegex(
-        @"\^(?<start>XA)|\^(?<end>XZ)|\^PW(?<width>\d+)|\^LL(?<height>\d+)",
+        @"\^(?<start>XA)|\^(?<end>XZ)|\^(?<stored>DF)|\^PW(?<width>\d+)|\^LL(?<height>\d+)",
         RegexOptions.IgnoreCase)]
     private static partial Regex SizeCommands();
 
@@ -26,27 +28,27 @@ public static partial class ZplSizeScanner
 
         int? width = null;
         int? height = null;
-        bool inLabel = false;
+        bool stored = false;
         var labels = new List<ZplLabelSize>();
         foreach (Match match in SizeCommands().Matches(zpl))
         {
             if (match.Groups["start"].Success)
             {
-                if (inLabel)
-                {
-                    labels.Add(new ZplLabelSize(width, height));
-                }
+                stored = false;
+                continue;
+            }
 
-                inLabel = true;
+            if (match.Groups["stored"].Success)
+            {
+                stored = true;
                 continue;
             }
 
             if (match.Groups["end"].Success)
             {
-                if (inLabel)
+                if (!stored)
                 {
                     labels.Add(new ZplLabelSize(width, height));
-                    inLabel = false;
                 }
 
                 continue;
@@ -66,14 +68,36 @@ public static partial class ZplSizeScanner
             }
         }
 
-        if (inLabel)
-        {
-            labels.Add(new ZplLabelSize(width, height));
-        }
-
         return labels.Count == 0
             ? new ZplLabelSize(width, height)
             : labels[Math.Clamp(labelIndex, 0, labels.Count - 1)];
+    }
+
+    /// <summary>Turns the importer's block number, which counts every ^XA, into the
+    /// renderer's label number, which leaves out stored formats.</summary>
+    public static int PrintedLabelsBefore(string zpl, int blockIndex)
+    {
+        int block = -1;
+        int printed = 0;
+        bool stored = false;
+        foreach (Match match in SizeCommands().Matches(zpl))
+        {
+            if (match.Groups["start"].Success)
+            {
+                stored = false;
+                if (++block >= blockIndex) break;
+            }
+            else if (match.Groups["stored"].Success)
+            {
+                stored = true;
+            }
+            else if (match.Groups["end"].Success && !stored)
+            {
+                printed++;
+            }
+        }
+
+        return printed;
     }
 
     public static int? PrintWidthDots(string zpl) => ForLabel(zpl, 0).PrintWidthDots;
