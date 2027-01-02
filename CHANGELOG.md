@@ -181,6 +181,8 @@ User-visible changes on `main` since `v0.3.0`, updated through 2027-01-02.
 - Importing a label that gives fonts A to H a height and no width keeps the width
   automatic. It used to be set to the smallest size, so the text came out narrower
   when printed or exported again.
+- An empty QR code no longer stops a continuous label or an MCP request with an
+  error when nothing was previewed yet.
 
 ### Accents in existing labels
 

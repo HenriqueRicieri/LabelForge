@@ -46,15 +46,23 @@ internal static class QrSymbol
 
     private static int Measure(string data, QrErrorCorrection level)
     {
+        // The renderer draws nothing for empty data, so the outline keeps the smallest
+        // symbol. The encoder is not asked: it takes empty data for kanji and throws on the
+        // missing Shift_JIS code page in a process that has not rendered anything yet.
+        if (data.Length == 0)
+        {
+            return 21;
+        }
+
         try
         {
             return Encoder.encode(data, ToZxing(level), Hints).Version.DimensionForVersion;
         }
         catch (WriterException)
         {
-            // Empty data, or more than version 40 holds: the renderer draws nothing for
-            // either, so the outline keeps the smallest and the largest symbol.
-            return data.Length == 0 ? 21 : 177;
+            // More than version 40 holds: the renderer draws nothing, so the outline keeps
+            // the largest symbol.
+            return 177;
         }
     }
 

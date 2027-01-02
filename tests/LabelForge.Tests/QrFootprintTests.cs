@@ -49,6 +49,15 @@ public sealed class QrFootprintTests
         Assert.Equal(ink, footprint);
     }
 
+    /// <summary>A new or cleared field is measured before anything is rendered, by the MCP
+    /// server and by a continuous label's length.</summary>
+    [Fact]
+    public void AnEmptyField_KeepsTheSmallestSymbol()
+    {
+        var qr = new QrCodeElement { Data = "", Magnification = 2 };
+        Assert.Equal(42, new ElementBoundsCalculator().GetBounds(qr).Width);
+    }
+
     private static DotRect Ink(string zpl)
     {
         RenderResult result = new BinaryKitsRenderer().Render(zpl, 150, 150, 8);
