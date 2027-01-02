@@ -109,6 +109,25 @@ public sealed class RecoveryStoreTests : IDisposable
         Assert.Equal(lfl, saved.Lfl);
     }
 
+    [Fact]
+    public void ViewerSnapshots_KeepTheirFileDetailsAndStayOutOfTheDesigner()
+    {
+        using (var crashed = new RecoveryStore(_directory, "crashed"))
+        {
+            RecoveryStore viewer = crashed.ForViewer();
+            Assert.Null(viewer.Save("^XA^XZ", @"C:\labels\a.zpl", latin1: true, baselineHash: "AB"));
+            viewer.Release();
+        }
+
+        using var next = new RecoveryStore(_directory, "next");
+        Assert.Null(next.ClaimLatest());
+        using RecoveryStore nextViewer = next.ForViewer();
+        RecoverySnapshot offer = nextViewer.ClaimLatest()!;
+        Assert.Equal("^XA^XZ", offer.Lfl);
+        Assert.True(offer.Latin1);
+        Assert.Equal("AB", offer.BaselineHash);
+    }
+
     /// <summary>The case worth recovering most: a document that was never saved anywhere,
     /// so the snapshot is the only copy that exists.</summary>
     [Fact]

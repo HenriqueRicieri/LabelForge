@@ -52,7 +52,8 @@ public partial class ViewerViewModel : ViewModelBase
     [ObservableProperty]
     public partial string ZplText { get; set; } = SampleZpl;
 
-    private string _savedText = SampleZpl;
+    // Null when recovered work has no matching file, so any text counts as unsaved.
+    private string? _savedText = SampleZpl;
     private int _session;
     private bool _saving;
 
@@ -219,6 +220,7 @@ public partial class ViewerViewModel : ViewModelBase
         Localizer.Instance.LanguageChanged -= OnLanguageChanged;
         NetworkPrinter.PropertyChanged -= OnPrinterChanged;
         VirtualPrinter.Dispose();
+        EndRecovery();
     }
 
     private ZplCommandSummary? _lastCommandSummary;
@@ -229,6 +231,7 @@ public partial class ViewerViewModel : ViewModelBase
     {
         InvalidatePrintReview();
         ShowCaptureEnding(_captureEnding);
+        OnPropertyChanged(nameof(RecoveryOffer));
         PreviewDataText = DescribeData(PrepareContent(ZplText));
         OnPropertyChanged(nameof(CsvRecordLabel));
         OnPropertyChanged(nameof(CsvToolbarButtonText));
@@ -502,6 +505,7 @@ public partial class ViewerViewModel : ViewModelBase
             _recovered = recovered && ZplTextFile.StaysLatin1(text);
             EncodingNote = DescribeEncoding();
             OnPropertyChanged(nameof(IsDirty));
+            SnapshotForRecovery();
             StatusText = Localizer.F("Status.Saved", name);
             return !IsDirty;
         }
@@ -574,8 +578,10 @@ public partial class ViewerViewModel : ViewModelBase
         Func<bool>? keepPrintLogZpl = null,
         Func<IReadOnlyList<FieldSuggestionItem>>? fieldCompletions = null,
         IZplRenderer? offlineRenderer = null,
-        Services.IWindowsPrintQueues? windowsQueues = null)
+        Services.IWindowsPrintQueues? windowsQueues = null,
+        RecoveryStore? recoveryStore = null)
     {
+        _recovery = recoveryStore;
         _windowsQueues = windowsQueues ?? (OperatingSystem.IsWindows() ? new Services.WindowsPrintQueues() : null);
         _renderer = offlineRenderer ?? new BinaryKitsRenderer();
         _renderQueue = new RenderQueue<RenderRequest, RenderPass>((request, _) => Render(request));
@@ -598,6 +604,7 @@ public partial class ViewerViewModel : ViewModelBase
         SelectedDensity = Densities[0];
         NetworkPrinter.PropertyChanged += OnPrinterChanged;
         Localizer.Instance.LanguageChanged += OnLanguageChanged;
+        OfferRecovery();
         ScheduleRender();
     }
 
@@ -634,6 +641,7 @@ public partial class ViewerViewModel : ViewModelBase
         OnPropertyChanged(nameof(OutboundDescription));
         EncodingNote = DescribeEncoding();
         OnPropertyChanged(nameof(IsDirty));
+        SnapshotForRecovery();
     }
 
     /// <summary>Whether the editor's text came from a Latin-1 file, whose bytes saving and
@@ -690,6 +698,7 @@ public partial class ViewerViewModel : ViewModelBase
 
     partial void OnZplTextChanged(string value)
     {
+        _discardAccepted = false;
         InvalidatePrintReview();
         OnPropertyChanged(nameof(IsDirty));
         OnPropertyChanged(nameof(OutboundDescription));
@@ -738,6 +747,7 @@ public partial class ViewerViewModel : ViewModelBase
         {
             await Task.Delay(200, cts.Token);
             cts.Token.ThrowIfCancellationRequested();
+            SnapshotForRecovery();
             // A running render cannot be stopped. The queue keeps only the newest waiting
             // request, so typing in a heavy label does not pile up parallel renders.
             RenderPass? pass = await _renderQueue.RequestAsync(CaptureRenderRequest(), cts.Token);

@@ -2061,6 +2061,9 @@
   <data name="Recovery.NeverSaved" xml:space="preserve">
     <value>a label that was never saved</value>
   </data>
+  <data name="Recovery.NeverSavedZpl" xml:space="preserve">
+    <value>ZPL that was never saved</value>
+  </data>
   <data name="Recovery.Offer" xml:space="preserve">
     <value>LabelForge closed unexpectedly with unsaved changes to {0} ({1}).</value>
   </data>

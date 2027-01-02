@@ -16,14 +16,30 @@
         <vm:MainViewModel />
     </Design.DataContext>
 
-    <TabControl Name="MainTabs" Padding="0" Margin="0"
-                SelectedIndex="{Binding SelectedTab}">
-        <TabItem Header="{loc:T Tab.Designer}">
-            <views:DesignerView Name="DesignerPane" DataContext="{Binding Designer}" />
-        </TabItem>
-        <TabItem Header="{loc:T Tab.Viewer}">
-            <views:ViewerView DataContext="{Binding Viewer}" />
-        </TabItem>
-    </TabControl>
+    <DockPanel>
+        <!-- Above the tabs, because the app opens on the Designer and the offer would go unseen in the Viewer -->
+        <Border Name="ViewerRecoveryBanner" DockPanel.Dock="Top" Padding="10,6"
+                Background="{DynamicResource AppRecoveryBackground}"
+                IsVisible="{Binding Viewer.HasRecoveryOffer}">
+            <DockPanel>
+                <Button Name="DiscardZplButton" DockPanel.Dock="Right" Content="{loc:T Common.Discard}" Margin="6,0,0,0"
+                        Command="{Binding Viewer.DismissRecoveryCommand}" />
+                <Button Name="RecoverZplButton" DockPanel.Dock="Right" Content="{loc:T Recovery.Recover}"
+                        Command="{Binding RecoverZplCommand}" />
+                <TextBlock Text="{Binding Viewer.RecoveryOffer}" VerticalAlignment="Center"
+                           Foreground="{DynamicResource AppRecoveryForeground}" TextWrapping="Wrap" />
+            </DockPanel>
+        </Border>
+
+        <TabControl Name="MainTabs" Padding="0" Margin="0"
+                    SelectedIndex="{Binding SelectedTab}">
+            <TabItem Header="{loc:T Tab.Designer}">
+                <views:DesignerView Name="DesignerPane" DataContext="{Binding Designer}" />
+            </TabItem>
+            <TabItem Header="{loc:T Tab.Viewer}">
+                <views:ViewerView DataContext="{Binding Viewer}" />
+            </TabItem>
+        </TabControl>
+    </DockPanel>
 
 </Window>

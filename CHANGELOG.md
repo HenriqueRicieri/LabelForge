@@ -25,6 +25,9 @@ User-visible changes on `main` since `v0.3.0`, updated through 2027-01-01.
 
 ### Viewer preview
 
+- Unsaved ZPL in the Viewer now survives a crash or a Windows sign-out. The next
+  start offers it above the tabs and asks before replacing newer edits. A file
+  that changed in the meantime is not overwritten without a question.
 - Editing during a slow preview no longer starts several renders in parallel.
   The Viewer finishes the running one, then draws only the latest edit.
 - Automatic size now follows the label on screen when the file also stores a

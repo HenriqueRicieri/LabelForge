@@ -2,6 +2,7 @@
 using System.IO;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
 using LabelForge.App.Localization;
 using LabelForge.Core.Io;
 using LabelForge.Core.Printing;
@@ -28,7 +29,7 @@ public partial class MainViewModel : ViewModelBase
 
     /// <param name="userMediaStore">Where the user's own media presets live.</param>
     /// <param name="fieldCatalogStore">Where the imported field catalogs live.</param>
-    /// <param name="recoveryStore">Where crash snapshots live.</param>
+    /// <param name="recoveryStore">Where crash snapshots live, the Viewer's included.</param>
     /// <param name="comparisonRenderer">What the viewer's compare mode measures against.</param>
     /// <param name="userSettingsStore">Where per-machine editing preferences live.</param>
     /// <param name="clipboard">The platform element clipboard; null keeps copies within this designer.</param>
@@ -55,6 +56,7 @@ public partial class MainViewModel : ViewModelBase
         Services.IWindowsPrintQueues? viewerQueues = null)
     {
         LabelForge.Core.Printing.PrintLogStore sharedPrintLogs = printLogStore ?? new LabelForge.Core.Printing.PrintLogStore();
+        recoveryStore ??= new RecoveryStore();
         Designer = new DesignerViewModel(
             userMediaStore, fieldCatalogStore, recoveryStore, userSettingsStore, clipboard, recentFilesPath, updates, crashLogs, userPrinterStore, sharedPrintLogs, aiBridgePipePrefix, aiSecretStore, aiChatClientFactory);
         Viewer = new ViewerViewModel(
@@ -63,7 +65,8 @@ public partial class MainViewModel : ViewModelBase
             sharedPrintLogs,
             () => Designer.KeepPrintLogZpl,
             () => Designer.GetViewerFieldCompletions(),
-            windowsQueues: viewerQueues);
+            windowsQueues: viewerQueues,
+            recoveryStore: recoveryStore.ForViewer());
         Viewer.ImportIntoDesignerRequested += async (zpl, name, sources) =>
         {
             if (!await CanReplaceDesignerAsync())
@@ -100,6 +103,15 @@ public partial class MainViewModel : ViewModelBase
                 OnPropertyChanged(nameof(WindowTitle));
             }
         };
+    }
+
+    [RelayCommand]
+    private async Task RecoverZplAsync()
+    {
+        if (await Viewer.RecoverAsync())
+        {
+            SelectedTab = ViewerTab;
+        }
     }
 
     internal Func<Task<bool>>? ConfirmDesignerReplacement { get; set; }

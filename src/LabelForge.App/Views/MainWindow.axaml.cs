@@ -72,7 +72,7 @@ public partial class MainWindow : Window
     /// Save As picker behind it) cannot be awaited inside the event.
     ///
     /// Windows ending the session is let through without asking: there is nobody to
-    /// answer, and the designer keeps its recovery snapshot for the next start instead.
+    /// answer, and each editor keeps its recovery snapshot for the next start instead.
     /// </summary>
     protected override void OnClosing(WindowClosingEventArgs e)
     {
@@ -96,7 +96,8 @@ public partial class MainWindow : Window
     /// <returns>True when the screen was shown.</returns>
     public async Task<bool> ShowStartScreenAtLaunchAsync()
     {
-        if (DataContext is not MainViewModel vm || !vm.Designer.ShowStartScreen || vm.Designer.HasRecoveryOffer)
+        if (DataContext is not MainViewModel vm || !vm.Designer.ShowStartScreen || vm.Designer.HasRecoveryOffer
+            || vm.Viewer.HasRecoveryOffer)
         {
             return false;
         }
@@ -154,8 +155,9 @@ public partial class MainWindow : Window
             if (!await ConfirmEditorsAsync(vm)) return;
 
             // Only commit the discard after both answers. A second Cancel must
-            // leave the Designer recovery snapshot eligible for shutdown.
+            // leave both recovery snapshots eligible for shutdown.
             vm.Designer.AcceptDiscard();
+            vm.Viewer.AcceptDiscard();
             _closeConfirmed = true;
             Close();
         }

@@ -12,13 +12,18 @@ namespace LabelForge.Core.Io;
 /// <param name="SavedAtUtc">When the snapshot was taken, so the offer can say how much
 /// work is in it rather than asking blind.</param>
 /// <param name="ProtectedInputs">Local files that a restored copy must not replace.</param>
+/// <param name="Latin1">The text came from a Latin-1 ZPL file, whose encoding saving keeps.</param>
+/// <param name="BaselineHash">The original file as it was when the work started, so a
+/// restored copy can tell whether someone else has changed it since.</param>
 public sealed record RecoverySnapshot(
     string SnapshotPath,
     string Lfl,
     string? OriginalPath,
     DateTime SavedAtUtc,
     IReadOnlyList<string>? ProtectedInputs = null,
-    string? SavedFileHash = null);
+    string? SavedFileHash = null,
+    bool Latin1 = false,
+    string? BaselineHash = null);
 
 /// <summary>
 /// Periodic snapshots of the open document, so a crash costs the last few seconds rather
@@ -53,9 +58,14 @@ public sealed class RecoveryStore : IDisposable
         [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
         IReadOnlyList<string>? ProtectedInputs = null,
         [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-        string? SavedFileHash = null);
+        string? SavedFileHash = null,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+        bool Latin1 = false,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        string? BaselineHash = null);
 
     private readonly string _directory;
+    private readonly string _id;
     private readonly string _snapshotPath;
     private readonly string _lockPath;
     private FileStream? _lock;
@@ -71,10 +81,14 @@ public sealed class RecoveryStore : IDisposable
     public RecoveryStore(string? directory = null, string? sessionId = null)
     {
         _directory = directory ?? DefaultDirectory;
-        string id = string.IsNullOrWhiteSpace(sessionId) ? Guid.NewGuid().ToString("N") : sessionId;
-        _snapshotPath = Path.Combine(_directory, id + SnapshotExtension);
-        _lockPath = Path.Combine(_directory, id + LockExtension);
+        _id = string.IsNullOrWhiteSpace(sessionId) ? Guid.NewGuid().ToString("N") : sessionId;
+        _snapshotPath = Path.Combine(_directory, _id + SnapshotExtension);
+        _lockPath = Path.Combine(_directory, _id + LockExtension);
     }
+
+    /// <summary>The same session's store for raw ZPL. It has a folder of its own because a
+    /// scan offers whatever it finds, and the Designer cannot open ZPL as a label.</summary>
+    public RecoveryStore ForViewer() => new(Path.Combine(_directory, "viewer"), _id);
 
     public string SnapshotPath => _snapshotPath;
 
@@ -87,7 +101,7 @@ public sealed class RecoveryStore : IDisposable
     /// way; all that is lost is the safety net, and saying so once is better than saying
     /// nothing or saying it every thirty seconds.</returns>
     public string? Save(string lfl, string? originalPath, IReadOnlyList<string>? protectedInputs = null,
-        string? savedFileHash = null)
+        string? savedFileHash = null, bool latin1 = false, string? baselineHash = null)
     {
         ArgumentNullException.ThrowIfNull(lfl);
         ObjectDisposedException.ThrowIf(_disposed, this);
@@ -102,7 +116,8 @@ public sealed class RecoveryStore : IDisposable
                 _snapshotPath,
                 JsonSerializer.Serialize(new Envelope(originalPath, lfl,
                     protectedInputs is { Count: > 0 } ? protectedInputs : null,
-                    string.IsNullOrWhiteSpace(savedFileHash) ? null : savedFileHash), Options));
+                    string.IsNullOrWhiteSpace(savedFileHash) ? null : savedFileHash,
+                    latin1, baselineHash), Options));
             return null;
         }
         catch (Exception ex)
@@ -346,7 +361,7 @@ public sealed class RecoveryStore : IDisposable
 
             return new RecoverySnapshot(
                 path, envelope.Lfl, envelope.OriginalPath, File.GetLastWriteTimeUtc(path),
-                envelope.ProtectedInputs, envelope.SavedFileHash);
+                envelope.ProtectedInputs, envelope.SavedFileHash, envelope.Latin1, envelope.BaselineHash);
         }
         catch (Exception ex)
         {

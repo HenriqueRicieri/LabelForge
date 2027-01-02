@@ -574,6 +574,7 @@ public partial class DesignerView
         }
 
         vm.AcceptDiscard();
+        shell.Viewer.AcceptDiscard();
         shell.ShutDown();
         if (Application.Current?.ApplicationLifetime is Avalonia.Controls.ApplicationLifetimes.IClassicDesktopStyleApplicationLifetime desktop)
             desktop.Shutdown();

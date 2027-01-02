@@ -2061,6 +2061,9 @@
   <data name="Recovery.NeverSaved" xml:space="preserve">
     <value>una etiqueta nunca guardada</value>
   </data>
+  <data name="Recovery.NeverSavedZpl" xml:space="preserve">
+    <value>un ZPL nunca guardado</value>
+  </data>
   <data name="Recovery.Offer" xml:space="preserve">
     <value>LabelForge se cerró inesperadamente con cambios sin guardar en {0} ({1}).</value>
   </data>

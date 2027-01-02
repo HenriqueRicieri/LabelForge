@@ -391,6 +391,7 @@ internal static class UnsavedChangesChecks
         E2EPump.Pump(300);
         restarted.Designer.ShutDown();
 
+        ViewerRecoveryChecks.Run(recovery, NewShell, check);
         CheckSourceProtection(NewShell("sources"), dir, check);
         CheckDesignerConflicts(NewShell("conflicts"), dir, check);
 
