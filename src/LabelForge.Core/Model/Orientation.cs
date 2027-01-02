@@ -27,7 +27,8 @@ public enum Orientation
 /// `^GB`, `^GE`, `^GD` and `^GF` state a width and a height and draw them, so setting an
 /// orientation on one changes nothing a printer does. Measured, not assumed: rendering a
 /// box, an ellipse, a diagonal, a line and an image at 0 and at 90 degrees produces
-/// byte-identical output, and only text differs.
+/// byte-identical output, and only text differs. `^BQ` has the argument, but the only
+/// value Zebra documents for it is normal, so a QR code is always drawn upright.
 ///
 /// It lives here rather than inside the bounds calculator because two places need the same
 /// answer and they must not drift: the footprint has to stop swapping width for height on a
@@ -36,12 +37,12 @@ public enum Orientation
 /// </summary>
 public static class FieldRotation
 {
-    /// <summary>True when the element's <see cref="Element.Orientation"/> reaches the ZPL
-    /// at all.</summary>
+    /// <summary>True when the element's <see cref="Element.Orientation"/> turns what is
+    /// drawn. A QR code writes an imported letter back, but it changes nothing.</summary>
     public static bool Applies(Element element)
     {
         ArgumentNullException.ThrowIfNull(element);
-        return element is TextElement or BarcodeElement or QrCodeElement
+        return element is TextElement or BarcodeElement
             or DataMatrixElement or Pdf417Element;
     }
 

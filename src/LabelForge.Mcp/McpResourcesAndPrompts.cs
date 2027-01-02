@@ -33,7 +33,7 @@ public static class McpCatalog
             - `^FOx,y` (top-left origin) or `^FTx,y` (baseline origin), optional `^FR` for field reverse print.
             - Text: `^A<font><orient>,<h>,<w>` (`0` scalable, `A`-`H` bitmapped), optional `^FB<width>,<maxLines>,<spacing>,<align>,<indent>`, then `^FD...^FS`.
             - Linear barcodes (`^BY<module>,<ratio>`): `^BC` Code 128 / GS1-128 (`>;>8...`), `^B3` Code 39, `^BE` EAN-13 (12 digits; printer computes check digit 13), `^BU` UPC-A (11 digits), `^B2` Interleaved 2 of 5.
-            - 2D codes: `^BQ<orient>,2,<mag>` QR Code (incl. GS1 Digital Link URIs), `^BX<orient>,<mod>,200,,,,_,<aspect>` Data Matrix (explicit `g=_` for GS1 FNC1 `_1`, `a=2` for rectangular on firmware x.16.5+), `^B7` PDF417.
+            - 2D codes: `^BQN,2,<mag>` QR Code, never rotated (incl. GS1 Digital Link URIs), `^BX<orient>,<mod>,200,,,,_,<aspect>` Data Matrix (explicit `g=_` for GS1 FNC1 `_1`, `a=2` for rectangular on firmware x.16.5+), `^B7` PDF417.
             - Graphics & shapes: `^GB<w>,<h>,<t>,<B|W>,<round>` box/line, `^GE` ellipse, `^GD` diagonal line, `^GF` inline 1-bit raster, `~DG`/`^XG` shared downloaded graphics.
             - Job controls: `^PQ` quantity/cut group, `^MD` darkness delta, `^PR` speed, `^MM` media mode, `^MNN` continuous tracking, `^LT` label top offset, `^PM` mirror, `^LR` label reverse.
             """),

@@ -1,5 +1,8 @@
+using LabelForge.Core.Io;
 using LabelForge.Core.Model;
+using LabelForge.Core.Rendering;
 using LabelForge.Core.Zpl;
+using SkiaSharp;
 
 namespace LabelForge.Tests;
 
@@ -42,6 +45,33 @@ public sealed class FieldRotationTests
         Assert.False(FieldRotation.CanRotate(new BoxElement()));
         Assert.False(FieldRotation.CanRotate(new EllipseElement()));
         Assert.False(FieldRotation.CanRotate(new ImageElement()));
+
+        // ^BQ takes an orientation letter and only draws upright.
+        Assert.False(FieldRotation.CanRotate(new QrCodeElement()));
+    }
+
+    /// <summary>An imported ^BQR, ^BQI or ^BQB prints upright, so the outline must not
+    /// move with the letter. With ^FT it used to jump off the symbol by its whole side.</summary>
+    [Theory]
+    [InlineData('R', "^FT")]
+    [InlineData('I', "^FT")]
+    [InlineData('B', "^FT")]
+    [InlineData('R', "^FO")]
+    public void AQrCode_IsOutlinedWhereItIsDrawnWhateverItsLetter(char letter, string origin)
+    {
+        string zpl = $"^XA^PW800^LL500{origin}300,300^BQ{letter},2,5^FDMA,HELLO^FS^XZ";
+        LabelDocument document = ZplDocumentImport.FromZpl(zpl, Dpmm).Document;
+        DotRect bounds = new ElementBoundsCalculator().GetBounds(document.Elements[0]);
+
+        RenderResult result = new BinaryKitsRenderer().Render(zpl, 100, 62.5, Dpmm);
+        using SKBitmap bitmap = SKBitmap.Decode(result.Png);
+        var ink = (from y in Enumerable.Range(0, bitmap.Height)
+                   from x in Enumerable.Range(0, bitmap.Width)
+                   where bitmap.GetPixel(x, y).Red < 128
+                   select (X: x, Y: y)).ToList();
+
+        Assert.Equal((ink.Min(p => p.X), ink.Min(p => p.Y)), (bounds.X, bounds.Y));
+        Assert.Contains($"^BQ{letter},2,5", new ZplGenerator().Generate(document), StringComparison.Ordinal);
     }
 
     [Fact]

@@ -177,6 +177,9 @@ User-visible changes on `main` since `v0.3.0`, updated through 2027-01-02.
   the preview cannot draw the digit.
 - A PDF417 taller than it is wide is drawn upright in the preview. It used to come
   out on its side and scrambled, and could not be scanned from the screen.
+- QR codes no longer offer rotation, because `^BQ` only prints upright. The outline
+  of an imported QR code with a rotation letter now sits on the symbol, and the
+  letter is still kept when the label is saved.
 
 ### Fonts and shapes in existing labels
 
