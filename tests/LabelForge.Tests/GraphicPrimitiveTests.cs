@@ -276,6 +276,41 @@ public sealed class GraphicPrimitiveTests
     }
 
     /// <summary>
+    /// ^GB never draws a side shorter than its thickness, so a border thicker than the box
+    /// prints past the sides it declares. The outline, the off-label check and a continuous
+    /// label's length all read this footprint.
+    /// </summary>
+    [Theory]
+    [InlineData(30, 40, 100, FieldAnchor.TopLeft)]
+    [InlineData(200, 100, 150, FieldAnchor.TopLeft)]
+    [InlineData(200, 100, 150, FieldAnchor.Baseline)]
+    [InlineData(200, 100, 4, FieldAnchor.Baseline)]
+    public void ABoxThinnerThanItsBorder_IsAsLargeAsTheBorder(
+        int width, int height, int thickness, FieldAnchor anchor)
+    {
+        var box = new BoxElement
+        {
+            X = 100, Y = 200, WidthDots = width, HeightDots = height, ThicknessDots = thickness,
+            Anchor = anchor,
+        };
+
+        Assert.Equal(InkBounds(Render(Label(box))), new ElementBoundsCalculator().GetBounds(box));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ALineShorterThanItsThickness_IsAsLongAsItIsThick(bool vertical)
+    {
+        var line = new LineElement
+        {
+            X = 100, Y = 100, LengthDots = 30, ThicknessDots = 100, IsVertical = vertical,
+        };
+
+        Assert.Equal(InkBounds(Render(Label(line))), new ElementBoundsCalculator().GetBounds(line));
+    }
+
+    /// <summary>
     /// A box that never asked for rounding writes the ZPL it always did. The fifth ^GB
     /// argument appears only when it is set, or every label saved before this would
     /// generate different bytes for the same picture.

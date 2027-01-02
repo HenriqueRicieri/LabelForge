@@ -96,20 +96,6 @@ public static class GestureLayers
                     Height = Pdf417Metrics.MaxRows * Math.Max(1, pdf.RowHeightDots),
                 };
                 break;
-            case BoxElement box:
-                local = local with
-                {
-                    Width = Math.Max(local.Width, box.ThicknessDots),
-                    Height = Math.Max(local.Height, box.ThicknessDots),
-                };
-                break;
-            case LineElement line:
-                local = local with
-                {
-                    Width = Math.Max(local.Width, line.ThicknessDots),
-                    Height = Math.Max(local.Height, line.ThicknessDots),
-                };
-                break;
             default:
                 return calculator.GetBounds(element);
         }

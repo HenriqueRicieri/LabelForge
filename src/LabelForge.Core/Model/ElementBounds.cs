@@ -377,11 +377,22 @@ public sealed class ElementBoundsCalculator : IElementVisitor
         (int w, int h) = element.IsVertical
             ? (element.ThicknessDots, element.LengthDots)
             : (element.LengthDots, element.ThicknessDots);
-        _result = new DotRect(0, 0, w, h);
+        _result = GraphicBox(w, h, element.ThicknessDots);
     }
 
     public void Visit(BoxElement element) =>
-        _result = new DotRect(0, 0, element.WidthDots, element.HeightDots);
+        _result = GraphicBox(element.WidthDots, element.HeightDots, element.ThicknessDots);
+
+    /// <summary>^GB draws no side shorter than its thickness, so a border thicker than the
+    /// box grows it right and down from the field origin.</summary>
+    private static DotRect GraphicBox(int width, int height, int thickness)
+    {
+        int smallest = Math.Min(thickness, MaxGraphicSideDots);
+        return new DotRect(0, 0, Math.Max(width, smallest), Math.Max(height, smallest));
+    }
+
+    /// <summary>The largest side and thickness ^GB accepts.</summary>
+    private const int MaxGraphicSideDots = 32_000;
 
     // The ellipse is inscribed in the box it declares: measured against the rendered ink
     // it is exactly WidthDots by HeightDots from the field origin, at every thickness

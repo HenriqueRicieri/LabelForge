@@ -183,6 +183,8 @@ User-visible changes on `main` since `v0.3.0`, updated through 2027-01-02.
   when printed or exported again.
 - An empty QR code no longer stops a continuous label or an MCP request with an
   error when nothing was previewed yet.
+- A box or line thicker than its own side is outlined and measured at the size it
+  prints. On continuous media the label was cut short in the middle of it.
 
 ### Accents in existing labels
 
