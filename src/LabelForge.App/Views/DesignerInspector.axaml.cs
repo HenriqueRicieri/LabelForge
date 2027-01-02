@@ -1,5 +1,6 @@
 using Avalonia.Controls;
 using Avalonia.Interactivity;
+using Avalonia.VisualTree;
 using LabelForge.App.ViewModels;
 
 namespace LabelForge.App.Views;
@@ -20,6 +21,20 @@ public partial class DesignerInspector : UserControl
 
             PropertiesScroll.ScrollToHome();
         };
+
+        // A tab's content joins the visual tree only while that tab is selected.
+        AssistantDisclosureText.AttachedToVisualTree += (_, _) => SetDisclosureShown(true);
+        AssistantDisclosureText.DetachedFromVisualTree += (_, _) => SetDisclosureShown(false);
+        AssistantDisclosureText.DataContextChanged += (_, _) =>
+            SetDisclosureShown(AssistantDisclosureText.IsAttachedToVisualTree());
+    }
+
+    private void SetDisclosureShown(bool shown)
+    {
+        if (AssistantDisclosureText.DataContext is DesignerViewModel designer)
+        {
+            designer.Assistant.IsDisclosureShown = shown;
+        }
     }
 
     internal DesignerView Host { private get; set; } = null!;

@@ -1,8 +1,11 @@
+using System.Text;
 using System.Text.Json.Nodes;
 using LabelForge.Ai;
 using LabelForge.Ai.Assistant;
+using LabelForge.Core.Io;
 using LabelForge.Core.Model;
 using LabelForge.Core.Settings;
+using LabelForge.Core.Starters;
 
 namespace LabelForge.Tests;
 
@@ -195,6 +198,43 @@ public sealed class AiAssistantTests
         Assert.Contains("sample values included", infoIncluded.Summary, StringComparison.Ordinal);
         Assert.Contains("image attached", infoIncluded.Summary, StringComparison.Ordinal);
         Assert.True(infoIncluded.LabelJsonBytes > infoRedacted.LabelJsonBytes);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task AssistantDisclosure_ReportsTheBytesTheEngineSends(bool includeSampleValues)
+    {
+        var samples = new LabelDocument
+        {
+            WidthMm = 100,
+            HeightMm = 50,
+            Dpmm = 8,
+            SampleScenarios = [new SampleScenario("Curto", new Dictionary<string, string> { ["CLIENTE"] = "Zé" })],
+        };
+        samples.Elements.Add(new TextElement { Text = "Descrição ##CLIENTE##", X = 20, Y = 20, FontHeightDots = 30 });
+        samples.Elements.Add(new ImageElement { ImageData = [1, 2, 3, 250, 251] });
+        samples.SampleValues["CLIENTE"] = "Peça à mão";
+        List<LabelDocument> documents = [samples, .. StarterCatalog.All.Select(starter => starter.Create(8))];
+
+        foreach (LabelDocument document in documents)
+        {
+            string before = LabelDocumentJson.Serialize(document);
+            AssistantDisclosureInfo info = AssistantDisclosure.Describe(
+                document, includeSampleValues, hasAttachedImage: false, AiProviderKind.Anthropic, "model");
+            Assert.Equal(before, LabelDocumentJson.Serialize(document));
+
+            var client = new ScriptedChatClient();
+            client.Enqueue(new AiChatResponse("Done.", []));
+            await new LabelAssistantEngine().RunTurnAsync(
+                client, "model", document, "Check it", includeSampleValues);
+
+            // Indented JSON has no blank line, so the first one ends the label.
+            string sent = client.Requests[0].Messages[0].Text!.ReplaceLineEndings("\n");
+            int start = sent.IndexOf('\n') + 1;
+            string json = sent[start..sent.IndexOf("\n\n", start, StringComparison.Ordinal)];
+            Assert.Equal(Encoding.UTF8.GetByteCount(json.ReplaceLineEndings()), info.LabelJsonBytes);
+        }
     }
 
     [Fact]

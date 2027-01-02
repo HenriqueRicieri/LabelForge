@@ -49,11 +49,16 @@ public static class AssistantDisclosure
         LabelDocument copy = LabelDocumentJson.Deserialize(LabelDocumentJson.Serialize(source));
         if (!includeSampleValues)
         {
-            copy.SampleValues.Clear();
-            copy.SampleScenarios?.Clear();
+            RemoveSampleValues(copy);
         }
 
         return copy;
+    }
+
+    private static void RemoveSampleValues(LabelDocument copy)
+    {
+        copy.SampleValues.Clear();
+        copy.SampleScenarios?.Clear();
     }
 
     public static AssistantDisclosureInfo Describe(
@@ -64,7 +69,14 @@ public static class AssistantDisclosure
         string modelId)
     {
         ArgumentNullException.ThrowIfNull(document);
-        LabelDocument prepared = PrepareDocumentForAssistant(document, includeSampleValues);
+        // Only the size is needed here, so the elements can stay shared with the open label.
+        LabelDocument prepared = document;
+        if (!includeSampleValues)
+        {
+            prepared = document.ShallowCopy();
+            RemoveSampleValues(prepared);
+        }
+
         int bytes = Encoding.UTF8.GetByteCount(LabelDocumentJson.Serialize(prepared));
         string sizeText = bytes >= 1024
             ? string.Format(CultureInfo.InvariantCulture, "{0:0.0} KB", bytes / 1024.0)

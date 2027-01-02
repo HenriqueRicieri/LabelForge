@@ -103,8 +103,25 @@ public sealed partial class AiAssistantViewModel : ViewModelBase, IDisposable
     [NotifyCanExecuteChangedFor(nameof(DiscardProposalCommand))]
     public partial bool IsBusy { get; set; }
 
-    [ObservableProperty]
-    public partial string DisclosureText { get; set; } = string.Empty;
+    private string? _disclosureText;
+    private bool _isDisclosureShown;
+
+    /// <summary>What the next Send transmits. Measured when read, so a label edited with the
+    /// assistant out of sight does not serialize the document again for a line nobody sees.</summary>
+    public string DisclosureText => _disclosureText ??= DescribeDisclosure();
+
+    /// <summary>Set by the view while the disclosure line is on screen.</summary>
+    public bool IsDisclosureShown
+    {
+        get => _isDisclosureShown;
+        set
+        {
+            if (SetProperty(ref _isDisclosureShown, value) && value)
+            {
+                RefreshDisclosure();
+            }
+        }
+    }
 
     [ObservableProperty]
     public partial string StatusNote { get; set; } = string.Empty;
@@ -246,14 +263,23 @@ public sealed partial class AiAssistantViewModel : ViewModelBase, IDisposable
 
     public void RefreshDisclosure()
     {
+        _disclosureText = null;
+        // A bound control reads the text as soon as it is told of a change.
+        if (IsDisclosureShown)
+        {
+            OnPropertyChanged(nameof(DisclosureText));
+        }
+    }
+
+    private string DescribeDisclosure()
+    {
         string modelId = SelectedModel?.Id ?? AiModelCatalog.DefaultModelFor(SelectedProvider.Kind);
-        AssistantDisclosureInfo info = AssistantDisclosure.Describe(
+        return AssistantDisclosure.Describe(
             _getDocument(),
             IncludeSampleValues,
             IncludeLabelImage,
             SelectedProvider.Kind,
-            modelId);
-        DisclosureText = info.Summary;
+            modelId).Summary;
     }
 
     public void OnDocumentReplaced()

@@ -127,8 +127,39 @@ internal static class AiAssistantChecks
 
             var designerView = window.GetVisualDescendants().OfType<DesignerView>().Single();
             var inspectorTabs = designerView.InspectorPane.FindControl<TabControl>("InspectorTabs")!;
+
+            // An edit with the assistant out of sight must not measure its payload, and opening
+            // the tab must still show the label as it is now.
+            var disclosure = designerView.InspectorPane.FindControl<TextBlock>("AssistantDisclosureText")!;
+            int disclosureChanges = 0;
+            assistant.PropertyChanged += (_, e) =>
+            {
+                if (e.PropertyName == nameof(AiAssistantViewModel.DisclosureText)) disclosureChanges++;
+            };
+            void AddNote(string text)
+            {
+                designer.Document.Elements.Add(new TextElement { Text = text, X = 10, Y = 10, FontHeightDots = 20 });
+                designer.NotifyDocumentEdited();
+                Pump();
+            }
+            string Expected() => LabelForge.Ai.Assistant.AssistantDisclosure.Describe(
+                designer.Document, assistant.IncludeSampleValues, assistant.IncludeLabelImage,
+                assistant.SelectedProvider.Kind, assistant.SelectedModel!.Id).Summary;
+            AddNote(new string('A', 3000));
+            Check("hidden assistant does not measure the payload on an edit", disclosureChanges, 0);
             inspectorTabs.SelectedIndex = 4; // Assistant tab
             Pump(4);
+            Check("opening the assistant shows the current payload size", disclosure.Text, Expected());
+            AddNote(new string('B', 3000));
+            Check("an edit updates the payload size on screen", disclosure.Text, Expected());
+            inspectorTabs.SelectedIndex = 0;
+            Pump(4);
+            disclosureChanges = 0;
+            AddNote(new string('C', 3000));
+            Check("leaving the assistant stops measuring again", disclosureChanges, 0);
+            inspectorTabs.SelectedIndex = 4;
+            Pump(4);
+            Check("returning to the assistant shows the latest payload size", disclosure.Text, Expected());
 
             Check("Assistant tab is present at index 4", inspectorTabs.SelectedIndex == 4 && inspectorTabs.ItemCount == 5, true);
             Check("empty state shown when no key is saved", assistant.ShowEmptyState && !assistant.HasApiKey, true);
