@@ -23,6 +23,14 @@ public sealed class VirtualZebraPrinter : IDisposable
     private static readonly byte[] VirtualIdentityReply = Encoding.ASCII.GetBytes(
         "\u0002LabelForge-Virtual,V99.99.99Z,8,16384KB,VIRTUAL\u0003\r\n");
 
+    private readonly int _maxJobBytes;
+
+    public VirtualZebraPrinter(int maxJobBytes = MaxJobBytes)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(maxJobBytes, 1);
+        _maxJobBytes = maxJobBytes;
+    }
+
     private TcpListener? _listener;
     private CancellationTokenSource? _cts;
     private Task? _acceptLoop;
@@ -58,8 +66,12 @@ public sealed class VirtualZebraPrinter : IDisposable
         _listener = listener;
         BoundPort = ((IPEndPoint)listener.LocalEndpoint).Port;
         AllowsLan = allowLan;
-        _cts = new CancellationTokenSource();
-        _acceptLoop = Task.Run(() => AcceptLoopAsync(listener, _cts.Token));
+        var cts = new CancellationTokenSource();
+        _cts = cts;
+
+        // Stop() clears the field, so the loop must not read its token from there.
+        CancellationToken ct = cts.Token;
+        _acceptLoop = Task.Run(() => AcceptLoopAsync(listener, ct));
     }
 
     public void Stop()
@@ -136,6 +148,8 @@ public sealed class VirtualZebraPrinter : IDisposable
             byte[] readBuffer = new byte[8192];
             byte[] pending = new byte[2];
             int pendingLen = 0;
+            bool senderFinished = false;
+            bool truncated = false;
 
             try
             {
@@ -144,6 +158,7 @@ public sealed class VirtualZebraPrinter : IDisposable
                     int read = await stream.ReadAsync(readBuffer, ct).ConfigureAwait(false);
                     if (read == 0)
                     {
+                        senderFinished = true;
                         break;
                     }
 
@@ -199,9 +214,13 @@ public sealed class VirtualZebraPrinter : IDisposable
                             }
                         }
 
-                        if (captured.Length < MaxJobBytes)
+                        if (captured.Length < _maxJobBytes)
                         {
                             captured.WriteByte(chunk[i]);
+                        }
+                        else
+                        {
+                            truncated = true;
                         }
 
                         i++;
@@ -213,9 +232,16 @@ public sealed class VirtualZebraPrinter : IDisposable
             }
 
             // Flush any trailing held bytes (e.g. a lone '~' at EOF).
-            for (int k = 0; k < pendingLen && captured.Length < MaxJobBytes; k++)
+            for (int k = 0; k < pendingLen; k++)
             {
-                captured.WriteByte(pending[k]);
+                if (captured.Length < _maxJobBytes)
+                {
+                    captured.WriteByte(pending[k]);
+                }
+                else
+                {
+                    truncated = true;
+                }
             }
 
             if (captured.Length > 0 && HasNonWhitespace(captured))
@@ -226,7 +252,10 @@ public sealed class VirtualZebraPrinter : IDisposable
                     ReceivedAtUtc: DateTimeOffset.UtcNow,
                     RemoteAddress: remote,
                     ByteCount: raw.Length,
-                    RawBytes: raw);
+                    RawBytes: raw,
+                    Ending: truncated ? CaptureEnding.Truncated
+                        : senderFinished ? CaptureEnding.Complete
+                        : CaptureEnding.Interrupted);
                 JobCaptured?.Invoke(this, job);
             }
         }

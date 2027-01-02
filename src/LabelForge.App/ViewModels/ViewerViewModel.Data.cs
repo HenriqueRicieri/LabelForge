@@ -27,7 +27,9 @@ public partial class ViewerViewModel
         if (!IsReceivedJob) return;
 
         DocumentSources sources = Sources;
+        LabelForge.Core.Printing.CaptureEnding ending = _captureEnding;
         LoadZpl(ZplText, _recovered);
+        ShowCaptureEnding(ending);
         _derivedFrom = sources;
     }
 

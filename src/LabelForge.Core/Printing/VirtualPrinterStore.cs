@@ -3,13 +3,27 @@ using LabelForge.Core.Io;
 
 namespace LabelForge.Core.Printing;
 
+/// <summary>How reception of a captured job ended.</summary>
+public enum CaptureEnding
+{
+    /// <summary>The sender closed the connection and every byte was kept.</summary>
+    Complete = 0,
+
+    /// <summary>The job was larger than the capture limit, so its end is missing.</summary>
+    Truncated = 1,
+
+    /// <summary>The connection dropped or listening stopped before the sender finished.</summary>
+    Interrupted = 2,
+}
+
 /// <summary>One raw job captured by <see cref="VirtualZebraPrinter"/>.</summary>
 public sealed record CapturedPrintJob(
     string Id,
     DateTimeOffset ReceivedAtUtc,
     string RemoteAddress,
     int ByteCount,
-    byte[] RawBytes)
+    byte[] RawBytes,
+    CaptureEnding Ending = CaptureEnding.Complete)
 {
     /// <summary>Decodes the captured raw bytes with the exact same reader used for file open
     /// so encoding issues surface instead of being hidden.</summary>
@@ -36,7 +50,8 @@ public sealed class VirtualPrinterStore
         string Id,
         DateTimeOffset ReceivedAtUtc,
         string RemoteAddress,
-        int ByteCount);
+        int ByteCount,
+        CaptureEnding Ending = CaptureEnding.Complete);
 
     private readonly int _maxCaptures;
     private readonly long _maxTotalBytes;
@@ -72,7 +87,7 @@ public sealed class VirtualPrinterStore
                         if (new FileInfo(path).Length != entry.ByteCount) continue;
                         byte[] raw = File.ReadAllBytes(path);
                         if (raw.Length == entry.ByteCount)
-                            jobs.Add(new(entry.Id, entry.ReceivedAtUtc, entry.RemoteAddress, raw.Length, raw));
+                            jobs.Add(new(entry.Id, entry.ReceivedAtUtc, entry.RemoteAddress, raw.Length, raw, entry.Ending));
                     }
                     catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
                     {
@@ -107,7 +122,7 @@ public sealed class VirtualPrinterStore
             }
 
             index.RemoveAll(e => string.Equals(e.Id, job.Id, StringComparison.OrdinalIgnoreCase));
-            index.Insert(0, new(job.Id, job.ReceivedAtUtc, job.RemoteAddress, job.RawBytes.Length));
+            index.Insert(0, new(job.Id, job.ReceivedAtUtc, job.RemoteAddress, job.RawBytes.Length, job.Ending));
             long totalBytes = index.Sum(e => (long)e.ByteCount);
             var expired = new List<CaptureIndexEntry>();
             while (index.Count > 1 && (index.Count > _maxCaptures || totalBytes > _maxTotalBytes))

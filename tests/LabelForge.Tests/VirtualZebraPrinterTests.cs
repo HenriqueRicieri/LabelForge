@@ -61,6 +61,7 @@ public class VirtualZebraPrinterTests
 
         CapturedPrintJob[] jobs = captured.ToArray();
         Assert.Equal(3, jobs.Length);
+        Assert.All(jobs, job => Assert.Equal(CaptureEnding.Complete, job.Ending));
         Assert.Equal(job1, jobs[0].Decode().Text);
         Assert.Equal(job2, jobs[1].Decode().Text);
         Assert.Equal(legacyBytes, jobs[2].RawBytes);
@@ -69,6 +70,100 @@ public class VirtualZebraPrinterTests
         Assert.True(decodedLegacy.Recovered);
         Assert.Equal("Latin-1", decodedLegacy.EncodingName);
         Assert.Contains("Produção", decodedLegacy.Text);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task AJobCutOffBeforeTheSenderFinishedIsMarkedInterrupted(bool stopListening)
+    {
+        using var printer = new VirtualZebraPrinter();
+        using var client = new TcpClient();
+        CapturedPrintJob job = await CaptureAsync(printer, async () =>
+        {
+            await SendAndConfirmAsync(client, printer, "^XA^FO20,20^FDPartial");
+            if (stopListening)
+            {
+                printer.Stop();
+            }
+            else
+            {
+                // TcpClient.Close shuts the stream down first, which reads as a clean end.
+                client.Client.Close(0);
+            }
+        });
+
+        Assert.Equal("^XA^FO20,20^FDPartial", job.Decode().Text);
+        Assert.Equal(CaptureEnding.Interrupted, job.Ending);
+    }
+
+    [Theory]
+    [InlineData("0123456789", CaptureEnding.Complete)]
+    [InlineData("0123456789A", CaptureEnding.Truncated)]
+    [InlineData("0123456789~", CaptureEnding.Truncated)]
+    public async Task AJobLargerThanTheLimitIsMarkedTruncated(string sent, CaptureEnding expected)
+    {
+        using var printer = new VirtualZebraPrinter(maxJobBytes: 10);
+        CapturedPrintJob job = await CaptureAsync(printer, async () =>
+        {
+            using var client = new TcpClient();
+            await client.ConnectAsync("127.0.0.1", printer.BoundPort);
+            await client.GetStream().WriteAsync(Encoding.ASCII.GetBytes(sent));
+        });
+
+        Assert.Equal("0123456789", job.Decode().Text);
+        Assert.Equal(expected, job.Ending);
+    }
+
+    private static async Task<CapturedPrintJob> CaptureAsync(VirtualZebraPrinter printer, Func<Task> send)
+    {
+        var arrived = new TaskCompletionSource<CapturedPrintJob>(TaskCreationOptions.RunContinuationsAsynchronously);
+        printer.JobCaptured += (_, job) => arrived.TrySetResult(job);
+        printer.Start(port: 0);
+        await send();
+        return await arrived.Task.WaitAsync(TimeSpan.FromSeconds(5));
+    }
+
+    /// <summary>The status reply proves the printer has read everything sent before it.</summary>
+    private static async Task SendAndConfirmAsync(TcpClient client, VirtualZebraPrinter printer, string partial)
+    {
+        await client.ConnectAsync("127.0.0.1", printer.BoundPort);
+        NetworkStream stream = client.GetStream();
+        await stream.WriteAsync(Encoding.ASCII.GetBytes(partial + "~HS"));
+        byte[] reply = new byte[256];
+        int received = 0;
+        while (reply.Take(received).Count(b => b == 3) < 3)
+        {
+            int read = await stream.ReadAsync(reply.AsMemory(received)).AsTask().WaitAsync(TimeSpan.FromSeconds(5));
+            Assert.NotEqual(0, read);
+            received += read;
+        }
+    }
+
+    [Fact]
+    public void StoreKeepsHowACaptureEndedAndReadsOlderIndexesAsComplete()
+    {
+        string dir = Path.Combine(Path.GetTempPath(), $"lf-vp-test-{Guid.NewGuid():N}");
+        try
+        {
+            var store = new VirtualPrinterStore(dir);
+            foreach (CaptureEnding ending in Enum.GetValues<CaptureEnding>())
+            {
+                store.Save(new CapturedPrintJob($"job-{ending}", DateTimeOffset.UtcNow, "127.0.0.1", 3, "^XA"u8.ToArray(), ending));
+            }
+
+            Assert.Equal(
+                [CaptureEnding.Interrupted, CaptureEnding.Truncated, CaptureEnding.Complete],
+                store.LoadAll().Select(j => j.Ending));
+
+            File.WriteAllText(Path.Combine(dir, "index.json"),
+                """[{"Id":"job-Complete","ReceivedAtUtc":"2026-12-01T12:00:00+00:00","RemoteAddress":"127.0.0.1","ByteCount":3}]""");
+            Assert.Equal(CaptureEnding.Complete, Assert.Single(store.LoadAll()).Ending);
+        }
+        finally
+        {
+            if (Directory.Exists(dir)) Directory.Delete(dir, recursive: true);
+        }
     }
 
     [Fact]

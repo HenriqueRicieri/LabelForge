@@ -141,6 +141,19 @@ public partial class ViewerViewModel : ViewModelBase
     [ObservableProperty]
     public partial string EncodingNote { get; set; } = string.Empty;
 
+    /// <summary>Warns that the captured job on screen is missing data. Stays until another
+    /// document replaces it.</summary>
+    [ObservableProperty]
+    public partial string CaptureNote { get; private set; } = string.Empty;
+
+    private LabelForge.Core.Printing.CaptureEnding _captureEnding;
+
+    private void ShowCaptureEnding(LabelForge.Core.Printing.CaptureEnding ending)
+    {
+        _captureEnding = ending;
+        CaptureNote = CapturedJobItemViewModel.DescribeEnding(ending);
+    }
+
     [ObservableProperty]
     public partial string StatusText { get; set; } = string.Empty;
 
@@ -185,6 +198,7 @@ public partial class ViewerViewModel : ViewModelBase
     {
         ArgumentNullException.ThrowIfNull(job);
         LoadPrintedJob(job.RawBytes, $"capture-{job.Id}.zpl");
+        ShowCaptureEnding(job.Ending);
     }
 
     /// <summary>Shows a job from the print history as it was sent.</summary>
@@ -213,6 +227,7 @@ public partial class ViewerViewModel : ViewModelBase
     private void OnLanguageChanged(string _)
     {
         InvalidatePrintReview();
+        ShowCaptureEnding(_captureEnding);
         PreviewDataText = DescribeData(PrepareContent(ZplText));
         OnPropertyChanged(nameof(CsvRecordLabel));
         OnPropertyChanged(nameof(CsvToolbarButtonText));
@@ -598,6 +613,7 @@ public partial class ViewerViewModel : ViewModelBase
 
         _receivedBytes = received;
         IsReceivedJob = received is not null;
+        ShowCaptureEnding(LabelForge.Core.Printing.CaptureEnding.Complete);
         _session++;
         _openedFilePath = null;
         _derivedFrom = DocumentSources.Empty;

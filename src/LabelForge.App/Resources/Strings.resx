@@ -2853,6 +2853,12 @@
   <data name="VPrint.Captured" xml:space="preserve">
     <value>Captured {0} bytes from {1} at {2}.</value>
   </data>
+  <data name="VPrint.Interrupted" xml:space="preserve">
+    <value>Incomplete: the connection ended before the sender finished.</value>
+  </data>
+  <data name="VPrint.Truncated" xml:space="preserve">
+    <value>Incomplete: the job is larger than the capture limit.</value>
+  </data>
   <data name="VPrint.ListenError" xml:space="preserve">
     <value>Could not listen on port {0}: {1}</value>
   </data>

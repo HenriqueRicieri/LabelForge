@@ -13,13 +13,24 @@ public sealed class CapturedJobItemViewModel(
     CapturedPrintJob job,
     Action<CapturedPrintJob> openInViewer,
     Action<CapturedPrintJob> importToDesigner,
-    Action<CapturedPrintJob> compareWithCurrent)
+    Action<CapturedPrintJob> compareWithCurrent) : ViewModelBase
 {
     public CapturedPrintJob Job { get; } = job;
 
     public string Summary => string.Create(
         CultureInfo.InvariantCulture,
-        $"{Job.ReceivedAtUtc.ToLocalTime():HH:mm:ss} · {Job.RemoteAddress} · {Job.ByteCount} bytes");
+        $"{Job.ReceivedAtUtc.ToLocalTime():HH:mm:ss} · {Job.RemoteAddress} · {Job.ByteCount} bytes")
+        + (Job.Ending == CaptureEnding.Complete ? string.Empty : " · " + DescribeEnding(Job.Ending));
+
+    /// <summary>Warns that a capture is missing data, or is empty when it is complete.</summary>
+    public static string DescribeEnding(CaptureEnding ending) => ending switch
+    {
+        CaptureEnding.Complete => string.Empty,
+        CaptureEnding.Truncated => Localizer.T("VPrint.Truncated"),
+        _ => Localizer.T("VPrint.Interrupted"),
+    };
+
+    public void RefreshLanguage() => OnPropertyChanged(nameof(Summary));
 
     public IRelayCommand OpenCommand { get; } = new RelayCommand(() => openInViewer(job));
 
@@ -64,6 +75,11 @@ public sealed partial class VirtualPrinterViewModel : ViewModelBase, IDisposable
     {
         OnPropertyChanged(nameof(ToggleButtonText));
         OnPropertyChanged(nameof(ToolbarButtonText));
+        foreach (CapturedJobItemViewModel capture in Captures)
+        {
+            capture.RefreshLanguage();
+        }
+
         if (!IsListening && Captures.Count == 0)
         {
             StatusText = Localizer.T("VPrint.StoppedDefault");
@@ -170,6 +186,11 @@ public sealed partial class VirtualPrinterViewModel : ViewModelBase, IDisposable
                 job.ByteCount,
                 job.RemoteAddress,
                 job.ReceivedAtUtc.ToLocalTime().ToString("HH:mm:ss", CultureInfo.InvariantCulture));
+            if (job.Ending != CaptureEnding.Complete)
+            {
+                StatusText += " " + CapturedJobItemViewModel.DescribeEnding(job.Ending);
+            }
+
             if (!saved) StatusText += " " + Localizer.T("VPrint.SaveError");
         });
     }

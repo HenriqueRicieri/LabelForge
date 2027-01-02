@@ -1,6 +1,6 @@
 # Changelog
 
-User-visible changes on `main` since `v0.3.0`, updated through 2026-12-29.
+User-visible changes on `main` since `v0.3.0`, updated through 2027-01-01.
 
 ## Unreleased
 
@@ -59,6 +59,9 @@ User-visible changes on `main` since `v0.3.0`, updated through 2026-12-29.
 - App and CLI coordinate history writes. A history error after a send is
   reported separately. Virtual printer capture cleanup only removes indexed
   jobs, and a truncated capture is skipped.
+- The virtual printer marks a captured job as incomplete when the connection
+  drops, listening stops early or the job exceeds the 20 MB limit. The warning
+  stays with the saved capture and is shown when it opens in the Viewer.
 - CLI export rejects an `--output` that points to the project, ZPL source
   or CSV, including hard links on Windows. A failed or cancelled write
   leaves an existing local destination intact.

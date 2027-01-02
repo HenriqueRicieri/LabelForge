@@ -677,8 +677,33 @@ if (args.FirstOrDefault() == "viewer-size")
         viewer.VirtualPrinter.Captures[0].OpenCommand.Execute(null);
         Pump(400);
         Check("opening a captured job loads its exact ZPL", viewer.ZplText, capturedZpl);
+        Check("a complete capture carries no warning", viewer.CaptureNote, string.Empty);
     }
-    viewer.VirtualPrinter.Stop();
+
+    const string partialZpl = "^XA^PW800^LL480^FO40,40^A0N,30,30^FDPartial";
+    using (var partialSender = new System.Net.Sockets.TcpClient("127.0.0.1", vpPort))
+    {
+        // The status reply proves the partial job was read before listening stops.
+        partialSender.ReceiveTimeout = 5000;
+        partialSender.GetStream().Write(System.Text.Encoding.ASCII.GetBytes(partialZpl + "~HS"));
+        partialSender.GetStream().ReadExactly(new byte[1]);
+        viewer.VirtualPrinter.Stop();
+        Pump(400);
+    }
+    string interrupted = LabelForge.App.Localization.Localizer.T("VPrint.Interrupted");
+    var partialCapture = viewer.VirtualPrinter.Captures[0];
+    Check("a job cut off by stopping is listed as incomplete",
+        partialCapture.Job.RawBytes.Length == partialZpl.Length && partialCapture.Summary.EndsWith(interrupted, StringComparison.Ordinal), true);
+    Check("the printer status says the job is incomplete",
+        viewer.VirtualPrinter.StatusText.EndsWith(interrupted, StringComparison.Ordinal), true);
+    partialCapture.OpenCommand.Execute(null);
+    Pump(400);
+    Check("the incomplete warning survives the preview", viewer.CaptureNote, interrupted);
+    viewer.EditReceivedCopyCommand.Execute(null);
+    Pump(400);
+    Check("an editable copy keeps the incomplete warning", viewer.CaptureNote, interrupted);
+    viewer.LoadZpl(capturedZpl);
+    Check("another document clears the incomplete warning", viewer.CaptureNote, string.Empty);
 
     var controlled = new ViewerRenderChecks.ControlledRenderer();
     var rendering = CreateViewer(() => new BinaryKitsRenderer(), controlled);
