@@ -1,6 +1,6 @@
 # Project status
 
-As of 2026-12-29 the [corrections on main](#corrections-on-main) include
+As of 2027-01-02 the [corrections on main](#corrections-on-main) include
 [CSV script result checks](#csv-batches-on-2026-12-27) and the
 [project compatibility change](#project-compatibility) that followed the
 [first Windows package rehearsal](#windows-package-rehearsal-on-2026-12-26).
@@ -53,6 +53,18 @@ The published Windows package still needs the
   models, ZPL, preview bounds and decoded barcodes. A technician has yet
   to measure the time to a verified correction.
 
+- **Viewer recovery.** An unsaved Viewer edit is stored with its file path,
+  CSV path and encoding. Checks cover an interrupted session, a file that
+  changed in the meantime, a Latin-1 file and a snapshot that cannot be
+  written. On Windows, the text returned after the process was killed.
+  The original file stayed intact.
+- **Incomplete input.** The virtual printer labels a job as incomplete when
+  the connection is reset and keeps the bytes that arrived. Viewer, library
+  and assistant checks report a last `^XA` without `^XZ`. Repeated `^XA`
+  and stray `^XZ` commands are not reported.
+- **Release compatibility.** Tests check that the app and the MCP server
+  report the same version, that the migration covers every local store and
+  that a print log from `v0.10.0` can still be read and reprinted.
 - **Unsaved edits.** Designer compares the original project bytes before
   saving in place. An update asks about unsaved edits in both tabs and
   checks edits made during the download. A failed launch leaves recovery
