@@ -10,6 +10,7 @@ public static class RawNetworkPrinter
     public static readonly TimeSpan DefaultConnectTimeout = TimeSpan.FromSeconds(8);
     public static readonly TimeSpan DefaultStatusTimeout = TimeSpan.FromSeconds(3);
     private const int MaximumStatusBytes = 4096;
+    private static readonly TimeSpan LineEndGrace = TimeSpan.FromMilliseconds(250);
 
     public static Task SendAsync(
         string host, int port, string zpl,
@@ -174,6 +175,7 @@ public static class RawNetworkPrinter
                 length += read;
                 if (records >= 3)
                 {
+                    await ReadLineEndAsync(stream, reply[length - 1], statusCts.Token).ConfigureAwait(false);
                     return PrinterStatus.Parse(Encoding.ASCII.GetString(reply, 0, length));
                 }
             }
@@ -225,11 +227,33 @@ public static class RawNetworkPrinter
                 throw new IOException("The printer closed the connection before returning a ~HI identification reply.");
             }
 
+            await ReadLineEndAsync(stream, reply[length - 1], cts.Token).ConfigureAwait(false);
             return PrinterIdentity.Parse(Encoding.ASCII.GetString(reply, 0, length));
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
         {
             throw new TimeoutException("No printer identification response arrived in time. The printer may be offline or may not support ~HI.");
+        }
+    }
+
+    /// <summary>Takes in the line end that follows a complete reply, when it arrives in a later
+    /// packet. Closing a socket with unread data resets the connection, and the printer then
+    /// drops whatever part of the job is still in its receive buffer. The reply is already
+    /// complete, so a printer that sends no line end only costs the short wait.</summary>
+    private static async Task ReadLineEndAsync(NetworkStream stream, byte last, CancellationToken cancellationToken)
+    {
+        using var grace = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        grace.CancelAfter(LineEndGrace);
+        byte[] next = new byte[1];
+        try
+        {
+            while (last != '\n' && await stream.ReadAsync(next, grace.Token).ConfigureAwait(false) > 0)
+            {
+                last = next[0];
+            }
+        }
+        catch (Exception ex) when (ex is OperationCanceledException or IOException)
+        {
         }
     }
 

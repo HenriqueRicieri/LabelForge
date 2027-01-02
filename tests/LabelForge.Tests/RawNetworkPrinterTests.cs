@@ -53,6 +53,64 @@ public sealed class RawNetworkPrinterTests
     }
 
     [Fact]
+    public async Task StatusReplyThatEndsLate_DoesNotCostThePrinterTheJob()
+    {
+        using var listener = new TcpListener(IPAddress.Loopback, 0);
+        listener.Start();
+        int port = ((IPEndPoint)listener.LocalEndpoint).Port;
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+        const string zpl = "^XA^FDitem^FS^XZ";
+
+        Task<NetworkPrintResult> send = RawNetworkPrinter.SendWithStatusAsync("127.0.0.1", port, zpl, timeout.Token);
+        using TcpClient client = await listener.AcceptTcpClientAsync(timeout.Token);
+        NetworkStream stream = client.GetStream();
+        await stream.ReadExactlyAsync(new byte[3], timeout.Token);
+        await ReplyReadyAsync();
+
+        // A printer answers ~HS at once, with the job still waiting in its receive buffer.
+        while (client.Available < zpl.Length + 3)
+        {
+            await Task.Delay(5, timeout.Token);
+        }
+
+        await ReplyReadyAsync();
+        Assert.Equal(PrintDelivery.Sent, (await send).Delivery);
+
+        // Closing with part of the reply unread resets the connection and discards the job.
+        using var received = new MemoryStream();
+        await stream.CopyToAsync(received, timeout.Token);
+        Assert.Equal(zpl + "~HS", Encoding.ASCII.GetString(received.ToArray()));
+
+        async Task ReplyReadyAsync()
+        {
+            await stream.WriteAsync(
+                "\u0002030,0,0,0800,000,0,0,0,000,0,0,0\u0003\r\n\u0002000,0,0,0,0,2,4,0,00000000,1,000\u0003\r\n\u00020001,0\u0003"u8.ToArray(),
+                timeout.Token);
+            await Task.Delay(30, timeout.Token);
+            await stream.WriteAsync("\r\n"u8.ToArray(), timeout.Token);
+        }
+    }
+
+    [Fact]
+    public async Task StatusReplyWithoutAFinalLineEnd_StillAnswers()
+    {
+        using var listener = new TcpListener(IPAddress.Loopback, 0);
+        listener.Start();
+        int port = ((IPEndPoint)listener.LocalEndpoint).Port;
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+
+        Task<PrinterStatus> query = RawNetworkPrinter.QueryStatusAsync("127.0.0.1", port, timeout.Token);
+        using TcpClient client = await listener.AcceptTcpClientAsync(timeout.Token);
+        NetworkStream stream = client.GetStream();
+        await stream.ReadExactlyAsync(new byte[3], timeout.Token);
+        await stream.WriteAsync(
+            "\u0002030,0,0,0800,000,0,0,0,000,0,0,0\u0003\r\n\u0002000,0,0,0,0,2,4,0,00000000,1,000\u0003\r\n\u00020001,0\u0003"u8.ToArray(),
+            timeout.Token);
+
+        Assert.True((await query).IsReady);
+    }
+
+    [Fact]
     public async Task SendAsync_RejectsInvalidArguments()
     {
         await Assert.ThrowsAsync<ArgumentException>(() => RawNetworkPrinter.SendAsync(" ", 9100, "^XA^XZ"));

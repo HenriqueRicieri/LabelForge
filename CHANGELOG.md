@@ -125,6 +125,10 @@ User-visible changes on `main` since `v0.3.0`, updated through 2027-01-02.
 - An interrupted TCP write or incomplete Windows RAW job now reports
   uncertain delivery in the app and history. CLI exits with `5` in this
   case. Check the printer before retrying.
+- A network print now reads the printer status reply to its very end before
+  closing. A reply split across packets could reset the connection and make
+  the printer discard a job it had not read yet, while the app reported it
+  as sent.
 - A second send to the same address or queue is blocked while the first
   is running in the same process. Changing the history selection keeps
   the reprint button disabled until the current attempt finishes.
