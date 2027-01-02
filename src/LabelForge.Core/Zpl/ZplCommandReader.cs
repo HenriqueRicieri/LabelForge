@@ -137,6 +137,32 @@ public static class ZplCommandReader
         }
     }
 
+    /// <summary>The last ^XA when no ^XZ follows it, or null. Repeated ^XA and stray ^XZ
+    /// commands are common in real files and still print, so they are not reported.</summary>
+    public static ZplCommandSpan? FindUnclosedFormat(string zpl)
+    {
+        // Most files close their last format, so they never need a full parse here.
+        if (string.IsNullOrEmpty(zpl) ||
+            zpl.LastIndexOf("^XA", StringComparison.OrdinalIgnoreCase)
+                <= zpl.LastIndexOf("^XZ", StringComparison.OrdinalIgnoreCase))
+        {
+            return null;
+        }
+
+        ZplCommandSpan? open = null;
+        foreach (ZplCommandSpan span in ReadWithSpans(zpl))
+        {
+            open = span.Command switch
+            {
+                { Prefix: '^', Code: "XA" } => span,
+                { Prefix: '^', Code: "XZ" } => null,
+                _ => open,
+            };
+        }
+
+        return open;
+    }
+
     private static int NextCommand(string zpl, int start, bool fieldData)
     {
         ReadOnlySpan<char> span = zpl.AsSpan();

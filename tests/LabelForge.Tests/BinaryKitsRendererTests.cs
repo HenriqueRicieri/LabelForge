@@ -1,5 +1,7 @@
 using System.Globalization;
+using LabelForge.Core.Checks;
 using LabelForge.Core.Rendering;
+using LabelForge.Core.Zpl;
 using SkiaSharp;
 
 namespace LabelForge.Tests;
@@ -262,5 +264,23 @@ public sealed class BinaryKitsRendererTests
         }
 
         return (minX, minY, maxX, maxY, ink);
+    }
+
+    [Theory]
+    [InlineData("^XA^PW400^LL200^FO10,10^A0N,30,30^FDA^FS", 1)]
+    [InlineData("^XA^FO10,10^A0N,30,30^FDA^FS^XZ\n^xa^FO10,10^A0N,30,30^FDB^FS\n", 2)]
+    [InlineData("^XA^FO10,10^A0N,30,30^FDA^FS^XZ^XA^FO10,10^FD//^XZ", 0)]
+    [InlineData("^XA^XA^FO10,10^A0N,30,30^FDA^FS^XZ", 0)]
+    [InlineData("^XA^FO10,10^A0N,30,30^FDA^FS^XZ^XZ", 0)]
+    [InlineData("^XA^FO10,10^A0N,30,30^FDA^FS^XZ\n^JUS", 0)]
+    public void Render_ReportsTheLastFormatThatNeverCloses(string zpl, int line)
+    {
+        ZplCommandSpan? open = ZplCommandReader.FindUnclosedFormat(zpl);
+        RenderResult result = new BinaryKitsRenderer().Render(zpl, 50, 25, 8);
+
+        Assert.Equal(line, open?.Line ?? 0);
+        Assert.Equal(line > 0, result.Errors.Contains(BinaryKitsRenderer.UnclosedFormatError));
+        Assert.Equal(line > 0, ZplChecks.Run(zpl, 8).Findings.Any(f =>
+            f.Code == FindingCodes.ZplRenderError && f.Severity == FindingSeverity.Error));
     }
 }

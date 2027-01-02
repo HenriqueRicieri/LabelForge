@@ -236,10 +236,7 @@ public partial class ViewerViewModel : ViewModelBase
         OnPropertyChanged(nameof(CsvRecordLabel));
         OnPropertyChanged(nameof(CsvToolbarButtonText));
         OnPropertyChanged(nameof(OutboundDescription));
-        if (_lastRenderErrors.Count == 0)
-        {
-            ShowErrorState();
-        }
+        ShowErrorState();
 
         if (_lastCommandSummary is { } summary)
         {
@@ -841,11 +838,14 @@ public partial class ViewerViewModel : ViewModelBase
     {
         HasErrors = _lastRenderErrors.Count > 0 || _encodingIssues.Count > 0;
         ErrorText = _lastRenderErrors.Count > 0
-            ? Localizer.F("Viewer.ErrorsPrefix", _lastRenderErrors.Count, string.Join("; ", _lastRenderErrors.Take(3)))
+            ? Localizer.F("Viewer.ErrorsPrefix", _lastRenderErrors.Count, string.Join("; ", _lastRenderErrors.Take(3).Select(LocalizeError)))
             : _encodingIssues.Count > 0
                 ? Localizer.F("Viewer.EncodingMismatch", _encodingIssues.Count)
                 : Localizer.T("Viewer.NoErrors");
     }
+
+    private static string LocalizeError(string error) =>
+        error == BinaryKitsRenderer.UnclosedFormatError ? Localizer.T("Viewer.UnclosedFormat") : error;
 
     private static string FormatCommandStatusLine(ZplCommandSummary summary, int maxListed = 12)
     {
@@ -901,10 +901,13 @@ public partial class ViewerViewModel : ViewModelBase
 
         foreach (string err in result.Errors)
         {
-            ZplCommandSpan? span = ZplAnnotator.LocateCommandToken(annotations, err);
+            // Several formats start with the same ^XA; only the last one is open.
+            ZplCommandSpan? span = err == BinaryKitsRenderer.UnclosedFormatError
+                ? ZplCommandReader.FindUnclosedFormat(ZplText)
+                : ZplAnnotator.LocateCommandToken(annotations, err);
             DiagnosticItems.Add(new ViewerDiagnosticItem(
                 "Error",
-                err,
+                LocalizeError(err),
                 span?.Line ?? 1,
                 span?.Offset ?? 0,
                 span?.Length ?? 0));

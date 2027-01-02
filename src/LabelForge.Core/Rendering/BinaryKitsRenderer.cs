@@ -29,6 +29,11 @@ namespace LabelForge.Core.Rendering;
 /// </summary>
 public sealed class BinaryKitsRenderer : IZplRenderer
 {
+    /// <summary>Reported when the source ends inside a format. The engine drops that
+    /// format, so the preview alone would look like an empty label without problems.</summary>
+    public const string UnclosedFormatError =
+        "The last ^XA has no ^XZ, so its label is incomplete and is not drawn.";
+
     private readonly DrawerOptions _options;
 
     public BinaryKitsRenderer(DrawerOptions? options = null)
@@ -108,6 +113,10 @@ public sealed class BinaryKitsRenderer : IZplRenderer
         var unknownCommands = info.UnknownCommands ?? Array.Empty<string>();
         var errors = new List<string>(info.Errors ?? Array.Empty<string>());
         errors.AddRange(graphicWarnings);
+        if (ZplCommandReader.FindUnclosedFormat(zpl) is not null)
+        {
+            errors.Add(UnclosedFormatError);
+        }
 
         // Render the requested label block. A file can hold several (^XA..^XZ); the
         // viewer enumerates them and lets the user pick one. Clamp to a valid index.

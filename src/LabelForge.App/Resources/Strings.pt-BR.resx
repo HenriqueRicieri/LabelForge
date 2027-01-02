@@ -3033,6 +3033,9 @@
   <data name="Viewer.EncodingKept" xml:space="preserve">
     <value>Não é UTF-8; lido como Latin-1. Salvar e imprimir mantêm os bytes.</value>
   </data>
+  <data name="Viewer.UnclosedFormat" xml:space="preserve">
+    <value>O último ^XA não tem ^XZ: a etiqueta está incompleta e não aparece na prévia.</value>
+  </data>
   <data name="Viewer.EncodingMismatch" xml:space="preserve">
     <value>Acentos vão imprimir errado em {0} campo(s)</value>
   </data>

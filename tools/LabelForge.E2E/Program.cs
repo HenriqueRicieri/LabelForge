@@ -626,6 +626,15 @@ if (args.FirstOrDefault() == "viewer-size")
     Pump(700);
     Check("the same accent as an escape is clean", (viewer.HasErrors, viewer.ErrorText), (false, "No errors"));
 
+    // A format without ^XZ is dropped by the engine, which used to read as a clean blank label.
+    viewer.LoadZpl("^XA^PW800^LL480\n^FO20,20^GB40,40,2^FS\n^XZ\n^XA\n^FO20,20^GB40,40,2^FS\n");
+    Pump(700);
+    Check("a format that never closes is not shown as no errors",
+        (viewer.HasErrors, viewer.ErrorText),
+        (true, "1 error(s): The last ^XA has no ^XZ, so its label is incomplete and is not drawn."));
+    Check("its diagnostic points at the open ^XA",
+        viewer.DiagnosticItems.FirstOrDefault(i => i.Severity == "Error")?.Line, 4);
+
     // Designer <-> Viewer one-click bridge and Generated ZPL element highlight (J7).
     vm.SelectedTab = MainViewModel.DesignerTab;
     Pump(150);

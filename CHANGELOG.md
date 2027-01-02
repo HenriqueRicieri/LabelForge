@@ -1,6 +1,6 @@
 # Changelog
 
-User-visible changes on `main` since `v0.3.0`, updated through 2027-01-01.
+User-visible changes on `main` since `v0.3.0`, updated through 2027-01-02.
 
 ## Unreleased
 
@@ -28,6 +28,9 @@ User-visible changes on `main` since `v0.3.0`, updated through 2027-01-01.
 - Unsaved ZPL in the Viewer now survives a crash or a Windows sign-out. The next
   start offers it above the tabs and asks before replacing newer edits. A file
   that changed in the meantime is not overwritten without a question.
+- A ZPL whose last `^XA` has no `^XZ` now shows an error that points to that
+  line. It used to show an empty preview with the "No errors" status. The
+  library and assistant checks report it too.
 - Editing during a slow preview no longer starts several renders in parallel.
   The Viewer finishes the running one, then draws only the latest edit.
 - Automatic size now follows the label on screen when the file also stores a

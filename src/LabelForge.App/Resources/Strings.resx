@@ -3033,6 +3033,9 @@
   <data name="Viewer.EncodingKept" xml:space="preserve">
     <value>Not UTF-8, read as Latin-1. Saving and printing keep its bytes.</value>
   </data>
+  <data name="Viewer.UnclosedFormat" xml:space="preserve">
+    <value>The last ^XA has no ^XZ, so its label is incomplete and is not drawn.</value>
+  </data>
   <data name="Viewer.EncodingMismatch" xml:space="preserve">
     <value>Accents will print wrong in {0} field(s)</value>
   </data>
