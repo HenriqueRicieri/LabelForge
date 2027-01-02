@@ -696,10 +696,12 @@ public static partial class ZplDocumentImport
 
                 // A bitmapped font with no size asked for is its own cell, which is what
                 // the printer falls back to; the scalable font has no cell to fall back
-                // on, so it keeps the model's own default.
+                // on, so it keeps the model's own default. A height alone leaves the width
+                // automatic: the printer follows the height, not the smallest cell.
                 FontCell? cell = ZplFont.Cell(font, dpmm);
                 _fontHeight = command.Int(1, cell?.HeightDots ?? 30);
-                _fontWidth = command.Int(2, cell is null ? 0 : cell.Value.WidthDots);
+                bool hasHeight = command.Arg(1).Trim().Length > 0;
+                _fontWidth = command.Int(2, hasHeight ? 0 : cell?.WidthDots ?? 0);
                 return;
             }
 

@@ -173,6 +173,21 @@ public sealed class ZplFontTests
         Assert.Empty(result.Warnings);
     }
 
+    /// <summary>A height with no width leaves the width to the printer, which follows the
+    /// height. Reading it as the font's smallest cell printed the text narrower after a
+    /// round trip.</summary>
+    [Fact]
+    public void AHeightWithNoWidth_KeepsTheWidthAutomatic()
+    {
+        const string Zpl = "^XA^PW800^LL600^FO10,10^ADN,54^FDhello^FS^XZ";
+        LabelDocument document = ZplDocumentImport.FromZpl(Zpl, 8).Document;
+
+        var text = Assert.IsType<TextElement>(Assert.Single(document.Elements));
+        Assert.Equal(54, text.FontHeightDots);
+        Assert.Equal(0, text.FontWidthDots);
+        Assert.Contains("^ADN,54^FDhello", new ZplGenerator().Generate(document), StringComparison.Ordinal);
+    }
+
     /// <summary>A font the printer was given rather than born with lives in its memory,
     /// so there is nothing here to draw it. Reported rather than silently substituted,
     /// because the width will be wrong and that is worth knowing.</summary>

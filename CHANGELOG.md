@@ -176,6 +176,12 @@ User-visible changes on `main` since `v0.3.0`, updated through 2027-01-02.
   could change the number a scanner reads. Properties shows the option and says
   the preview cannot draw the digit.
 
+### Fonts and shapes in existing labels
+
+- Importing a label that gives fonts A to H a height and no width keeps the width
+  automatic. It used to be set to the smallest size, so the text came out narrower
+  when printed or exported again.
+
 ### Accents in existing labels
 
 - Importing a label that states no `^CI` keeps the printer's code page 850
