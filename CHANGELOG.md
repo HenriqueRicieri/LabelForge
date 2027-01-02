@@ -23,6 +23,11 @@ User-visible changes on `main` since `v0.3.0`, updated through 2027-01-01.
   and side-by-side views fit above the diagnosis. Detailed commands and
   tentative marker matches are available under **Commands and values**.
 
+### Viewer preview
+
+- Editing during a slow preview no longer starts several renders in parallel.
+  The Viewer finishes the running one, then draws only the latest edit.
+
 ### Designer
 
 - Added **Find** (Ctrl+F) for field names and content. Step through matches

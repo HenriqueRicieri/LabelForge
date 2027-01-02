@@ -38,6 +38,7 @@ public sealed record ViewerDiagnosticItem(
 public partial class ViewerViewModel : ViewModelBase
 {
     private readonly IZplRenderer _renderer;
+    private readonly RenderQueue<RenderRequest, RenderPass> _renderQueue;
     private CancellationTokenSource? _renderCts;
     private bool _suppressSizeRender;
     private bool _suppressLabelRender;
@@ -538,10 +539,12 @@ public partial class ViewerViewModel : ViewModelBase
         return new(zpl, IsReceivedJob, CurrentRow, (double)WidthMm, (double)HeightMm, dpmm, SelectedLabelIndex);
     }
 
-    private (ViewerContent Content, RenderResult Result) Render(RenderRequest request)
+    private sealed record RenderPass(ViewerContent Content, RenderResult Result);
+
+    private RenderPass Render(RenderRequest request)
     {
         ViewerContent content = PrepareContent(request.Source, request.Received, request.Row);
-        return (content, _renderer.Render(content.Zpl, request.WidthMm, request.HeightMm,
+        return new(content, _renderer.Render(content.Zpl, request.WidthMm, request.HeightMm,
             request.Dpmm, request.LabelIndex));
     }
 
@@ -575,6 +578,7 @@ public partial class ViewerViewModel : ViewModelBase
     {
         _windowsQueues = windowsQueues ?? (OperatingSystem.IsWindows() ? new Services.WindowsPrintQueues() : null);
         _renderer = offlineRenderer ?? new BinaryKitsRenderer();
+        _renderQueue = new RenderQueue<RenderRequest, RenderPass>((request, _) => Render(request));
         _comparisonRenderer = comparisonRenderer ?? (() => new LabelaryRenderer());
         _printLogs = printLogStore ?? new LabelForge.Core.Printing.PrintLogStore();
         _keepPrintLogZpl = keepPrintLogZpl ?? (() => false);
@@ -734,13 +738,14 @@ public partial class ViewerViewModel : ViewModelBase
         {
             await Task.Delay(200, cts.Token);
             cts.Token.ThrowIfCancellationRequested();
-            RenderRequest request = CaptureRenderRequest();
-            var (content, result) = await Task.Run(() => Render(request), cts.Token);
+            // A running render cannot be stopped. The queue keeps only the newest waiting
+            // request, so typing in a heavy label does not pile up parallel renders.
+            RenderPass? pass = await _renderQueue.RequestAsync(CaptureRenderRequest(), cts.Token);
 
-            if (!cts.IsCancellationRequested)
+            if (pass is not null && !cts.IsCancellationRequested)
             {
-                PreviewDataText = DescribeData(content);
-                Apply(result);
+                PreviewDataText = DescribeData(pass.Content);
+                Apply(pass.Result);
             }
         }
         catch (OperationCanceledException)

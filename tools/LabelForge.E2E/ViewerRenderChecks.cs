@@ -18,11 +18,14 @@ internal static class ViewerRenderChecks
     internal sealed class ControlledRenderer : IZplRenderer
     {
         private Gate? _next;
+        private int _renders;
+        public int Renders => Volatile.Read(ref _renders);
         public Gate HoldNext(bool fail = false) => _next = new Gate(fail);
 
         public RenderResult Render(string zpl, double widthMm, double heightMm, int dpmm, int labelIndex = 0,
             RenderOutput output = RenderOutput.Png)
         {
+            Interlocked.Increment(ref _renders);
             if (Interlocked.Exchange(ref _next, null) is { } gate)
             {
                 gate.Entered.SetResult((zpl, widthMm, heightMm, dpmm, labelIndex));
@@ -117,12 +120,28 @@ internal static class ViewerRenderChecks
             Until(() => gate.Entered.Task.IsCompleted);
             viewer.LoadZpl("^XA^PW560^LL240^FO10,10^A0N,20^FD##SKU##^FS^XZ");
             viewer.LoadCsvText("SKU\nCURRENT\n", "active.csv");
-            Until(() => viewer.PreviewImage?.PixelSize == new PixelSize(560, 240));
-            var current = viewer.PreviewImage;
+            int rendersWhileHeld = renderer.Renders;
+            foreach (string next in new[] { "A", "B", "C" })
+            {
+                viewer.LoadCsvText($"SKU\n{next}\n", "active.csv");
+                pump(300);
+            }
+            check("edits wait for the running preview instead of rendering beside it",
+                renderer.Renders == rendersWhileHeld);
+
+            bool showedObsolete = false;
+            void Watch(object? sender, System.ComponentModel.PropertyChangedEventArgs e) =>
+                showedObsolete |= viewer.PreviewImage?.PixelSize == new PixelSize(320, 160)
+                    || viewer.StatusText == "Delayed render failed";
+            viewer.PropertyChanged += Watch;
             gate.Release.SetResult();
-            Until(() => context.Finished.Task.IsCompleted);
+            Until(() => context.Finished.Task.IsCompleted
+                && viewer.PreviewImage?.PixelSize == new PixelSize(560, 240));
+            pump(300);
+            viewer.PropertyChanged -= Watch;
+            check("only the newest waiting preview is rendered", renderer.Renders == rendersWhileHeld + 1);
             check(fail ? "Viewer ignores an obsolete failure" : "Viewer ignores an obsolete image",
-                viewer.PreviewImage == current && viewer.StatusText == "7 x 3 cm"
+                !showedObsolete && viewer.StatusText == "7 x 3 cm"
                 && viewer.PreviewDataText.Contains("active.csv", StringComparison.Ordinal));
         }
 
