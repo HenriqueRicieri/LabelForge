@@ -119,10 +119,10 @@ focused modes include `localization`, `print-jobs` and `unsaved-changes`.
 it, all five run in order. Transform gestures belong to `part=gestures`; printer
 status and unsaved changes belong to `part=workspace`.
 
-CI runs twelve UI jobs alongside build-and-test. Four of them split the
-Designer scenario into parts, in the light theme. The release workflow adds
-four more for the dark theme. The workspace-layout job runs
-`ui-layout`, data context and diagnostics in both layouts, then localization.
+CI runs fourteen UI jobs alongside build-and-test. Five of them run one
+Designer part each, in the light theme. The release workflow adds
+five more for the dark theme. The workspace-layout job runs `ui-layout`. The
+workspace-data job runs data context and diagnostics in both layouts, then localization.
 `ui-layout` includes the six checks available separately as `recovery-ui`.
 The harness also supports the focused commands listed in `Program.cs`.
 

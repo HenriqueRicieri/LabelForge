@@ -87,10 +87,10 @@ jobs:
         include:
           # Mostly fixed waits, so the parts run side by side. Together they cover the whole
           # Designer scenario, transform gestures included.
-          - scenario: designer-light-document
-            arguments: |
-              designer synthetic part=editing
-              designer synthetic part=assets
+          - scenario: designer-light-editing
+            arguments: designer synthetic part=editing
+          - scenario: designer-light-assets
+            arguments: designer synthetic part=assets
           - scenario: designer-light-canvas
             arguments: designer synthetic part=canvas
           - scenario: designer-light-gestures
@@ -98,8 +98,9 @@ jobs:
           - scenario: designer-light-workspace
             arguments: designer synthetic part=workspace
           - scenario: workspace-layout
+            arguments: ui-layout
+          - scenario: workspace-data
             arguments: |
-              ui-layout
               data-context
               diagnostics
               hybrid data-context
@@ -165,10 +166,10 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - scenario: designer-dark-document
-            arguments: |
-              designer dark synthetic part=editing
-              designer dark synthetic part=assets
+          - scenario: designer-dark-editing
+            arguments: designer dark synthetic part=editing
+          - scenario: designer-dark-assets
+            arguments: designer dark synthetic part=assets
           - scenario: designer-dark-canvas
             arguments: designer dark synthetic part=canvas
           - scenario: designer-dark-gestures
