@@ -31,6 +31,8 @@ User-visible changes on `main` since `v0.3.0`, updated through 2027-01-02.
 - A ZPL whose last `^XA` has no `^XZ` now shows an error that points to that
   line. It used to show an empty preview with the "No errors" status. The
   library and assistant checks report it too.
+- The Viewer preview updates faster, most of all at 600 dpi, because it no longer
+  encodes and decodes a PNG for the screen. Exports are unchanged.
 - Editing during a slow preview no longer starts several renders in parallel.
   The Viewer finishes the running one, then draws only the latest edit.
 - Automatic size now follows the label on screen when the file also stores a

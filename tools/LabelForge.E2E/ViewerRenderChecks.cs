@@ -1,8 +1,10 @@
 using System.Diagnostics;
 using System.Globalization;
+using System.Runtime.InteropServices;
 using System.Text;
 using System.Text.RegularExpressions;
 using Avalonia;
+using Avalonia.Media.Imaging;
 using LabelForge.App.ViewModels;
 using LabelForge.Core.Rendering;
 
@@ -20,12 +22,14 @@ internal static class ViewerRenderChecks
         private Gate? _next;
         private int _renders;
         public int Renders => Volatile.Read(ref _renders);
+        public RenderOutput LastOutput { get; private set; }
         public Gate HoldNext(bool fail = false) => _next = new Gate(fail);
 
         public RenderResult Render(string zpl, double widthMm, double heightMm, int dpmm, int labelIndex = 0,
             RenderOutput output = RenderOutput.Png)
         {
             Interlocked.Increment(ref _renders);
+            LastOutput = output;
             if (Interlocked.Exchange(ref _next, null) is { } gate)
             {
                 gate.Entered.SetResult((zpl, widthMm, heightMm, dpmm, labelIndex));
@@ -106,6 +110,12 @@ internal static class ViewerRenderChecks
             HasSize(Encoding.ASCII.GetString(immediate.GetAwaiter().GetResult()), 100, 60));
         Until(() => viewer.PreviewImage?.PixelSize == new PixelSize(800, 480));
 
+        check("the preview draws from raw pixels, without a PNG round trip", renderer.LastOutput == RenderOutput.Pixels);
+        check("the preview shows the same pixels as the exported PNG", ShowsExport(viewer, pump, Until));
+        Task<byte[]> encoded = viewer.RenderExportPngAsync();
+        Until(() => encoded.IsCompleted);
+        check("an export still asks for a PNG", renderer.LastOutput == RenderOutput.Png);
+
         foreach (bool fail in new[] { false, true })
         {
             Gate gate = renderer.HoldNext(fail);
@@ -164,6 +174,34 @@ internal static class ViewerRenderChecks
         check("exporting a received job preserves literal markers when a copy starts using CSV",
             !viewer.IsReceivedJob && viewer.HasCsvLoaded && expected.Length > 0
             && expected.SequenceEqual(literal.GetAwaiter().GetResult()));
+    }
+
+    private static bool ShowsExport(ViewerViewModel viewer, Action<int> pump, Action<Func<bool>> until)
+    {
+        const string label = "^XA^PW560^LL240^FO10,10^A0N,40^FDPixels^FS^FO10,80^BY2^BCN,80^FD12345^FS^XZ";
+        viewer.LoadZpl(label);
+        until(() => viewer.PreviewImage?.PixelSize == new PixelSize(560, 240));
+        pump(300);
+        Task<byte[]> export = viewer.RenderExportPngAsync();
+        until(() => export.IsCompleted);
+        using var stream = new MemoryStream(export.GetAwaiter().GetResult());
+        using var decoded = new Bitmap(stream);
+        byte[] shown = Bytes(viewer.PreviewImage!);
+        return viewer.PreviewImage!.Size == decoded.Size
+            && shown.Any(b => b == 0) && shown.SequenceEqual(Bytes(decoded));
+    }
+
+    private static byte[] Bytes(Bitmap bitmap)
+    {
+        int stride = bitmap.PixelSize.Width * 4;
+        byte[] bytes = new byte[stride * bitmap.PixelSize.Height];
+        GCHandle handle = GCHandle.Alloc(bytes, GCHandleType.Pinned);
+        try
+        {
+            bitmap.CopyPixels(new PixelRect(bitmap.PixelSize), handle.AddrOfPinnedObject(), bytes.Length, stride);
+        }
+        finally { handle.Free(); }
+        return bytes;
     }
 
     private static bool HasSize(string page, int widthMm, int heightMm)

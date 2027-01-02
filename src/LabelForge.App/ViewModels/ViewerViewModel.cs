@@ -540,13 +540,22 @@ public partial class ViewerViewModel : ViewModelBase
         return new(zpl, IsReceivedJob, CurrentRow, (double)WidthMm, (double)HeightMm, dpmm, SelectedLabelIndex);
     }
 
-    private sealed record RenderPass(ViewerContent Content, RenderResult Result);
+    private sealed record RenderPass(ViewerContent Content, RenderResult Result, Bitmap? Image);
 
-    private RenderPass Render(RenderRequest request)
+    private (ViewerContent Content, RenderResult Result) Render(RenderRequest request, RenderOutput output)
     {
         ViewerContent content = PrepareContent(request.Source, request.Received, request.Row);
-        return new(content, _renderer.Render(content.Zpl, request.WidthMm, request.HeightMm,
-            request.Dpmm, request.LabelIndex));
+        return (content, _renderer.Render(content.Zpl, request.WidthMm, request.HeightMm,
+            request.Dpmm, request.LabelIndex, output));
+    }
+
+    // The screen needs no PNG: encoding one cost several times the drawing itself.
+    private RenderPass RenderPreview(RenderRequest request)
+    {
+        (ViewerContent content, RenderResult result) = Render(request, RenderOutput.Pixels);
+        Bitmap? image = RenderBitmap.From(result);
+        // The bitmap has its own copy, so the pass must not keep the buffer alive.
+        return new(content, result with { Pixels = null }, image);
     }
 
     public Task<byte[]> RenderExportPngAsync() => RenderExportAsync(CaptureRenderRequest(), pdf: false);
@@ -554,7 +563,7 @@ public partial class ViewerViewModel : ViewModelBase
 
     internal Task<byte[]> RenderExportAsync(RenderRequest request, bool pdf) => Task.Run(() =>
     {
-        byte[] png = Render(request).Result.Png;
+        byte[] png = Render(request, RenderOutput.Png).Result.Png;
         return pdf && png.Length > 0
             ? Core.Export.PdfExporter.FromPng(png, request.WidthMm, request.HeightMm)
             : png;
@@ -581,7 +590,7 @@ public partial class ViewerViewModel : ViewModelBase
         _recovery = recoveryStore;
         _windowsQueues = windowsQueues ?? (OperatingSystem.IsWindows() ? new Services.WindowsPrintQueues() : null);
         _renderer = offlineRenderer ?? new BinaryKitsRenderer();
-        _renderQueue = new RenderQueue<RenderRequest, RenderPass>((request, _) => Render(request));
+        _renderQueue = new RenderQueue<RenderRequest, RenderPass>((request, _) => RenderPreview(request));
         _comparisonRenderer = comparisonRenderer ?? (() => new LabelaryRenderer());
         _printLogs = printLogStore ?? new LabelForge.Core.Printing.PrintLogStore();
         _keepPrintLogZpl = keepPrintLogZpl ?? (() => false);
@@ -749,11 +758,19 @@ public partial class ViewerViewModel : ViewModelBase
             // request, so typing in a heavy label does not pile up parallel renders.
             RenderPass? pass = await _renderQueue.RequestAsync(CaptureRenderRequest(), cts.Token);
 
-            if (pass is not null && !cts.IsCancellationRequested)
+            if (pass is null)
             {
-                PreviewDataText = DescribeData(pass.Content);
-                Apply(pass.Result);
+                return;
             }
+
+            if (cts.IsCancellationRequested)
+            {
+                pass.Image?.Dispose();
+                return;
+            }
+
+            PreviewDataText = DescribeData(pass.Content);
+            Apply(pass.Result, pass.Image);
         }
         catch (OperationCanceledException)
         {
@@ -795,20 +812,18 @@ public partial class ViewerViewModel : ViewModelBase
         _suppressSizeRender = false;
     }
 
-    private void Apply(RenderResult result)
+    private void Apply(RenderResult result, Bitmap? image)
     {
         Bitmap? previous = PreviewImage;
-        if (result.Png.Length > 0)
+        PreviewImage = image;
+        if (image is not null)
         {
-            using var stream = new MemoryStream(result.Png);
-            PreviewImage = new Bitmap(stream);
             double dotsPerCm = (SelectedDensity?.Dpmm ?? 8) * 10.0;
             StatusText = FormattableString.Invariant(
                 $"{result.WidthDots / dotsPerCm:0.###} x {result.HeightDots / dotsPerCm:0.###} cm");
         }
         else
         {
-            PreviewImage = null;
             StatusText = Localizer.T("Viewer.NoImage");
         }
 
@@ -1060,7 +1075,7 @@ public partial class ViewerViewModel : ViewModelBase
                 return;
             }
 
-            Apply(ours);
+            Apply(ours, RenderBitmap.From(ours));
 
             if (theirs.Errors.Count > 0)
             {

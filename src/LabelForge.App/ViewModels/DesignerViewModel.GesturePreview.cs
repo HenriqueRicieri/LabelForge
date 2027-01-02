@@ -246,7 +246,7 @@ public partial class DesignerViewModel
             document.Dpmm, output: output);
         if (!result.HasImage || result.Errors.Count > 0)
             throw new InvalidOperationException("Could not render the gesture layer.");
-        return ToBitmap(result);
+        return RenderBitmap.From(result);
     }
 
     private static bool CanRenderLayer(DotRect viewport) =>
