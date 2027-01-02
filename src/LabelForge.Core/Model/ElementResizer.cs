@@ -26,10 +26,10 @@ public static class ElementResizer
     /// field, so one shared instance could hand a caller another thread's result.</summary>
     private static ElementBoundsCalculator Bounds => new();
 
-    public static TextResizeStart CaptureText(TextElement text)
+    public static TextResizeStart CaptureText(TextElement text, int dpmm = 8)
     {
         ArgumentNullException.ThrowIfNull(text);
-        DotRect bounds = Bounds.GetLocalBounds(text);
+        DotRect bounds = new ElementBoundsCalculator(dpmm: dpmm).GetLocalBounds(text);
         return new TextResizeStart(text.FontHeightDots, text.FontWidthDots,
             text.BlockWidthDots, bounds.Width, bounds.Height);
     }

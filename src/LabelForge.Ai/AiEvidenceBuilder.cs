@@ -240,7 +240,7 @@ public static class AiEvidenceBuilder
         };
         using var font = new SKFont(SKTypeface.Default, 14);
 
-        var calc = new ElementBoundsCalculator();
+        var calc = new ElementBoundsCalculator(dpmm: document.Dpmm);
         for (int i = 0; i < document.Elements.Count; i++)
         {
             Element el = document.Elements[i];

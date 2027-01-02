@@ -10,7 +10,7 @@ public static class RotationGesture
         Element element, Orientation orientation, DotRect startBounds, LabelDocument? label = null)
     {
         FieldRotation.Set(element, orientation);
-        RepositionToCenter(element, startBounds);
+        RepositionToCenter(element, startBounds, label);
         KeepOnLabel(element, startBounds, label);
     }
 
@@ -18,15 +18,17 @@ public static class RotationGesture
     public static void Rotate90(Element element, LabelDocument? label = null)
     {
         if (!FieldRotation.CanRotate(element)) return;
-        DotRect startBounds = new ElementBoundsCalculator().GetBounds(element);
+        DotRect startBounds = Bounds(label).GetBounds(element);
         FieldRotation.Rotate90(element);
-        RepositionToCenter(element, startBounds);
+        RepositionToCenter(element, startBounds, label);
         KeepOnLabel(element, startBounds, label);
     }
 
-    private static void RepositionToCenter(Element element, DotRect startBounds)
+    private static ElementBoundsCalculator Bounds(LabelDocument? label) => new(dpmm: label?.Dpmm ?? 8);
+
+    private static void RepositionToCenter(Element element, DotRect startBounds, LabelDocument? label)
     {
-        DotRect bounds = new ElementBoundsCalculator().GetBounds(element);
+        DotRect bounds = Bounds(label).GetBounds(element);
         // Truncating the half-dot difference makes an opposite turn cancel it.
         int x = startBounds.X + (startBounds.Width - bounds.Width) / 2;
         int y = startBounds.Y + (startBounds.Height - bounds.Height) / 2;
@@ -51,7 +53,7 @@ public static class RotationGesture
             (!bottomBound || startBounds.Y + startBounds.Height <= height);
         if (!wasInside) return;
 
-        DotRect b = new ElementBoundsCalculator().GetBounds(element);
+        DotRect b = Bounds(label).GetBounds(element);
         element.X += Shift(b.X, b.Width, width);
         element.Y += bottomBound ? Shift(b.Y, b.Height, height) : Math.Max(0, -b.Y);
     }

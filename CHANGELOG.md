@@ -38,6 +38,9 @@ User-visible changes on `main` since `v0.3.0`, updated through 2027-01-01.
   in either direction and adjust coordinates and scalable font height in
   place. In narrow split windows, closing the source during a search gives
   the outline's space to the canvas. Closing search restores the layout.
+- At 300 and 600 dpi, fields in the OCR fonts (E and H) are measured with the
+  size the printer uses there. Selection, alignment, edge checks and assistant
+  edits took them for narrower than they print.
 - Editing a property now updates the selection readout immediately. The
   readout and position controls use the same centimeter rounding.
 

@@ -256,7 +256,7 @@ public abstract class ElementPropertiesViewModel : ObservableObject
         set
         {
             if (value is null) return;
-            Edit(Element.Anchor, value.Value, v => AnchorPlacement.Set(Element, v));
+            Edit(Element.Anchor, value.Value, v => AnchorPlacement.Set(Element, v, Document.Dpmm));
             Refresh();
         }
     }

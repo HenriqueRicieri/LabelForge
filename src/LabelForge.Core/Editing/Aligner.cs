@@ -34,10 +34,11 @@ public static class Aligner
         AlignEdge edge,
         int labelWidthDots,
         int labelHeightDots,
-        bool toLabel = false)
+        bool toLabel = false,
+        ElementBoundsCalculator? bounds = null)
     {
         ArgumentNullException.ThrowIfNull(elements);
-        return AlignUnits(Alone(elements), edge, labelWidthDots, labelHeightDots, toLabel);
+        return AlignUnits(Alone(elements), edge, labelWidthDots, labelHeightDots, toLabel, bounds);
     }
 
     /// <summary>Puts the selection in the middle of the label on both axes at once, which
@@ -62,10 +63,11 @@ public static class Aligner
 
     /// <summary>Equalizes the gaps between three or more elements along one axis; the
     /// outermost elements stay put. Returns true when anything moved.</summary>
-    public static bool Distribute(IReadOnlyList<Element> elements, bool horizontal)
+    public static bool Distribute(
+        IReadOnlyList<Element> elements, bool horizontal, ElementBoundsCalculator? bounds = null)
     {
         ArgumentNullException.ThrowIfNull(elements);
-        return DistributeUnits(Alone(elements), horizontal);
+        return DistributeUnits(Alone(elements), horizontal, bounds);
     }
 
     /// <summary>

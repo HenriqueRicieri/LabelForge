@@ -20,10 +20,17 @@ public readonly record struct DotRect(int X, int Y, int Width, int Height)
 public sealed class ElementBoundsCalculator : IElementVisitor
 {
     private readonly Func<string, string>? _resolveContent;
+    private readonly int _dpmm;
     private DotRect _result;
 
-    public ElementBoundsCalculator(Func<string, string>? resolveContent = null) =>
+    /// <param name="resolveContent">Turns stored text into what prints.</param>
+    /// <param name="dpmm">The printhead density. It matters only to the OCR fonts, the two
+    /// whose cell is a different number of dots at 300 dpi.</param>
+    public ElementBoundsCalculator(Func<string, string>? resolveContent = null, int dpmm = 8)
+    {
         _resolveContent = resolveContent;
+        _dpmm = dpmm;
+    }
 
     /// <summary>Creates a bounds calculator that resolves template markers against the
     /// document's preview samples, counters, clocks, modifiers, and optional CSV record so
@@ -38,7 +45,7 @@ public sealed class ElementBoundsCalculator : IElementVisitor
         MarkerSyntax syntax = document.Markers;
         if (!syntax.IsValid)
         {
-            return new ElementBoundsCalculator();
+            return new ElementBoundsCalculator(dpmm: document.Dpmm);
         }
 
         var substitutor = new Templating.TemplateSubstitutor(syntax);
@@ -48,7 +55,7 @@ public sealed class ElementBoundsCalculator : IElementVisitor
                 ? substitutor.Substitute(
                     raw,
                     inner => Templating.VariableValues.ForPreview(document, inner, timestamp, csvPreviewValues))
-                : raw);
+                : raw, document.Dpmm);
     }
 
     private string Resolve(string raw) => _resolveContent is null ? raw : _resolveContent(raw);
@@ -58,7 +65,7 @@ public sealed class ElementBoundsCalculator : IElementVisitor
         ArgumentNullException.ThrowIfNull(element);
 
         DotRect local = GetLocalBounds(element);
-        (int x, int y) = FieldTypeset.DrawnTopLeft(element, local);
+        (int x, int y) = FieldTypeset.DrawnTopLeft(element, local, _dpmm);
 
         // A barcode is the one element that draws outside the box its origin names, and
         // what it draws there turns with the field. Everything else keeps the swap below,
@@ -85,7 +92,7 @@ public sealed class ElementBoundsCalculator : IElementVisitor
         }
 
         DotRect local = GetLocalBounds(barcode);
-        (int x, int y) = FieldTypeset.DrawnTopLeft(barcode, local);
+        (int x, int y) = FieldTypeset.DrawnTopLeft(barcode, local, _dpmm);
         DotRect drawn = Turn(local, local with { Height = barcode.HeightDots }, barcode.Orientation);
         return drawn with { X = drawn.X + x, Y = drawn.Y + y };
     }
@@ -158,7 +165,7 @@ public sealed class ElementBoundsCalculator : IElementVisitor
     public DotRect GetUnrotatedBounds(Element element)
     {
         DotRect local = GetLocalBounds(element);
-        (int x, int y) = FieldTypeset.DrawnTopLeft(element, local);
+        (int x, int y) = FieldTypeset.DrawnTopLeft(element, local, _dpmm);
         return local with { X = local.X + x, Y = local.Y + y };
     }
 
@@ -190,7 +197,7 @@ public sealed class ElementBoundsCalculator : IElementVisitor
         // capitals and 0.94 once a descender appears, so a box that hugged one string
         // would jump the moment someone typed a "g". The font size is the line the field
         // occupies, and it is the stable answer.
-        int naturalWidth = Math.Max(TextMetrics.WidthDots(element, Resolve(element.Text)), 1);
+        int naturalWidth = Math.Max(TextMetrics.WidthDots(element, Resolve(element.Text), _dpmm), 1);
 
         if (!element.IsBlock)
         {

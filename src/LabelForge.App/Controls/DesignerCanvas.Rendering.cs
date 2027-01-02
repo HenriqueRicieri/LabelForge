@@ -600,7 +600,7 @@ public sealed partial class DesignerCanvas
             return null;
 
         var (scale, origin) = GetTransform();
-        DotRect bounds = SelectionScale.GetBounds(selection.Items);
+        DotRect bounds = SelectionScale.GetBounds(selection.Items, doc.Dpmm);
         return new Rect(
             origin.X + bounds.X * scale,
             origin.Y + bounds.Y * scale,

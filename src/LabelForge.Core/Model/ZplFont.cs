@@ -103,9 +103,9 @@ public static class ZplFont
     /// agrees to the dot. The trailing gap is not counted, because it follows the last
     /// character rather than separating it from anything.
     /// </summary>
-    public static int WidthDots(char font, int characters, int magnification)
+    public static int WidthDots(char font, int characters, int magnification, int dpmm = 8)
     {
-        if (Cell(font, 8) is not { } cell || characters <= 0)
+        if (Cell(font, dpmm) is not { } cell || characters <= 0)
         {
             return 0;
         }

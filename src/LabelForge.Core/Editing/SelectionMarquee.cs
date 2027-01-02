@@ -15,7 +15,7 @@ public readonly record struct SelectionMarquee(double StartX, double StartY, dou
         if (Right <= Left || Bottom <= Top) return [];
 
         var marquee = this;
-        var calculator = new ElementBoundsCalculator();
+        var calculator = new ElementBoundsCalculator(dpmm: document.Dpmm);
         var visible = document.Elements.Where(e => e.IsVisible)
             .Select(e => (Element: e, Bounds: calculator.GetBounds(e))).ToArray();
         var enclosedGroups = visible.Where(e => e.Element.GroupId is not null)

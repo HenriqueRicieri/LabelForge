@@ -354,7 +354,7 @@ public static class DocumentOps
             return $"Element '{element.Id}' is locked and cannot be resized.";
         }
 
-        DotRect current = new ElementBoundsCalculator().GetLocalBounds(element);
+        DotRect current = new ElementBoundsCalculator(dpmm: doc.Dpmm).GetLocalBounds(element);
         int targetW = op.WidthDots ?? (op.WidthMm.HasValue ? Units.MmToDots(op.WidthMm.Value, doc.Dpmm) : current.Width);
         int targetH = op.HeightDots ?? (op.HeightMm.HasValue ? Units.MmToDots(op.HeightMm.Value, doc.Dpmm) : current.Height);
 
@@ -370,7 +370,7 @@ public static class DocumentOps
 
         if (element is TextElement text)
         {
-            TextResizeStart start = ElementResizer.CaptureText(text);
+            TextResizeStart start = ElementResizer.CaptureText(text, doc.Dpmm);
             TextResizeMode mode = (op.WidthDots.HasValue || op.WidthMm.HasValue) && (op.HeightDots.HasValue || op.HeightMm.HasValue)
                 ? TextResizeMode.Free
                 : (op.WidthDots.HasValue || op.WidthMm.HasValue)
@@ -414,7 +414,7 @@ public static class DocumentOps
             return $"Invalid orientation '{op.Orientation}' (expected Normal/0, Rotated90/90, Rotated180/180, or Rotated270/270).";
         }
 
-        DotRect start = new ElementBoundsCalculator().GetBounds(element);
+        DotRect start = new ElementBoundsCalculator(dpmm: doc.Dpmm).GetBounds(element);
         RotationGesture.Apply(element, target, start, doc);
         return null;
     }
@@ -432,7 +432,8 @@ public static class DocumentOps
             return $"Invalid align edge '{op.Edge}' (expected Left, CenterHorizontal, Right, Top, Middle, or Bottom).";
         }
 
-        Aligner.Align(selected, edge, doc.WidthDots, doc.HeightDots, op.ToLabel == true);
+        Aligner.Align(selected, edge, doc.WidthDots, doc.HeightDots, op.ToLabel == true,
+            new ElementBoundsCalculator(dpmm: doc.Dpmm));
         return null;
     }
 
@@ -454,7 +455,8 @@ public static class DocumentOps
             return "'distribute' requires axis 'horizontal' or 'vertical'.";
         }
 
-        Aligner.Distribute(selected, horizontal: axis == "horizontal");
+        Aligner.Distribute(selected, horizontal: axis == "horizontal",
+            new ElementBoundsCalculator(dpmm: doc.Dpmm));
         return null;
     }
 

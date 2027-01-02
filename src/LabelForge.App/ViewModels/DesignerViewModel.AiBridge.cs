@@ -199,7 +199,7 @@ public partial class DesignerViewModel : IAiBridgeTarget
 
     private AiBridgeResponse HandleGetSelection()
     {
-        var bounds = new ElementBoundsCalculator();
+        var bounds = new ElementBoundsCalculator(dpmm: Document.Dpmm);
         var elements = new JsonArray();
         var ids = new JsonArray();
 

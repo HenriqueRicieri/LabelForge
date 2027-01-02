@@ -44,10 +44,6 @@ public static class FieldTypeset
     /// </summary>
     public const double AscentRatio = 0.715;
 
-    /// <summary>See <see cref="TextMetrics"/>: only OCR-A and OCR-B have cells that vary
-    /// with the printhead, so the 203 dpi matrix keeps this a function of the element.</summary>
-    private const int Dpmm203 = 8;
-
     /// <summary>
     /// The renderer paints a QR ten dots below its field origin, and `^FT` puts the same
     /// ten dots the other way, so converting one to the other has to account for both.
@@ -58,10 +54,10 @@ public static class FieldTypeset
 
     /// <summary>The `^FO` origin that draws the same thing as a `^FT` at
     /// <paramref name="x"/>, <paramref name="y"/>.</summary>
-    public static (int X, int Y) ToFieldOrigin(Element element, int x, int y)
+    public static (int X, int Y) ToFieldOrigin(Element element, int x, int y, int dpmm = 8)
     {
         ArgumentNullException.ThrowIfNull(element);
-        (int shiftX, int shiftY) = Shift(element, Extent(element));
+        (int shiftX, int shiftY) = Shift(element, Extent(element, dpmm));
         return (x - shiftX, y - shiftY);
     }
 
@@ -74,7 +70,7 @@ public static class FieldTypeset
     /// <param name="localBounds">The element's footprint measured from its own origin,
     /// passed in rather than measured here so the bounds calculator can call this without
     /// asking itself for the answer it is computing.</param>
-    public static (int X, int Y) DrawnTopLeft(Element element, DotRect localBounds)
+    public static (int X, int Y) DrawnTopLeft(Element element, DotRect localBounds, int dpmm = 8)
     {
         ArgumentNullException.ThrowIfNull(element);
         if (element.Anchor != FieldAnchor.Baseline)
@@ -82,7 +78,7 @@ public static class FieldTypeset
             return (element.X, element.Y);
         }
 
-        (int shiftX, int shiftY) = Shift(element, Extent(element, localBounds));
+        (int shiftX, int shiftY) = Shift(element, Extent(element, localBounds, dpmm));
         return (element.X - shiftX, element.Y - shiftY);
     }
 
@@ -115,24 +111,24 @@ public static class FieldTypeset
     /// the baseline, which is the descender depth above the bottom; and a QR carries the
     /// renderer's ten-dot offset at both ends.
     /// </summary>
-    private static (int Width, int Height, int AnchorAboveBottom) Extent(Element element) =>
-        Extent(element, new ElementBoundsCalculator().GetLocalBounds(element));
+    private static (int Width, int Height, int AnchorAboveBottom) Extent(Element element, int dpmm) =>
+        Extent(element, new ElementBoundsCalculator(dpmm: dpmm).GetLocalBounds(element), dpmm);
 
-    /// <inheritdoc cref="Extent(Element)"/>
+    /// <inheritdoc cref="Extent(Element, int)"/>
     private static (int Width, int Height, int AnchorAboveBottom) Extent(
-        Element element, DotRect box)
+        Element element, DotRect box, int dpmm)
     {
         return element switch
         {
             // A bitmapped font's baseline is published rather than proportional: the
             // manual states it per font and Labelary draws it there to the dot, so it is
             // read from the cell instead of from a ratio that only fits font 0.
-            TextElement text when ZplFont.Cell(text.Font, Dpmm203) is { } cell => (
+            TextElement text when ZplFont.Cell(text.Font, dpmm) is { } cell => (
                 box.Width,
                 cell.HeightDots * ZplFont.Magnification(
-                    text.Font, text.FontHeightDots, vertical: true, Dpmm203),
+                    text.Font, text.FontHeightDots, vertical: true, dpmm),
                 (cell.HeightDots - cell.BaselineDots) * ZplFont.Magnification(
-                    text.Font, text.FontHeightDots, vertical: true, Dpmm203)),
+                    text.Font, text.FontHeightDots, vertical: true, dpmm)),
 
             TextElement text => (
                 box.Width,

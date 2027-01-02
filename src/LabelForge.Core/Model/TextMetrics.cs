@@ -153,21 +153,22 @@ public static class TextMetrics
     /// the characters do not enter into it. See <see cref="ZplFont"/> for where those
     /// cells come from and how far the offline renderer can be trusted to draw them.
     /// </summary>
-    public static int WidthDots(TextElement element)
+    public static int WidthDots(TextElement element, int dpmm = 8)
     {
         ArgumentNullException.ThrowIfNull(element);
-        return WidthDots(element, element.Text);
+        return WidthDots(element, element.Text, dpmm);
     }
 
     /// <summary>Measures <paramref name="text"/> using <paramref name="element"/>'s font
     /// and dimensions, allowing callers to measure substituted preview text rather than
-    /// raw template markers.</summary>
-    public static int WidthDots(TextElement element, string text)
+    /// raw template markers. <paramref name="dpmm"/> picks the cell of OCR-A and OCR-B, the
+    /// two fonts whose cell depends on the printhead.</summary>
+    public static int WidthDots(TextElement element, string text, int dpmm = 8)
     {
         ArgumentNullException.ThrowIfNull(element);
         ArgumentNullException.ThrowIfNull(text);
 
-        if (ZplFont.Cell(element.Font, Dpmm203) is not { } cell)
+        if (ZplFont.Cell(element.Font, dpmm) is not { } cell)
         {
             return WidthDots(text, element.FontHeightDots, element.FontWidthDots);
         }
@@ -178,19 +179,14 @@ public static class TextMetrics
         int requested = element.FontWidthDots > 0
             ? element.FontWidthDots
             : cell.WidthDots * ZplFont.Magnification(
-                element.Font, element.FontHeightDots, vertical: true, Dpmm203);
+                element.Font, element.FontHeightDots, vertical: true, dpmm);
 
         return ZplFont.WidthDots(
             element.Font,
             text.Length,
-            ZplFont.Magnification(element.Font, requested, vertical: false, Dpmm203));
+            ZplFont.Magnification(element.Font, requested, vertical: false, dpmm),
+            dpmm);
     }
-
-    /// <summary>The cells of every font but OCR-A and OCR-B are the same number of dots
-    /// on every printhead, and those two are the ones a designer is least likely to
-    /// resize; asking for the 203 dpi matrix keeps this a pure function of the element.
-    /// See <see cref="ZplFont.Cell"/>, which takes the density for callers that have it.</summary>
-    private const int Dpmm203 = 8;
 
     /// <summary>
     /// Width of a string in the scalable font, in dots.

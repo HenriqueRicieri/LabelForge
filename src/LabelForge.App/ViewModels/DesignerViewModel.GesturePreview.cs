@@ -161,7 +161,7 @@ public partial class DesignerViewModel
             return false;
         }
 
-        var bounds = new ElementBoundsCalculator();
+        var bounds = new ElementBoundsCalculator(dpmm: Document.Dpmm);
         PlacementWarning = DescribePlacement(Document.Elements.Where(e => e.IsVisible)
             .Select(e => (Element: e, Status: ElementPlacement.Classify(e, bounds.GetBounds(e), Document)))
             .Where(e => e.Status != PlacementStatus.Inside).ToList());

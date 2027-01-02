@@ -168,7 +168,7 @@ public sealed partial class DesignerCanvas
                 IReadOnlyList<Element> resizing = _selectionScale?.Elements ?? [primary];
                 _resizeStartBounds = _selectionScale?.StartBounds ?? _bounds.GetBounds(primary);
                 _textResizeStart = primary is TextElement text && _selectionScale is null
-                    ? ElementResizer.CaptureText(text) : null;
+                    ? ElementResizer.CaptureText(text, doc.Dpmm) : null;
                 _resizeStartX = primary.X;
                 _resizeStartY = primary.Y;
                 BuildSnapTargets(doc, resizing.ToHashSet());

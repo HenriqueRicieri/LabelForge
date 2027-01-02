@@ -40,7 +40,7 @@ public static class LabelExtent
         ArgumentNullException.ThrowIfNull(elements);
         MarkerSyntax syntax = markers ?? MarkerSyntax.Default;
 
-        var calculator = new ElementBoundsCalculator();
+        var calculator = new ElementBoundsCalculator(dpmm: dpmm);
         var content = new ElementContent();
         int right = 0;
         int bottom = 0;

@@ -10,17 +10,18 @@ public sealed class SelectionScale
 {
     private readonly record struct Entry(Element Live, Element Original, DotRect Bounds);
     private readonly Entry[] _entries;
-    private readonly ElementBoundsCalculator _bounds = new();
+    private readonly ElementBoundsCalculator _bounds;
     private readonly int _dpmm;
 
     private SelectionScale(LabelDocument document, IReadOnlyList<Element> elements)
     {
         _dpmm = document.Dpmm;
+        _bounds = new ElementBoundsCalculator(dpmm: _dpmm);
         Elements = elements.ToArray();
         Snapshot = ElementSnapshot.Capture(Elements);
         var originals = LabelDocumentJson.DeserializeElements(Snapshot);
         _entries = Elements.Select((e, i) => new Entry(e, originals[i], _bounds.GetBounds(e))).ToArray();
-        StartBounds = GetBounds(Elements);
+        StartBounds = GetBounds(Elements, _dpmm);
     }
 
     public IReadOnlyList<Element> Elements { get; }
@@ -35,10 +36,10 @@ public sealed class SelectionScale
     public static SelectionScale? Start(LabelDocument document, IReadOnlyList<Element> elements) =>
         CanStart(document, elements) ? new SelectionScale(document, elements) : null;
 
-    public static DotRect GetBounds(IReadOnlyList<Element> elements)
+    public static DotRect GetBounds(IReadOnlyList<Element> elements, int dpmm = 8)
     {
         if (elements.Count == 0) return default;
-        var calculator = new ElementBoundsCalculator();
+        var calculator = new ElementBoundsCalculator(dpmm: dpmm);
         DotRect first = calculator.GetBounds(elements[0]);
         int left = first.X, top = first.Y, right = first.X + first.Width, bottom = first.Y + first.Height;
         foreach (Element element in elements.Skip(1))
@@ -81,7 +82,7 @@ public sealed class SelectionScale
                         (0, not 0) => turned ? TextResizeMode.Width : TextResizeMode.Height,
                         _ => freeCorner ? TextResizeMode.Free : TextResizeMode.Proportional,
                     };
-                    ElementResizer.ResizeText(text, ElementResizer.CaptureText(original),
+                    ElementResizer.ResizeText(text, ElementResizer.CaptureText(original, _dpmm),
                         intrinsicWidth, intrinsicHeight, mode, _dpmm);
                 }
                 else

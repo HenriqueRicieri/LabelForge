@@ -1,3 +1,4 @@
+using LabelForge.Core.Editing;
 using LabelForge.Core.Io;
 using LabelForge.Core.Model;
 using LabelForge.Core.Zpl;
@@ -201,6 +202,58 @@ public sealed class ZplFontTests
         DotRect bounds = new ElementBoundsCalculator().GetBounds(element);
 
         Assert.Equal(300 - 14, bounds.Y);
+    }
+
+    /// <summary>At 300 dpi and up OCR-B is 20 dots wide with a gap of 8 and its baseline is
+    /// 34 of 42 down. Measuring it with the 203 dpi cell made the field a third too narrow,
+    /// so a field running off a 300 dpi label was reported as fitting.</summary>
+    [Theory]
+    [InlineData(8, 28, 15, 5, 23)]
+    [InlineData(12, 42, 20, 8, 34)]
+    [InlineData(24, 42, 20, 8, 34)]
+    public void AnOcrFieldIsMeasuredAtTheDocumentsDensity(int dpmm, int height, int width, int gap, int baseline)
+    {
+        var text = new TextElement
+        {
+            X = 100, Y = 300, Font = 'E', Text = "ABCDEFGHIJ", FontHeightDots = height, FontWidthDots = width,
+            Anchor = FieldAnchor.Baseline,
+        };
+        var document = new LabelDocument { WidthMm = 100, HeightMm = 60, Dpmm = dpmm };
+        document.Elements.Add(text);
+        int expected = (10 * (width + gap)) - gap;
+
+        Assert.Equal(new DotRect(100, 300 - baseline, expected, height),
+            ElementBoundsCalculator.ForDocument(document).GetBounds(text));
+        Assert.Equal(expected, ElementResizer.CaptureText(text, dpmm).BoundsWidthDots);
+
+        int widthMm = (int)Math.Ceiling((100 + expected) / (double)dpmm);
+        Assert.Equal(widthMm, LabelExtent.MeasureMm(document.Elements, dpmm)!.Value.WidthMm);
+    }
+
+    [Fact]
+    public void EditingAnOcrFieldAt300DpiUsesItsPrintedSize()
+    {
+        var document = new LabelDocument { WidthMm = 100, HeightMm = 60, Dpmm = 12 };
+        var text = new TextElement
+        {
+            X = 100, Y = 300, Font = 'E', Text = "ABCDEFGHIJ", FontHeightDots = 42, FontWidthDots = 20,
+        };
+        document.Elements.Add(text);
+        ElementBoundsCalculator bounds = ElementBoundsCalculator.ForDocument(document);
+        DotRect start = bounds.GetBounds(text);
+
+        AnchorPlacement.Set(text, FieldAnchor.Baseline, document.Dpmm);
+        Assert.Equal(start, bounds.GetBounds(text));
+        Assert.Equal(300 + 34, text.Y);
+
+        RotationGesture.Rotate90(text, document);
+        DotRect turned = bounds.GetBounds(text);
+        Assert.Equal(start.X + (start.Width / 2), turned.X + (turned.Width / 2));
+        Assert.Equal(start.Y + (start.Height / 2), turned.Y + (turned.Height / 2));
+
+        Assert.Equal(turned, SelectionScale.GetBounds([text], document.Dpmm));
+        var marquee = new SelectionMarquee(turned.X - 1, turned.Y - 1, turned.X + turned.Width - 20, turned.Y + turned.Height - 20);
+        Assert.Empty(marquee.Select(document));
     }
 
     /// <summary>Which fonts the preview can be trusted on, pinned because the panel says
