@@ -1,4 +1,3 @@
-using System.Reflection;
 using System.Text;
 using LabelForge.Ai;
 using LabelForge.Ai.Bridge;
@@ -10,10 +9,7 @@ internal static class Program
 {
     public static async Task<int> Main(string[] args)
     {
-        string version = typeof(Program).Assembly
-            .GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion
-            ?? typeof(Program).Assembly.GetName().Version?.ToString(3)
-            ?? "0.10.0";
+        string version = McpServer.AssemblyVersion;
 
         var roots = new List<string>();
         bool attach = false;

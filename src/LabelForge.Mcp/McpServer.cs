@@ -1,3 +1,4 @@
+using System.Reflection;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using LabelForge.Ai;
@@ -14,6 +15,12 @@ public sealed class McpServer
     public const string ProtocolVersion = "2024-11-05";
     public const string ServerName = "labelforge-mcp";
 
+    /// <summary>The version in the project file, so the number has one source.</summary>
+    public static string AssemblyVersion { get; } =
+        typeof(McpServer).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion
+        ?? typeof(McpServer).Assembly.GetName().Version?.ToString(3)
+        ?? "unknown";
+
     private readonly IReadOnlyList<IAiTool> _tools;
     private readonly AiToolContext _context;
     private readonly string _serverVersion;
@@ -22,12 +29,12 @@ public sealed class McpServer
     public McpServer(
         AiToolContext context,
         IReadOnlyList<IAiTool>? tools = null,
-        string serverVersion = "0.10.0",
+        string? serverVersion = null,
         TextWriter? log = null)
     {
         _context = context ?? throw new ArgumentNullException(nameof(context));
         _tools = tools ?? AiToolRegistry.CreateDefaultTools();
-        _serverVersion = serverVersion;
+        _serverVersion = serverVersion ?? AssemblyVersion;
         _log = log ?? TextWriter.Null;
     }
 
