@@ -55,56 +55,8 @@ namespace BinaryKits.Zpl.Viewer.ElementDrawers
                     content = content.ReplaceHexEscapes(hexIndicator, internationalFont);
                 }
 
-                // Honor ZPL ^BX escape character (default '_') for GS1 FNC1 (^BX...,,,,g):
-                // leading <esc>1 enables GS1 mode, mid-payload <esc>1 becomes ASCII 29 (GS),
-                // and doubled <esc><esc> unescapes to a literal escape character.
-                bool gs1Mode = false;
                 char esc = dataMatrix.EscapeCharacter == '\0' ? '_' : dataMatrix.EscapeCharacter;
-                string fnc1Token = string.Concat(esc, "1");
-                if (content.StartsWith(fnc1Token, StringComparison.Ordinal))
-                {
-                    gs1Mode = true;
-                    content = DecodeDataMatrixEscapes(content.Substring(2), esc);
-                }
-                else if (esc == '_' && content.StartsWith("~1", StringComparison.Ordinal))
-                {
-                    // Legacy Zebra firmware default (~1) when g was omitted.
-                    gs1Mode = true;
-                    content = DecodeDataMatrixEscapes(content.Substring(2), '~');
-                }
-                else if (content.Length > 0 && content[0] == '\u001D')
-                {
-                    gs1Mode = true;
-                    content = content.Substring(1);
-                }
-
-                DataMatrixWriter writer = new();
-                SymbolShapeHint preferredShape = dataMatrix.AspectRatio == 2
-                    ? SymbolShapeHint.FORCE_RECTANGLE
-                    : SymbolShapeHint.FORCE_SQUARE;
-
-                BitMatrix result;
-                try
-                {
-                    DatamatrixEncodingOptions encodingOptions = new()
-                    {
-                        SymbolShape = preferredShape,
-                        CompactEncoding = gs1Mode,
-                        GS1Format = gs1Mode
-                    };
-                    result = writer.encode(content, BarcodeFormat.DATA_MATRIX, 0, 0, encodingOptions.Hints);
-                }
-                catch (ArgumentException) when (preferredShape == SymbolShapeHint.FORCE_RECTANGLE)
-                {
-                    // Payload exceeds classic ISO/IEC 16022 rectangular capacity (16x48); fall back to square as printers do.
-                    DatamatrixEncodingOptions fallbackOptions = new()
-                    {
-                        SymbolShape = SymbolShapeHint.FORCE_SQUARE,
-                        CompactEncoding = gs1Mode,
-                        GS1Format = gs1Mode
-                    };
-                    result = writer.encode(content, BarcodeFormat.DATA_MATRIX, 0, 0, fallbackOptions.Hints);
-                }
+                BitMatrix result = Encode(content, esc, dataMatrix.AspectRatio == 2);
 
                 int drawWidth = result.Width * dataMatrix.Height;
                 int drawHeight = result.Height * dataMatrix.Height;
@@ -115,6 +67,60 @@ namespace BinaryKits.Zpl.Viewer.ElementDrawers
             }
 
             return currentPosition;
+        }
+
+        /// <summary>The symbol drawn for this field data. Throws an
+        /// <see cref="ArgumentException"/> for data no Data Matrix holds.</summary>
+        public static BitMatrix Encode(string content, char esc, bool rectangular)
+        {
+            // Honor ZPL ^BX escape character (default '_') for GS1 FNC1 (^BX...,,,,g):
+            // leading <esc>1 enables GS1 mode, mid-payload <esc>1 becomes ASCII 29 (GS),
+            // and doubled <esc><esc> unescapes to a literal escape character.
+            bool gs1Mode = false;
+            string fnc1Token = string.Concat(esc, "1");
+            if (content.StartsWith(fnc1Token, StringComparison.Ordinal))
+            {
+                gs1Mode = true;
+                content = DecodeDataMatrixEscapes(content.Substring(2), esc);
+            }
+            else if (esc == '_' && content.StartsWith("~1", StringComparison.Ordinal))
+            {
+                // Legacy Zebra firmware default (~1) when g was omitted.
+                gs1Mode = true;
+                content = DecodeDataMatrixEscapes(content.Substring(2), '~');
+            }
+            else if (content.Length > 0 && content[0] == '\u001D')
+            {
+                gs1Mode = true;
+                content = content.Substring(1);
+            }
+
+            DataMatrixWriter writer = new();
+            SymbolShapeHint preferredShape = rectangular
+                ? SymbolShapeHint.FORCE_RECTANGLE
+                : SymbolShapeHint.FORCE_SQUARE;
+
+            try
+            {
+                DatamatrixEncodingOptions encodingOptions = new()
+                {
+                    SymbolShape = preferredShape,
+                    CompactEncoding = gs1Mode,
+                    GS1Format = gs1Mode
+                };
+                return writer.encode(content, BarcodeFormat.DATA_MATRIX, 0, 0, encodingOptions.Hints);
+            }
+            catch (ArgumentException) when (preferredShape == SymbolShapeHint.FORCE_RECTANGLE)
+            {
+                // Payload exceeds classic ISO/IEC 16022 rectangular capacity (16x48); fall back to square as printers do.
+                DatamatrixEncodingOptions fallbackOptions = new()
+                {
+                    SymbolShape = SymbolShapeHint.FORCE_SQUARE,
+                    CompactEncoding = gs1Mode,
+                    GS1Format = gs1Mode
+                };
+                return writer.encode(content, BarcodeFormat.DATA_MATRIX, 0, 0, fallbackOptions.Hints);
+            }
         }
 
         private static string DecodeDataMatrixEscapes(string raw, char esc)

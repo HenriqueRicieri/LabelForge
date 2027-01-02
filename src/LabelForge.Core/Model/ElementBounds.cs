@@ -225,7 +225,7 @@ public sealed class ElementBoundsCalculator : IElementVisitor
         // zone is deliberately not in here: it is blank stock rather than symbol, it
         // belongs on both sides rather than only after the last bar, and QuietZone is
         // where it lives now.
-        // Interleaved 2 of 5 is the odd one out and has to be worked out in dots rather
+        // Interleaved 2 of 5 has to be worked out in dots rather
         // than in modules, because its wide bar is floor(ratio * module) dots and so is
         // not a whole number of them. Interleaved2of5 also knows the digits the printer
         // encodes, which are not always the digits typed.
@@ -240,15 +240,25 @@ public sealed class ElementBoundsCalculator : IElementVisitor
             return;
         }
 
+        if (element.Symbology == BarcodeSymbology.Code39)
+        {
+            // 3 wide and 6 narrow elements plus an inter-character gap, for the data plus
+            // the start and stop characters. The last gap is not printed. Its wide bar is
+            // a whole number of dots as well, so it is counted in dots too.
+            int module = Math.Max(element.ModuleWidthDots, 1);
+            int character = 3 * Interleaved2of5.WideBarDots(element) + 7 * module;
+            _result = new DotRect(
+                0,
+                0,
+                character * (data.Length + 2) - module,
+                element.HeightDots + BarcodeInterpretation.HeightDots(element));
+            return;
+        }
+
         int modules = element.Symbology switch
         {
             // EAN-13 and UPC-A are fixed-width: 95 modules whatever the data.
             BarcodeSymbology.Ean13 or BarcodeSymbology.UpcA => 95,
-
-            // Code 39: 3 wide and 6 narrow elements plus an inter-character gap, for the
-            // data plus the start and stop characters. The last gap is not printed.
-            BarcodeSymbology.Code39 => (int)Math.Ceiling(
-                (3 * element.WideBarRatio + 7) * (data.Length + 2)) - 1,
 
             // Code 128: start + one symbol per character + checksum + stop(13). Digits
             // are NOT paired on their own: that needs subset C, and neither the offline
@@ -280,85 +290,12 @@ public sealed class ElementBoundsCalculator : IElementVisitor
 
     public void Visit(DataMatrixElement element)
     {
-        // Square ECC 200 symbols by the codewords they hold, 10x10 through 52x52.
-        ReadOnlySpan<(int Modules, int Codewords)> sizes =
-        [
-            (10, 3), (12, 5), (14, 8), (16, 12), (18, 18), (20, 22), (22, 30),
-            (24, 36), (26, 44), (32, 62), (36, 86), (40, 114), (44, 144), (48, 174), (52, 204),
-        ];
-
-        // Codewords, not characters. ECC 200's ASCII mode packs a pair of digits into one
-        // codeword, so sixteen digits cost eight and fit a symbol that holds eight; taking
-        // the character count instead picked a symbol two sizes too big and drew the
-        // outline four modules wider than the ink on every numeric code.
-        string resolvedData = Resolve(element.Data);
-        string raw = element.IsGs1
-            ? Zpl.Gs1Payload.NormalizeDataMatrix(resolvedData)
-            : resolvedData;
-        int codewords = CountDataMatrixCodewords(raw, element.IsGs1);
-
-        // Classic rectangular ECC 200 (ISO/IEC 16022) has six sizes, 8x18 through 16x48.
-        // Payloads larger than 49 data codewords exceed classic rectangular capacity and
-        // fall back to square symbols.
+        string data = Resolve(element.Data);
+        (int columns, int rows) = DataMatrixSymbol.Modules(
+            element.IsGs1 ? Zpl.Gs1Payload.NormalizeDataMatrix(data) : data,
+            element.AspectRatio == DataMatrixAspectRatio.Rectangular);
         int moduleSize = Math.Max(element.ModuleSizeDots, 1);
-        if (element.AspectRatio == DataMatrixAspectRatio.Rectangular)
-        {
-            ReadOnlySpan<(int Rows, int Cols, int Codewords)> rectSizes =
-            [
-                (8, 18, 5), (8, 32, 10), (12, 26, 16), (12, 36, 22), (16, 36, 32), (16, 48, 49),
-            ];
-            foreach ((int rows, int cols, int capacity) in rectSizes)
-            {
-                if (codewords <= capacity)
-                {
-                    _result = new DotRect(0, 0, cols * moduleSize, rows * moduleSize);
-                    return;
-                }
-            }
-        }
-
-        int modules = 52;
-        foreach ((int m, int capacity) in sizes)
-        {
-            if (codewords <= capacity)
-            {
-                modules = m;
-                break;
-            }
-        }
-
-        int side = modules * moduleSize;
-        _result = new DotRect(0, 0, side, side);
-    }
-
-    private static int CountDataMatrixCodewords(string data, bool isGs1)
-    {
-        int codewords = 0;
-        for (int i = 0; i < data.Length; i++)
-        {
-            if (isGs1 && data[i] == Zpl.Gs1Payload.DataMatrixEscape && i + 1 < data.Length)
-            {
-                char next = data[i + 1];
-                if (next is '1' or Zpl.Gs1Payload.DataMatrixEscape)
-                {
-                    codewords++;
-                    i++;
-                    continue;
-                }
-            }
-
-            bool pair = i + 1 < data.Length &&
-                        char.IsAsciiDigit(data[i]) &&
-                        char.IsAsciiDigit(data[i + 1]);
-            if (pair)
-            {
-                i++;
-            }
-
-            codewords++;
-        }
-
-        return codewords;
+        _result = new DotRect(0, 0, columns * moduleSize, rows * moduleSize);
     }
 
     public void Visit(Pdf417Element element)

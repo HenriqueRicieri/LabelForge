@@ -49,7 +49,7 @@ public static class Interleaved2of5
     /// <summary>
     /// The symbol's width in dots.
     ///
-    /// Alone among the symbologies here this is not a whole number of modules, so it
+    /// Like Code 39, this is not a whole number of modules, so it
     /// cannot be counted in them: the wide bar is <c>floor(ratio * module)</c> dots, which
     /// at a ratio of 2.5 and a module of 2 is 5 - half a module. Measured against the
     /// rendered ink at module widths 2 and 3, ratios 2.0 through 3.0 and 2 to 16 digits,
@@ -62,12 +62,21 @@ public static class Interleaved2of5
         return WidthDots(element, element.Data);
     }
 
+    /// <summary>The wide bar: <c>floor(ratio * module)</c> dots, for Code 39 as well.</summary>
+    public static int WideBarDots(BarcodeElement element)
+    {
+        ArgumentNullException.ThrowIfNull(element);
+
+        int module = Math.Max(element.ModuleWidthDots, 1);
+        return Math.Max((int)(element.WideBarRatio * module), module);
+    }
+
     public static int WidthDots(BarcodeElement element, string data)
     {
         ArgumentNullException.ThrowIfNull(element);
 
         int module = Math.Max(element.ModuleWidthDots, 1);
-        int wide = Math.Max((int)(element.WideBarRatio * module), module);
+        int wide = WideBarDots(element);
         int pairs = Encoded(data, element.AddCheckDigit).Length / 2;
 
         return (pairs * (4 * wide + 6 * module)) + wide + (6 * module);

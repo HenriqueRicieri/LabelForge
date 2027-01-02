@@ -180,6 +180,10 @@ User-visible changes on `main` since `v0.3.0`, updated through 2027-01-02.
 - QR codes no longer offer rotation, because `^BQ` only prints upright. The outline
   of an imported QR code with a rotation letter now sits on the symbol, and the
   letter is still kept when the label is saved.
+- The outline of a Data Matrix matches the printed symbol. Ordinary text could be up
+  to two sizes off, and long data was measured far too small.
+- The outline of a Code 39 is no longer wider than its bars at ratios such as 2.1
+  and 2.5.
 
 ### Fonts and shapes in existing labels
 
