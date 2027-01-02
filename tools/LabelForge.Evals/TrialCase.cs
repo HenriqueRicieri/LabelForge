@@ -28,7 +28,7 @@ internal sealed record TrialCase(string Id, string Approach, string Carton, int 
         Find the discrepancy in input.lfl. Record the cause and review one correction.
         Keep the original intact. Save as result.lfl, reopen and check the copy.
         Do not print.
-        """;
+        """.ReplaceLineEndings("\n");
 
     public LabelDocument Build(bool corrected)
     {

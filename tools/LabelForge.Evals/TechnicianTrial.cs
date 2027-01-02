@@ -133,6 +133,8 @@ internal static class TechnicianTrial
                     return JsonNode.Parse(result["content"]![0]!["text"]!.GetValue<string>())!.AsObject();
                 }
 
+                if (File.ReadAllText(Path.Combine(work, "ticket.txt")).Contains('\r'))
+                    throw new InvalidDataException("The ticket depends on checkout line endings.");
                 string output = Path.Combine(work, "result.lfl");
                 if (Verify(root, item) == null) throw new InvalidDataException("Missing result accepted.");
                 File.WriteAllText(output, item.Original);
