@@ -116,6 +116,44 @@ public sealed class Pdf417Tests
         Assert.InRange(bounds.Height, ink.Height - rowHeight, ink.Height + rowHeight);
     }
 
+    /// <summary>A symbol with more height than width in the encoder's own proportions is
+    /// still drawn upright, at every row height, and still reads.</summary>
+    [Theory]
+    [InlineData(1, 4, 8, false)]
+    [InlineData(1, 4, 9, false)]
+    [InlineData(1, 4, 20, false)]
+    [InlineData(1, 3, 8, true)]
+    [InlineData(2, 5, 12, false)]
+    public void ATallSymbol_IsDrawnUprightAndReads(int columns, int security, int rowHeight, bool truncate)
+    {
+        var element = new Pdf417Element
+        {
+            X = 40, Y = 40, Data = "ABC-123", DataColumns = columns, ModuleWidthDots = 3,
+            SecurityLevel = security, RowHeightDots = rowHeight, Truncate = truncate,
+        };
+
+        RenderResult result = new BinaryKitsRenderer()
+            .Render(new ZplGenerator().Generate(Label(element)), 100, 150, 8);
+        Assert.Empty(result.Errors);
+
+        DotRect ink = InkBox(result);
+        Assert.Equal(Pdf417Metrics.WidthModules(columns, truncate) * 3, ink.Width);
+        Assert.Equal(0, ink.Height % rowHeight);
+
+        using SKBitmap bitmap = SKBitmap.Decode(result.Png);
+        var luminance = new byte[bitmap.Width * bitmap.Height];
+        for (int i = 0; i < luminance.Length; i++)
+        {
+            luminance[i] = bitmap.GetPixel(i % bitmap.Width, i / bitmap.Width).Red;
+        }
+
+        var source = new ZXing.RGBLuminanceSource(
+            luminance, bitmap.Width, bitmap.Height, ZXing.RGBLuminanceSource.BitmapFormat.Gray8);
+        ZXing.Result? read = new ZXing.PDF417.PDF417Reader().decode(
+            new ZXing.BinaryBitmap(new ZXing.Common.HybridBinarizer(source)));
+        Assert.Equal("ABC-123", read?.Text);
+    }
+
     /// <summary>Rotating swaps the footprint, the same approximation the other element
     /// types use, and here it is exactly right because the symbol is a rectangle.</summary>
     [Fact]

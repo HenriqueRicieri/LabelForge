@@ -101,7 +101,7 @@ namespace BinaryKits.Zpl.Viewer.ElementDrawers
                     { EncodeHintType.PDF417_DIMENSIONS, new Dimensions(mincols, maxcols, minrows, maxrows) },
                 };
 
-                BitMatrix default_bitmatrix = writer.encode(content, BarcodeFormat.PDF_417, 0, 0, hints);
+                BitMatrix default_bitmatrix = Upright(writer.encode(content, BarcodeFormat.PDF_417, 0, 0, hints));
 
                 // PDF417_ASPECT_RATIO set to 3, we need to multiply that with pdf417.ModuleWidth (defined by ^BY)
                 int effScale = pdf417.ModuleWidth == 0 || pdf417.ModuleWidth == 1 ? 1 : pdf417.ModuleWidth;
@@ -141,6 +141,36 @@ namespace BinaryKits.Zpl.Viewer.ElementDrawers
             }
 
             return currentPosition;
+        }
+
+        /// <summary>
+        /// The writer turns a symbol that is taller than wide a quarter turn counterclockwise
+        /// to fit the landscape area it assumes. An upright symbol starts with the eight black
+        /// and one white module of the start pattern; a turned one starts with a solid edge.
+        /// </summary>
+        private static BitMatrix Upright(BitMatrix matrix)
+        {
+            bool upright = !matrix[8, 0];
+            for (int x = 0; x < 8 && upright; x++)
+            {
+                upright = matrix[x, 0];
+            }
+
+            if (upright)
+            {
+                return matrix;
+            }
+
+            BitMatrix turned = new(matrix.Height, matrix.Width);
+            for (int y = 0; y < turned.Height; y++)
+            {
+                for (int x = 0; x < turned.Width; x++)
+                {
+                    turned[x, y] = matrix[y, matrix.Height - 1 - x];
+                }
+            }
+
+            return turned;
         }
 
         private static unsafe SKImage BuildScaledPdf417Image(BitMatrix matrix, int rows, int oldBarHeight, int effScale)

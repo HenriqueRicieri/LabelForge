@@ -175,6 +175,8 @@ User-visible changes on `main` since `v0.3.0`, updated through 2027-01-02.
   (`^BC...,Y`) keeps the request. It used to be dropped without a warning, which
   could change the number a scanner reads. Properties shows the option and says
   the preview cannot draw the digit.
+- A PDF417 taller than it is wide is drawn upright in the preview. It used to come
+  out on its side and scrambled, and could not be scanned from the screen.
 
 ### Fonts and shapes in existing labels
 
