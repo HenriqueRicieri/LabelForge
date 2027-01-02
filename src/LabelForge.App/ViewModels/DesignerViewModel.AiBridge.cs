@@ -190,11 +190,12 @@ public partial class DesignerViewModel : IAiBridgeTarget
             aiContext,
             includeLabelJson: true,
             elementOutlines: outlines,
-            checkOptions: BuildCurrentCheckOptions());
+            checkOptions: BuildCurrentCheckOptions(),
+            includeImage: includeImage);
 
         JsonObject payload = (JsonObject)evidence.Payload.DeepClone();
         AttachWindowMetadata(payload);
-        return AiBridgeResponse.Success(payload, includeImage ? evidence.ImagePng : null);
+        return AiBridgeResponse.Success(payload, evidence.ImagePng);
     }
 
     private AiBridgeResponse HandleGetSelection()
@@ -419,7 +420,8 @@ public partial class DesignerViewModel : IAiBridgeTarget
             includeLabelJson: true,
             elementOutlines: outlines,
             createdIds: result.CreatedElementIds,
-            checkOptions: BuildCurrentCheckOptions());
+            checkOptions: BuildCurrentCheckOptions(),
+            includeImage: includeImage);
 
         JsonObject payload = (JsonObject)evidence.Payload.DeepClone();
         if (payload["zpl"] is JsonValue zplVal && zplVal.TryGetValue(out string? zplText))
@@ -429,7 +431,7 @@ public partial class DesignerViewModel : IAiBridgeTarget
 
         payload["applied_count"] = opsCount;
         AttachWindowMetadata(payload);
-        return AiBridgeResponse.Success(payload, includeImage ? evidence.ImagePng : null);
+        return AiBridgeResponse.Success(payload, evidence.ImagePng);
     }
 
     private AiBridgeResponse HandleRenderOpenLabel(JsonObject args)

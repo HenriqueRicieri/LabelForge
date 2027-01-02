@@ -23,7 +23,8 @@ public static class AiEvidenceBuilder
         bool elementOutlines = false,
         IReadOnlyList<string>? extraWarnings = null,
         IReadOnlyList<Guid>? createdIds = null,
-        LabelCheckOptions? checkOptions = null)
+        LabelCheckOptions? checkOptions = null,
+        bool includeImage = true)
     {
         var generator = new ZplGenerator();
         string zpl = generator.Generate(document);
@@ -32,7 +33,9 @@ public static class AiEvidenceBuilder
             checkOptions ?? new LabelCheckOptions(IncludeAdvisoryChecks: true));
 
         (byte[] png, int widthPx, int heightPx, int scaleFactor, IReadOnlyList<string> renderErrors) =
-            RenderPreviewPng(document, context.Renderer, elementOutlines);
+            includeImage
+                ? RenderPreviewPng(document, context.Renderer, elementOutlines)
+                : MeasurePreview(document, context.Renderer);
 
         var payload = new JsonObject
         {
@@ -97,15 +100,39 @@ public static class AiEvidenceBuilder
         return AiToolResult.Ok(payload, png.Length > 0 ? png : null);
     }
 
-    public static (byte[] Png, int WidthPx, int HeightPx, int ScaleFactor, IReadOnlyList<string> Errors)
-        RenderPreviewPng(LabelDocument document, IZplRenderer renderer, bool elementOutlines)
+    private static RenderResult RenderPreview(LabelDocument document, IZplRenderer renderer, RenderOutput output)
     {
         string previewZpl = new ZplGenerator().GenerateExportImage(document);
         DateTime now = DateTime.Now;
         previewZpl = new TemplateSubstitutor(document.Markers).Substitute(
             previewZpl, inner => VariableValues.ForPreview(document, inner, now));
+        return renderer.Render(
+            previewZpl, document.WidthMm, document.HeightMm, document.Dpmm, output: output);
+    }
 
-        RenderResult render = renderer.Render(previewZpl, document.WidthMm, document.HeightMm, document.Dpmm);
+    /// <summary>The size and errors <see cref="RenderPreviewPng"/> would report, without
+    /// encoding an image nobody asked for.</summary>
+    private static (byte[] Png, int WidthPx, int HeightPx, int ScaleFactor, IReadOnlyList<string> Errors)
+        MeasurePreview(LabelDocument document, IZplRenderer renderer)
+    {
+        RenderResult render = RenderPreview(document, renderer, RenderOutput.Pixels);
+        if (render.Pixels is null || !render.HasImage)
+        {
+            (_, int w, int h, int s) = DownscaleIfNeeded(render.Png, AiToolContext.MaxImageLongSidePx);
+            return ([], w, h, s, render.Errors);
+        }
+
+        int scale = ScaleFor(render.PixelWidth, render.PixelHeight, AiToolContext.MaxImageLongSidePx);
+        return ([], Math.Max(1, render.PixelWidth / scale), Math.Max(1, render.PixelHeight / scale), scale, render.Errors);
+    }
+
+    private static int ScaleFor(int width, int height, int maxLongSide) =>
+        Math.Max(1, (int)Math.Ceiling(Math.Max(width, height) / (double)maxLongSide));
+
+    public static (byte[] Png, int WidthPx, int HeightPx, int ScaleFactor, IReadOnlyList<string> Errors)
+        RenderPreviewPng(LabelDocument document, IZplRenderer renderer, bool elementOutlines)
+    {
+        RenderResult render = RenderPreview(document, renderer, RenderOutput.Png);
         if (render.Png.Length == 0)
         {
             return ([], 0, 0, 1, render.Errors);
@@ -155,7 +182,7 @@ public static class AiEvidenceBuilder
             return (png, 0, 0, 1);
         }
 
-        int scale = (int)Math.Ceiling(longSide / (double)maxLongSide);
+        int scale = ScaleFor(width, height, maxLongSide);
         int targetW = Math.Max(1, bmp.Width / scale);
         int targetH = Math.Max(1, bmp.Height / scale);
 

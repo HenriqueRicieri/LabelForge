@@ -54,6 +54,9 @@ User-visible changes on `main` since `v0.3.0`, updated through 2027-01-02.
 
 ### Editing with an assistant
 
+- When a live MCP client reads or edits the open label without asking for an image,
+  the Designer no longer encodes one. At 600 dpi that kept the window busy for about
+  0.3 s per call.
 - Live MCP clients must pass the current `epoch` to `apply_ops`. Read it from
   `get_open_label` or the last successful edit. Undo, redo and edits to the
   same file invalidate older proposals, including delayed assistant replies.
