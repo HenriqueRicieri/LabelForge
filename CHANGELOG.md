@@ -185,6 +185,8 @@ User-visible changes on `main` since `v0.3.0`, updated through 2027-01-02.
   error when nothing was previewed yet.
 - A box or line thicker than its own side is outlined and measured at the size it
   prints. On continuous media the label was cut short in the middle of it.
+- A filled box with rounded corners stays a box on import. It used to become a line
+  and lose its corners.
 
 ### Accents in existing labels
 

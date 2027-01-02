@@ -310,6 +310,26 @@ public sealed class GraphicPrimitiveTests
         Assert.Equal(InkBounds(Render(Label(line))), new ElementBoundsCalculator().GetBounds(line));
     }
 
+    /// <summary>A filled ^GB is read as a line only when nothing is lost. Rounded corners
+    /// that print are, so a solid badge stays a box; on a thin bar they round nothing.</summary>
+    [Theory]
+    [InlineData("^GB200,100,100,B,3", true)]
+    [InlineData("^GB60,200,60,W,8", true)]
+    [InlineData("^GB200,3,3,B,2", false)]
+    [InlineData("^GB200,100,100,B", false)]
+    public void AFilledBoxKeepsTheCornersThatPrint(string command, bool staysBox)
+    {
+        LabelDocument document = ZplDocumentImport.FromZpl(
+            $"^XA^PW800^LL500^FO10,10{command}^FS^XZ", 8).Document;
+
+        Element element = Assert.Single(document.Elements);
+        Assert.Equal(staysBox, element is BoxElement);
+        if (staysBox)
+        {
+            Assert.Contains(command + "^FS", new ZplGenerator().Generate(document), StringComparison.Ordinal);
+        }
+    }
+
     /// <summary>
     /// A box that never asked for rounding writes the ZPL it always did. The fifth ^GB
     /// argument appears only when it is set, or every label saved before this would

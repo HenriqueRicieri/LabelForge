@@ -23,7 +23,12 @@ public static partial class ZplDocumentImport
             int thickness = Math.Max(command.Int(2, 1), 1);
             bool isWhite = string.Equals(command.Arg(3), "W", StringComparison.OrdinalIgnoreCase);
 
-            if (height <= thickness && width > 0)
+            // The corner radius is rounding / 8 of half the shorter side. A filled box whose
+            // corners round by a dot or more is a badge, and a line cannot say so.
+            int shorter = Math.Max(Math.Min(width, height), thickness);
+            bool roundsCorners = Math.Clamp(command.Int(4, 0), 0, 8) * shorter >= 16;
+
+            if (!roundsCorners && height <= thickness && width > 0)
             {
                 Add(new LineElement
                 {
@@ -33,7 +38,7 @@ public static partial class ZplDocumentImport
                     IsWhite = isWhite,
                 });
             }
-            else if (width <= thickness && height > 0)
+            else if (!roundsCorners && width <= thickness && height > 0)
             {
                 Add(new LineElement
                 {
