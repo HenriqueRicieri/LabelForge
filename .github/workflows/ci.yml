@@ -2,10 +2,26 @@ name: CI
 
 on:
   workflow_call:
+    inputs:
+      full:
+        description: 'Also run the Designer scenario in the dark theme'
+        type: boolean
+        default: true
   push:
     branches: [main]
+    # No job reads these files. Calls from the release workflow are never filtered.
+    paths-ignore:
+      - 'docs/**'
+      - 'README.md'
+      - 'CHANGELOG.md'
+      - 'SECURITY.md'
   pull_request:
     branches: [main]
+    paths-ignore:
+      - 'docs/**'
+      - 'README.md'
+      - 'CHANGELOG.md'
+      - 'SECURITY.md'
 
 jobs:
   build-and-test:
@@ -69,10 +85,18 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - scenario: designer-light
-            arguments: designer synthetic
-          - scenario: designer-dark
-            arguments: designer dark synthetic
+          # Mostly fixed waits, so the parts run side by side. Together they cover the whole
+          # Designer scenario, transform gestures included.
+          - scenario: designer-light-document
+            arguments: |
+              designer synthetic part=editing
+              designer synthetic part=assets
+          - scenario: designer-light-canvas
+            arguments: designer synthetic part=canvas
+          - scenario: designer-light-gestures
+            arguments: designer synthetic part=gestures
+          - scenario: designer-light-workspace
+            arguments: designer synthetic part=workspace
           - scenario: workspace-layout
             arguments: |
               ui-layout
@@ -81,8 +105,6 @@ jobs:
               hybrid data-context
               hybrid diagnostics
               localization
-          - scenario: transform-gestures
-            arguments: transform-gestures
           - scenario: cm-units
             arguments: cm-units
           - scenario: viewer-size
@@ -98,7 +120,7 @@ jobs:
           - scenario: ai-assistant
             arguments: ai-assistant
 
-    steps:
+    steps: &ui-steps
       - name: Checkout
         uses: actions/checkout@v4
 
@@ -131,6 +153,30 @@ jobs:
             ui-checks.log
             tools/LabelForge.E2E/bin/Release/net10.0/**/*.png
           retention-days: 7
+
+  # The same Designer checks in the dark theme. Pushes and pull requests leave inputs.full
+  # empty and skip them. The release workflow runs them before packaging.
+  designer-dark:
+    name: UI (${{ matrix.scenario }})
+    if: inputs.full
+    runs-on: windows-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - scenario: designer-dark-document
+            arguments: |
+              designer dark synthetic part=editing
+              designer dark synthetic part=assets
+          - scenario: designer-dark-canvas
+            arguments: designer dark synthetic part=canvas
+          - scenario: designer-dark-gestures
+            arguments: designer dark synthetic part=gestures
+          - scenario: designer-dark-workspace
+            arguments: designer dark synthetic part=workspace
+
+    steps: *ui-steps
 
   # Use a fresh profile and a separate, unprivileged build. A release calls
   # this workflow before any signing or publication permissions are granted.

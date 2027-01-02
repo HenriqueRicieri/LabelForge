@@ -198,7 +198,7 @@ The test suite covers unit behavior (unit conversion, `^FH` escaping, check digi
 
 A headless Avalonia harness under `tools/LabelForge.E2E` drives the Designer and Viewer, including pointer input on rulers and snap drags, and captures screenshots in both themes. Failed UI runs retain transcripts and screenshots for seven days.
 
-[CI](.github/workflows/ci.yml) runs the Release build, tests, benchmark build, 25 deterministic evals, Windows notice checks and the native QA self-check alongside eleven UI jobs. The matrix runs on pushes and pull requests to `main` and before [Windows packaging](.github/workflows/release.yml) on the same commit.
+[CI](.github/workflows/ci.yml) runs the Release build, tests, benchmark build, 25 deterministic evals, Windows notice checks and the native QA self-check alongside twelve UI jobs. It runs on pushes and pull requests to `main`, except documentation-only ones. [Windows packaging](.github/workflows/release.yml) first runs it on the same commit with four more UI jobs for the dark theme.
 
 Pushes to `main` and release builds also test an unsigned installer on a fresh Windows runner. The [installation checks](docs/DEVELOPMENT.md#windows-installation-test) cover migration, update from `v0.10.0`, rollback and uninstall.
 

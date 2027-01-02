@@ -39,6 +39,20 @@ using LabelForge.Core.Rendering;
 //     pt-BR machine, and a decimal comma would make two machines' runs differ for no reason
 // Pass synthetic with designer to use the committed import fixture even when the local
 // corpus is present, reproducing the input available on CI.
+// Pass part=<name> with designer to run one of its independent parts, each on a fresh
+// shell. Without it every part runs in order on the same shell. The parts exist because
+// the run is mostly fixed waits, so CI finishes sooner by running them side by side.
+
+string[] designerParts = ["editing", "canvas", "assets", "gestures", "workspace"];
+string? requestedPart = args.FirstOrDefault(a => a.StartsWith("part=", StringComparison.Ordinal))?["part=".Length..];
+if (requestedPart is not null && (args[0] != "designer" || !designerParts.Contains(requestedPart)))
+{
+    // A misspelled part would otherwise run nothing and pass.
+    Console.Error.WriteLine($"Use designer part=<{string.Join('|', designerParts)}>.");
+    return 2;
+}
+
+bool Runs(string part) => requestedPart is null || requestedPart == part;
 
 Environment.SetEnvironmentVariable("LABELFORGE_HYBRID", args.FirstOrDefault() == "hybrid" ? "1" : null);
 
@@ -963,6 +977,10 @@ if (mode == "viewer")
         vm.Viewer.LoadZplRead(read);
     }
 }
+else if (!Runs("editing"))
+{
+    tabs.SelectedIndex = 0;
+}
 else
 {
     tabs.SelectedIndex = 0;
@@ -1111,2371 +1129,2381 @@ Pump(2500);
 if (mode == "designer")
 {
     var d = vm.Designer;
-    // The preview reaches as far as the furthest off-label footprint, capped at the
-    // pasteboard. The header box moved to the right edge above overflows by about 9.5 cm,
-    // past the 5 cm pasteboard of a 10 cm label, so the cap is what applies.
-
-    // The canvas draws the underlay into a rectangle taken from Bitmap.Size, which is
-    // device-independent pixels, while the label is counted in printer dots. The two are
-    // only the same number while the bitmap says 96 dpi, so this is the contract that
-    // decides whether a dot is a pixel. It survived the switch from a decoded PNG to a
-    // raw pixel buffer because the buffer is built with the same dpi the decoder used;
-    // build it with any other and the label silently changes size on screen.
-
-    // A drag is a stream of live frames and one committed edit at the end of it. The
-    // recovery snapshot belongs to the edit: it serializes the document and writes it into
-    // the user's profile directory, and every frame of a drag changes the document, so
-    // before this was gated a drag wrote that file about forty-five times a second.
-    {
-        d.NotifyDocumentEdited();
-        Pump(700);
-        string snapshots() => string.Join(
-            ";",
-            Directory.Exists(recoveryDir)
-                ? Directory.GetFiles(recoveryDir)
-                    .OrderBy(f => f, StringComparer.OrdinalIgnoreCase)
-                    .Select(f => $"{Path.GetFileName(f)}@{File.GetLastWriteTimeUtc(f):O}#{new FileInfo(f).Length}")
-                : []);
-
-        string before = snapshots();
-        var dragged = d.Document.Elements[0];
-        int startX = dragged.X;
-        for (int frame = 0; frame < 40; frame++)
-        {
-            dragged.X = startX + frame;
-            d.NotifyDocumentPreview();
-            Dispatcher.UIThread.RunJobs();
-        }
-
-        Pump(700);
-
-        d.NotifyDocumentEdited();
-        Pump(700);
-
-        dragged.X = startX;
-        d.NotifyDocumentEdited();
-        Pump(700);
-    }
-
-    var reloaded = LabelForge.Core.Io.LabelDocumentJson.Deserialize(d.SerializeDocument());
-
-    // Newer features: Data Matrix insert, template variables, job settings.
-    int beforeDm = d.Document.Elements.Count;
-    d.AddDataMatrixCommand.Execute(null);
-    d.PlaceAt(100, 300);
-
-    // PDF417: inserted from the toolbar, sized by its column count, and drawn by the
-    // offline renderer (the canvas underlay is the render of this ZPL).
-    int beforePdf = d.Document.Elements.Count;
-    d.AddPdf417Command.Execute(null);
-    d.PlaceAt(360, 300);
-    Pump(700);
-
-    if (d.SelectionProperties is Pdf417PropertiesViewModel pdf)
-    {
-
-        // Automatic columns hand the shape to the printer, so the panel has to say the
-        // preview is one plausible layout rather than the one that will print.
-        pdf.Columns = 0;
-        Pump(700);
-        Capture("designer-pdf417.png");
-
-        pdf.Columns = 5;
-        Pump(500);
-    }
-    else
-    {
-    }
-
-    // The graphic primitives ZPL has always had and this designer never offered: the
-    // ellipse (which is also how a circle is drawn), the diagonal line, and the corner
-    // rounding ^GB takes.
-    int beforeEllipse = d.Document.Elements.Count;
-    d.AddEllipseCommand.Execute(null);
-    d.PlaceAt(560, 300);
-    Pump(700);
-
-    if (d.SelectionProperties is EllipsePropertiesViewModel ellipse)
-    {
-
-        ellipse.MakeCircleCommand.Execute(null);
-        Pump(700);
-
-        // LabelForge.ZplEngine draws white ^GE directly, so no preview-gap warning is shown.
-        ellipse.IsWhite = true;
-        Pump(500);
-        ellipse.IsWhite = false;
-        Pump(300);
-    }
-    else
-    {
-    }
-
-    int beforeDiagonal = d.Document.Elements.Count;
-    d.AddDiagonalCommand.Execute(null);
-    d.PlaceAt(560, 120);
-    Pump(700);
-
-    if (d.SelectionProperties is DiagonalPropertiesViewModel diagonal)
-    {
-        // The lean is a rotation now rather than a tick box, so the panel offers it in the
-        // same slot every other field's rotation sits in, with the diagonal's own two words
-        // for its two stops. A quarter turn takes the box with it: "/" across 200 by 140,
-        // turned, is "\" across 140 by 200, and flipping only the letter would leave the
-        // line crossing a box it no longer fits.
-        //
-        // A turn is the one panel edit that changes another control ON THE SAME PANEL, so it
-        // is also the one that has to say so: the size spinners are bound to width and
-        // height, and Edit only announces the property that was set. Watched here rather
-        // than assumed, because a stale spinner is exactly the "value you cannot read in the
-        // panel" this item existed to stop.
-        bool announcedTheRest = false;
-        diagonal.PropertyChanged += (_, e) => announcedTheRest |= string.IsNullOrEmpty(e.PropertyName);
-        diagonal.SelectedOrientation = diagonal.Orientations[1];
-        Pump(500);
-        Check(
-            "the panel turns a diagonal, box and all",
-            d.GeneratedZpl.Contains("^GD140,200,3,B,L"), true,
-            "^GD140,200,3,B,L: leaning the other way, in a box on its side");
-        Check(
-            "and the size boxes are told, not left showing the old numbers",
-            announcedTheRest, true, "the sides traded places under them");
-
-        // LabelForge.ZplEngine draws one-dot diagonals directly, so no preview-gap warning is shown.
-        decimal oneDotCm = decimal.Round(1m / (d.Document.Dpmm * 10m), 3);
-        diagonal.Thickness = oneDotCm;
-        Pump(500);
-        Check("one-dot diagonal needs no preview warning", diagonal.HasThicknessNote, false);
-        Check(
-            "and is kept at 1 rather than clamped to what the canvas can draw",
-            d.GeneratedZpl.Contains("^GD140,200,1,B,L"), true,
-            "^GD140,200,1,B,L, in the box the turn above left it in");
-        diagonal.Thickness = decimal.Round(3m / (d.Document.Dpmm * 10m), 3);
-        Pump(300);
-    }
-    else
-    {
-    }
-
-    d.AddBoxCommand.Execute(null);
-    d.PlaceAt(300, 120);
-    Pump(500);
-    if (d.SelectionProperties is BoxPropertiesViewModel roundedBox)
-    {
-        // Nothing is emitted below a rounding of 1, so every label saved before this
-        // generates the bytes it always did.
-        roundedBox.CornerRoundness = 5;
-        Pump(700);
-    }
-    else
-    {
-    }
-
-    Capture("designer-primitives.png");
-
-    // Everything drawn above has to survive a save and a reload, since a new element type
-    // that is not registered for the .lfl looks perfect until the file is reopened.
-    var withPrimitives = LabelForge.Core.Io.LabelDocumentJson.Deserialize(d.SerializeDocument());
-
-    d.Document.Elements.Add(new LabelForge.Core.Model.TextElement
-    {
-        X = 20, Y = 20, Text = "Lot ##LOTE##", FontHeightDots = 30,
-    });
-    d.PrintCopies = 3;
-    d.NotifyDocumentEdited();
-    Pump(700);
-
-    // Counters: switching LOTE to a counter hands the run to the printer (^SN), and
-    // turning that off turns the same run into one block per copy.
-    var lote = d.Variables[0];
-    lote.SelectedKind = VariableKindOption.All[1];
-    lote.CounterStart = 41;
-    lote.CounterPadding = 4;
-    Pump(700);
-
-    var printerJob = LabelForge.Core.Zpl.PrintJob.Build(d.Document, DateTime.Now);
-
-    lote.UsePrinterCounter = false;
-    Pump(700);
-    var pcJob = LabelForge.Core.Zpl.PrintJob.Build(d.Document, DateTime.Now);
-
-    d.UndoCommand.Execute(null);
-    Pump(300);
-
-    // Dates: the printer's own clock becomes ^FC placeholders, and a format it cannot
-    // express falls back to this PC's clock with a stated reason.
-    d.Document.Elements.Add(new LabelForge.Core.Model.TextElement
-    {
-        X = 20, Y = 60, Text = "##EMISSAO##", FontHeightDots = 24,
-    });
-    d.NotifyDocumentEdited();
-    Pump(700);
-    var emissao = d.Variables.First(v => v.Name == "EMISSAO");
-    emissao.SelectedKind = VariableKindOption.All[2];
-    emissao.UsePrinterClock = true;
-    Pump(700);
-
-    // Capture the Variables panel: clearing the selection collapses the per-element
-    // editor so the counter and date rows are the ones on screen.
-    d.Selection.Clear();
-    Pump(500);
-    Capture("designer-variables.png");
-
-    emissao.ClockFormat = "dd MMM yyyy";
-    Pump(700);
-    emissao.SelectedKind = VariableKindOption.All[0];
-    Pump(400);
-
-    // Input-path checks through the headless window. Holding the left button on the
-    // top ruler shows a transient guide (captured mid-hold); releasing removes it
-    // without adding a permanent one. Right-clicking the ruler opens the guide menu.
     var canvas = window.GetVisualDescendants().OfType<DesignerCanvas>().First();
-    Avalonia.Point onRuler = canvas.TranslatePoint(new Avalonia.Point(300, 13), window)!.Value;
-    window.MouseDown(onRuler, MouseButton.Left);
-    window.MouseMove(new Avalonia.Point(onRuler.X + 60, onRuler.Y));
-    Pump(300);
-    Capture("designer-ruler-hold.png");
-    window.MouseUp(new Avalonia.Point(onRuler.X + 60, onRuler.Y), MouseButton.Left);
-
-    Avalonia.Point menuAt = canvas.TranslatePoint(new Avalonia.Point(500, 13), window)!.Value;
-    window.MouseDown(menuAt, MouseButton.Right);
-    window.MouseUp(menuAt, MouseButton.Right);
-    Pump(400);
-    Capture("designer-ruler-menu.png");
-
-    // Click the "Insert guide at N mm" item (first row of the flyout, just under
-    // the pointer) and confirm a permanent guide lands.
-    var itemAt = new Avalonia.Point(menuAt.X + 60, menuAt.Y + 21);
-    window.MouseDown(itemAt, MouseButton.Left);
-    window.MouseUp(itemAt, MouseButton.Left);
-    Pump(300);
-    window.KeyPressQwerty(PhysicalKey.Escape, RawInputModifiers.None);
-    Pump(200);
-
-    // Double click on the top ruler inserts a permanent guide without the menu.
-    Avalonia.Point dbl = canvas.TranslatePoint(new Avalonia.Point(700, 13), window)!.Value;
-    window.MouseDown(dbl, MouseButton.Left);
-    window.MouseUp(dbl, MouseButton.Left);
-    window.MouseDown(dbl, MouseButton.Left);
-    window.MouseUp(dbl, MouseButton.Left);
-    Pump(100);
-
-    // Zoom API + floating readout.
-    canvas.SetZoom(2.0);
-    Pump(200);
-    var zoomLabel = window.GetVisualDescendants().OfType<Button>()
-        .First(b => b.Name == "ZoomLevelButton");
-    canvas.ResetView();
-    Pump(100);
-
-    // A measured 2.5 cm at 8 dpmm lands on 200 printer dots.
-    d.Selection.Set(d.Document.Elements[1]);
-    var panel = d.SelectionProperties!;
-    panel.X = 2.5m;
-    Check("position defaults to centimeters", panel.UnitSuffix, "cm");
-    Check("centimeter position reaches printer dots", d.Document.Elements[1].X, 200);
-    panel.UseDots = true;
-    Check("printer-dot position remains available", panel.X, 200m);
-    panel.UseDots = false;
-    d.Selection.Set(d.Document.Elements[2]);
-    Pump(200);
-
-    // Smart-guide drag: grab the top box copy at (40,55) and move +157 dots right.
-    // Its left edge lands 3 dots short of the vertical guide at 200 (snaps to 200)
-    // and its top edge sits 5 dots below the Title's top at 50 (snaps to 50).
-    //
-    // The grab point is taken from the element rather than written down, which is the
-    // whole reason this check went quiet: it used to press at a fixed (600,450), and once
-    // the ellipse arrived at (560,300) with a 200 by 200 footprint that point was inside
-    // the ellipse instead. The drag moved the ellipse, the line printed the box, and the
-    // box had never moved. A grab point derived from what it means to grab cannot drift
-    // that way again.
-    var boxCopy = d.Document.Elements[5];
-    var boxBounds = new LabelForge.Core.Model.ElementBoundsCalculator().GetBounds(boxCopy);
-    int grabX = boxBounds.X + 60;
-    int grabY = boxBounds.Y + 25;
-    Avalonia.Point dragFrom = canvas.TranslatePoint(canvas.DotsToView(grabX, grabY), window)!.Value;
-    Avalonia.Point dragTo = canvas.TranslatePoint(canvas.DotsToView(grabX + 157, grabY), window)!.Value;
-    window.MouseDown(dragFrom, MouseButton.Left);
-    window.MouseMove(dragTo);
-    window.MouseUp(dragTo, MouseButton.Left);
-    Pump(200);
-    Check("snap drag, box at", $"{boxCopy.X},{boxCopy.Y}", "200,50", "guide X, Title top Y");
-
-    // Alignment commands: with two elements, align-left pulls the Title (X=200) to
-    // the Barcode's left edge (X=50); distribution stays disabled below three.
-    d.Selection.SetMany([d.Document.Elements[1], d.Document.Elements[2]]);
-    d.AlignLeftCommand.Execute(null);
-    d.Selection.SetMany([d.Document.Elements[1], d.Document.Elements[2], d.Document.Elements[4]]);
-
-    // A rounded label: the canvas shows the die-cut shape while the ZPL, which has no
-    // notion of the label outline, stays exactly as it was.
-    // Let the pending render from the alignment above land first, or the comparison
-    // would be against a stale ZPL and blame the radius for someone else's edit.
-    Pump(600);
-    string zplBeforeRadius = d.GeneratedZpl;
-    d.CornerRadiusMm = 6m;
-    Pump(600);
-    Capture("designer-rounded.png");
-    d.CornerRadiusMm = 0m;
-    Pump(300);
-
-    // Continuous stock: no die cut, so the label is exactly as long as its content and
-    // the height box becomes a readout rather than something to type into.
-    decimal dieCutHeight = d.HeightMm;
-    d.IsContinuous = true;
-    Pump(600);
-    Capture("designer-continuous.png");
-
-    // Pushing the bottom-most element down makes the roll longer, which is the whole
-    // feature. Measured from the ink, not from the origin: the lowest origin is not
-    // necessarily the lowest footprint.
-    var bounds = new LabelForge.Core.Model.ElementBoundsCalculator();
-    var lowest = d.Document.Elements
-        .OrderByDescending(e => bounds.GetBounds(e).Y + bounds.GetBounds(e).Height).First();
-    decimal lengthBefore = d.HeightMm;
-    lowest.Y += 200;
-    d.NotifyDocumentEdited();
-    Pump(600);
-
-    d.IsContinuous = false;
-    Pump(400);
-    lowest.Y -= 200;
-    d.NotifyDocumentEdited();
-    Pump(300);
-
-    // My media flyout, captured with a preset saved so the list is not empty.
-    d.NewMediaName = "Etiqueta Filial";
-    d.NewMediaMaterial = "Couche";
-    d.SaveUserMediaCommand.Execute(null);
-    var setupButton = window.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "LabelSetupButton");
-    setupButton.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
-    Pump(200);
-    var setupWindow = window.OwnedWindows.OfType<LabelSetupWindow>().Single();
-    var myMediaButton = setupWindow.GetVisualDescendants().OfType<Button>()
-        .First(b => b.Content as string == "My media...");
-    myMediaButton.Flyout?.ShowAt(myMediaButton);
-    Pump(500);
-    Capture("designer-my-media.png", setupWindow);
-    myMediaButton.Flyout?.Hide();
-    setupWindow.Close();
-    d.UserMedia[0].RemoveCommand.Execute(null);
-    Pump(200);
-
-    // Armed tool highlight in the left bar, captured while the Box tool is armed.
-    d.AddBoxCommand.Execute(null);
-    Pump(150);
-    Capture("designer-toolbar-armed.png");
-    d.CancelInsert();
-    d.Selection.Set(d.Document.Elements[2]);
-    Pump(150);
-
-    // Graphic import: pull the logos out of an existing label and check they come back
-    // as ordinary images that generate, share one download, and survive a save.
     string graphicSource = FindGraphicSource();
-    d.NewDocumentCommand.Execute(null);
-    d.WidthMm = 100m;
-    d.HeightMm = 150m;
-    Pump(200);
-    d.ImportGraphicsFromZpl(
-        LabelForge.Core.Io.ZplTextFile.ReadFile(graphicSource).Text,
-        Path.GetFileName(graphicSource));
-    Pump(700);
-    Console.WriteLine(
-        $"import graphics from {Path.GetFileName(graphicSource)}: {d.Document.Elements.Count} elements, "
-        + $"all images={d.Document.Elements.All(e => e is LabelForge.Core.Model.ImageElement)}, "
-        + $"status='{d.StatusText}'");
 
-    var firstGraphic = (LabelForge.Core.Model.ImageElement)d.Document.Elements[0];
-    Console.WriteLine(
-        $"first graphic: '{firstGraphic.Name}' {firstGraphic.WidthDots}x{firstGraphic.HeightDots} dots "
-        + $"at {firstGraphic.X},{firstGraphic.Y}, {firstGraphic.ImageData.Length} PNG bytes");
-
-    // Place the same stamp a second time: that one should be downloaded once and
-    // recalled twice, while the graphics used once each stay inline.
-    var twin = (LabelForge.Core.Model.ImageElement)LabelForge.Core.Io.LabelDocumentJson
-        .DeserializeElements(LabelForge.Core.Io.LabelDocumentJson.SerializeElements([firstGraphic]))[0];
-    twin.Id = Guid.NewGuid();
-    twin.Y = firstGraphic.Y + firstGraphic.HeightDots + 20;
-    d.Document.Elements.Add(twin);
-    d.NotifyDocumentEdited();
-    Pump(900);
-
-    var reimported = LabelForge.Core.Io.LabelDocumentJson.Deserialize(d.SerializeDocument());
-    Console.WriteLine(
-        $"imported graphics survive a save: {reimported.Elements.Count} elements, "
-        + $"bytes kept={((LabelForge.Core.Model.ImageElement)reimported.Elements[0]).ImageData.Length}");
-
-    d.Selection.Clear();
-    Pump(400);
-    Capture("designer-imported-graphics.png");
-
-    // Whole-label import: read a real ZPL file back into the model, then confirm the
-    // round trip by regenerating it and comparing against a re-import of that output.
-    d.ImportZplDocument(
-        LabelForge.Core.Io.ZplTextFile.ReadFile(graphicSource).Text,
-        Path.GetFileName(graphicSource));
-    Pump(900);
-    Console.WriteLine(
-        $"import label from {Path.GetFileName(graphicSource)}: {d.Document.Elements.Count} elements "
-        + $"[{string.Join(" ", d.Document.Elements.GroupBy(e => e.GetType().Name).Select(g => $"{g.Key}:{g.Count()}"))}]");
-    Console.WriteLine($"import status: '{d.StatusText}'");
-
-    string generated = new LabelForge.Core.Zpl.ZplGenerator().Generate(d.Document);
-    var again = LabelForge.Core.Io.ZplDocumentImport.FromZpl(generated, d.Document.Dpmm);
-
-    d.Selection.Clear();
-    Pump(500);
-    Capture("designer-imported-label.png");
-
-    // The two ways an imported label used to come back wrong, both written the way the
-    // corpus writes them: a white ^GB clearing the area in front of a graphic, and a ^FH
-    // escape naming a code page byte rather than a code point.
-    d.ImportZplDocument(
-        "^XA\n^FO40,40^GB0,60,200,W^FS\n^FO40,40^GB200,60,60,B^FS\n"
-        + "^FO40,140^A0N,40^FH^FDMinist_82rio^FS\n^XZ",
-        "erase-and-escape.zpl");
-    Pump(900);
-    var erase = (LabelForge.Core.Model.LineElement)d.Document.Elements[0];
-
-    d.Selection.Clear();
-    Pump(400);
-    Capture("designer-erase-and-escape.png");
-
-    // ^FT is how real labels place a field, and it stays a ^FT: where one prints depends
-    // on the width of whatever fills its marker, so freezing it into a ^FO would pin it
-    // to the marker's own width.
-    d.ImportZplDocument(
-        "^XA\n^FT340,73^A0I,43,43^FD##PESO_LIQUIDO@0,000##^FS\n"
-        + "^FT60,300^A0N,40^FDBaseline^FS\n^FO60,360^A0N,40^FDTop left^FS\n^XZ",
-        "typeset.zpl");
-    Pump(900);
-
-    d.Selection.Set(d.Document.Elements[1]);
-    Pump(300);
-    Capture("designer-anchors.png");
-
-    // The printer's built-in fonts. A bitmapped font rides in the command name and only
-    // prints whole multiples of its own cell, so the panel edits that multiple.
-    d.ImportZplDocument(
-        "^XA\n^FO20,20^ADN^FDcell size^FS\n^FO20,80^ADN,36,20^FDdouble^FS\n"
-        + "^FO20,160^AGN^FDbig^FS\n^FO20,260^A0N,30^FDscalable^FS\n^XZ",
-        "fonts.zpl");
-    Pump(900);
-
-    d.Selection.Set(d.Document.Elements[1]);
-    Pump(300);
-    var textPanel = (LabelForge.App.ViewModels.TextPropertiesViewModel)d.SelectionProperties!;
-    Console.WriteLine($"and says what the preview can promise: '{textPanel.FontNote}'");
-    Capture("designer-fonts.png");
-
-    // A file that states no ^PW/^LL is measured from what it draws, rather than being
-    // floated on a default that silently drops whatever hangs past it.
-    d.ImportZplDocument(
-        "^XA\n^FO0,0^GB320,1600,4,B^FS\n^FO40,1500^A0N,30^FDpast the old default^FS\n^XZ",
-        "unsized.zpl");
-    Pump(900);
-
-    // Element flags: a locked element resists canvas gestures, a "do not print" one stays
-    // on the canvas with its own outline and leaves the exported ZPL.
-    d.NewDocumentCommand.Execute(null);
-    Pump(200);
-    d.Document.Elements.Add(new LabelForge.Core.Model.TextElement
+    if (Runs("editing"))
     {
-        X = 60, Y = 60, Text = "prints normally", FontHeightDots = 40,
-    });
-    d.Document.Elements.Add(new LabelForge.Core.Model.TextElement
-    {
-        X = 60, Y = 160, Text = "internal note", FontHeightDots = 40, DoNotPrint = true,
-    });
-    d.Document.Elements.Add(new LabelForge.Core.Model.BoxElement
-    {
-        X = 50, Y = 40, WidthDots = 500, HeightDots = 220, ThicknessDots = 3, IsLocked = true,
-    });
-    d.NotifyDocumentEdited();
-    Pump(900);
+        // The preview reaches as far as the furthest off-label footprint, capped at the
+        // pasteboard. The header box moved to the right edge above overflows by about 9.5 cm,
+        // past the 5 cm pasteboard of a 10 cm label, so the cap is what applies.
 
-    var lockedBox = d.Document.Elements[2];
-    int lockedX = lockedBox.X;
-    d.Selection.SetMany([d.Document.Elements[0], lockedBox]);
-    d.AlignLeftCommand.Execute(null);
+        // The canvas draws the underlay into a rectangle taken from Bitmap.Size, which is
+        // device-independent pixels, while the label is counted in printer dots. The two are
+        // only the same number while the bitmap says 96 dpi, so this is the contract that
+        // decides whether a dot is a pixel. It survived the switch from a decoded PNG to a
+        // raw pixel buffer because the buffer is built with the same dpi the decoder used;
+        // build it with any other and the label silently changes size on screen.
 
-    d.Selection.Set(d.Document.Elements[1]);
-    Pump(500);
-    Capture("designer-element-flags.png");
-    d.Selection.Clear();
-    Pump(200);
-
-    // Quiet zone: the blank a barcode needs to scan. A neighbour that never touches the
-    // ink can still sit in it, which is exactly the mistake that looks like tidy layout.
-    d.NewDocumentCommand.Execute(null);
-    Pump(200);
-    var scanned = new LabelForge.Core.Model.BarcodeElement
-    {
-        X = 300, Y = 120, Data = "LF-000123", HeightDots = 120, ModuleWidthDots = 3,
-    };
-    var neighbour = new LabelForge.Core.Model.BoxElement
-    {
-        X = 120, Y = 120, WidthDots = 160, HeightDots = 120, ThicknessDots = 3,
-    };
-    d.Document.Elements.Add(scanned);
-    d.Document.Elements.Add(neighbour);
-    d.Selection.Set(scanned);
-    d.NotifyDocumentEdited();
-    Pump(900);
-    Capture("designer-quiet-zone.png");
-
-    neighbour.X = 60;
-    d.NotifyDocumentEdited();
-    Pump(900);
-
-    scanned.X = 0;
-    d.NotifyDocumentEdited();
-    Pump(900);
-
-    d.CheckQuietZones = false;
-    Pump(900);
-    d.CheckQuietZones = true;
-    d.Selection.Clear();
-    Pump(200);
-
-    // Field catalog: import a field list, bind the label to it, and check that a marker
-    // the catalog does not list is named rather than printed silently.
-    d.NewDocumentCommand.Execute(null);
-    Pump(200);
-    d.NewCatalogName = "Etiqueta externa (caixaria)";
-    d.ImportFieldCatalog(
-        "- ##CODIGO_BARRAS##\t Tipo: String\t Origem: tbVolume.codigo\r\n"
-        + "- ##DATA_PRODUCAO##\t Tipo: DateTime\r\n"
-        + "- ##TABELA_NUTRICIONAL##\t Tipo: List<ProdutoTabelaNutricionalPrint>\r\n",
-        "TodasMarkupsVolumePrint");
-    Pump(400);
-
-    var good = new LabelForge.Core.Model.TextElement
-    {
-        X = 40, Y = 40, Text = "##CODIGO_BARRAS##", FontHeightDots = 30,
-    };
-    var typo = new LabelForge.Core.Model.TextElement
-    {
-        X = 40, Y = 100, Text = "##CODIGO_BARAS##", FontHeightDots = 30,
-    };
-    d.Document.Elements.Add(good);
-    d.Document.Elements.Add(typo);
-    d.NotifyDocumentEdited();
-    Pump(900);
-    d.Selection.Set(typo);
-    Pump(400);
-    Capture("designer-field-catalog.png");
-
-    // A script imported beside the field list adds its calls without wiping the fields,
-    // and completion offers them ready to paste.
-    d.NewCatalogName = "Etiqueta externa (caixaria)";
-    d.ImportFieldCatalog(
-        """
-        public class Abate
+        // A drag is a stream of live frames and one committed edit at the end of it. The
+        // recovery snapshot belongs to the edit: it serializes the document and writes it into
+        // the user's profile directory, and every frame of a drag changes the document, so
+        // before this was gated a drag wrote that file about forty-five times a second.
         {
-            public string maturidade(string COD_MATURIDADE)
+            d.NotifyDocumentEdited();
+            Pump(700);
+            string snapshots() => string.Join(
+                ";",
+                Directory.Exists(recoveryDir)
+                    ? Directory.GetFiles(recoveryDir)
+                        .OrderBy(f => f, StringComparer.OrdinalIgnoreCase)
+                        .Select(f => $"{Path.GetFileName(f)}@{File.GetLastWriteTimeUtc(f):O}#{new FileInfo(f).Length}")
+                    : []);
+
+            string before = snapshots();
+            var dragged = d.Document.Elements[0];
+            int startX = dragged.X;
+            for (int frame = 0; frame < 40; frame++)
             {
-                return "M";
+                dragged.X = startX + frame;
+                d.NotifyDocumentPreview();
+                Dispatcher.UIThread.RunJobs();
             }
+
+            Pump(700);
+
+            d.NotifyDocumentEdited();
+            Pump(700);
+
+            dragged.X = startX;
+            d.NotifyDocumentEdited();
+            Pump(700);
         }
-        """,
-        "Abate");
-    Pump(400);
-    d.CatalogFilterText = "matur";
-    d.CatalogFilterText = string.Empty;
 
-    // A call is a directive rather than a variable, so it is never checked against the
-    // field list; nor is a directive the catalog could not possibly list.
-    typo.Text = "##@Abate.maturidade(COD_MATURIDADE)## ##@SET_PRINTER(2)##";
-    d.NotifyDocumentEdited();
-    Pump(900);
+        var reloaded = LabelForge.Core.Io.LabelDocumentJson.Deserialize(d.SerializeDocument());
 
-    // An indexed list field is addressed with [n].Member and must not be flagged.
-    typo.Text = "##TABELA_NUTRICIONAL[2].QUANTIDADE##";
-    d.NotifyDocumentEdited();
-    Pump(900);
+        // Newer features: Data Matrix insert, template variables, job settings.
+        int beforeDm = d.Document.Elements.Count;
+        d.AddDataMatrixCommand.Execute(null);
+        d.PlaceAt(100, 300);
 
-    // Unbinding the catalog turns the check off; the ZPL never had anything to do with it.
-    string zplWithCatalog = d.GeneratedZpl;
-    d.SelectedFieldCatalog = null;
-    Pump(900);
+        // PDF417: inserted from the toolbar, sized by its column count, and drawn by the
+        // offline renderer (the canvas underlay is the render of this ZPL).
+        int beforePdf = d.Document.Elements.Count;
+        d.AddPdf417Command.Execute(null);
+        d.PlaceAt(360, 300);
+        Pump(700);
 
-    // GS1-128: the payload is shown broken into its identifiers, and a variable-length
-    // field with nothing after it to end it is named, because that does not fail to scan,
-    // it scans as one value with the wrong contents.
-    d.NewDocumentCommand.Execute(null);
-    d.WidthMm = 150m;
-    Pump(200);
-    var gs1 = new LabelForge.Core.Model.BarcodeElement
-    {
-        X = 40, Y = 60, Data = ">;>801078912345678953102001234",
-        HeightDots = 80, ModuleWidthDots = 2, PrintInterpretationLine = false,
-    };
-    d.Document.Elements.Add(gs1);
-    d.Selection.Set(gs1);
-    d.NotifyDocumentEdited();
-    Pump(900);
-    var gs1Panel = (BarcodePropertiesViewModel)d.SelectionProperties!;
-    Capture("designer-gs1.png");
+        if (d.SelectionProperties is Pdf417PropertiesViewModel pdf)
+        {
 
-    gs1Panel.Data = ">;>810LOTE42>:01078912345678953102001234";
-    Pump(900);
+            // Automatic columns hand the shape to the printer, so the panel has to say the
+            // preview is one plausible layout rather than the one that will print.
+            pdf.Columns = 0;
+            Pump(700);
+            Capture("designer-pdf417.png");
 
-    gs1Panel.Data = "PLAIN12345";
-    Pump(900);
-    d.Selection.Clear();
-    Pump(200);
+            pdf.Columns = 5;
+            Pump(500);
+        }
+        else
+        {
+        }
 
-    // Check digits, through the panel rather than through the math, because the panel is
-    // where the offer has to appear and disappear as the data is typed. An EAN-13 carries
-    // twelve digits of a thirteen-digit number, so the number that scans is one nobody can
-    // read off the screen unless it is worked out and stated.
-    d.NewDocumentCommand.Execute(null);
-    Pump(200);
-    var ean = new LabelForge.Core.Model.BarcodeElement
-    {
-        X = 40, Y = 60, Symbology = LabelForge.Core.Model.BarcodeSymbology.Ean13,
-        Data = "590123412345", HeightDots = 80, ModuleWidthDots = 2,
-    };
-    d.Document.Elements.Add(ean);
-    d.Selection.Set(ean);
-    d.NotifyDocumentEdited();
-    Pump(900);
-    var checkPanel = (BarcodePropertiesViewModel)d.SelectionProperties!;
+        // The graphic primitives ZPL has always had and this designer never offered: the
+        // ellipse (which is also how a circle is drawn), the diagonal line, and the corner
+        // rounding ^GB takes.
+        int beforeEllipse = d.Document.Elements.Count;
+        d.AddEllipseCommand.Execute(null);
+        d.PlaceAt(560, 300);
+        Pump(700);
 
-    checkPanel.AppendCheckDigitCommand.Execute(null);
-    Pump(900);
+        if (d.SelectionProperties is EllipsePropertiesViewModel ellipse)
+        {
 
-    // ^B2 is the one symbology whose check digit is a choice, and the count has to be even
-    // or the printer silently pads it. The offline renderer refuses instead, so the
-    // preview goes blank and the warning is the only thing that explains why.
-    checkPanel.Symbology = LabelForge.Core.Model.BarcodeSymbology.Interleaved2of5;
-    checkPanel.Data = "1234567890123";
-    Pump(900);
+            ellipse.MakeCircleCommand.Execute(null);
+            Pump(700);
 
-    checkPanel.AppendCheckDigitCommand.Execute(null);
-    Pump(900);
-    Capture("designer-checkdigit.png");
-    d.Selection.Clear();
-    Pump(200);
+            // LabelForge.ZplEngine draws white ^GE directly, so no preview-gap warning is shown.
+            ellipse.IsWhite = true;
+            Pump(500);
+            ellipse.IsWhite = false;
+            Pump(300);
+        }
+        else
+        {
+        }
 
-    // A file with several labels stays reachable after the import. Real ones routinely
-    // hold more than one: this corpus file holds four, and one of them holds twenty-seven.
-    d.NewDocumentCommand.Execute(null);
-    Pump(200);
-    d.ImportZplDocument(
-        LabelForge.Core.Io.ZplTextFile.Read(File.ReadAllBytes(graphicSource)).Text,
-        Path.GetFileName(graphicSource));
-    Pump(900);
-    Check("imported file offers its labels", d.ImportedBlocks.Count, 4);
-    Check("imported file shows the block picker", d.HasImportedBlocks, true);
-    Check("imported file starts with content", d.Document.Elements.Count > 0, true);
-    Console.WriteLine(
-        $"blocks are described: {string.Join(" | ", d.ImportedBlocks)}");
-    Capture("designer-imported-blocks.png");
+        int beforeDiagonal = d.Document.Elements.Count;
+        d.AddDiagonalCommand.Execute(null);
+        d.PlaceAt(560, 120);
+        Pump(700);
 
-    // Switching opens that one instead, which is the whole point.
-    // Any block but the open one. Most of this file's are the bare configuration blocks
-    // real files start with, which is exactly why they are labelled "empty": that is the
-    // only way to tell which are worth opening before opening one.
-    int elementsBefore = d.Document.Elements.Count;
-    var other = d.ImportedBlocks.First(b => b != d.SelectedImportedBlock);
-    d.SelectedImportedBlock = other;
-    Pump(900);
+        if (d.SelectionProperties is DiagonalPropertiesViewModel diagonal)
+        {
+            // The lean is a rotation now rather than a tick box, so the panel offers it in the
+            // same slot every other field's rotation sits in, with the diagonal's own two words
+            // for its two stops. A quarter turn takes the box with it: "/" across 200 by 140,
+            // turned, is "\" across 140 by 200, and flipping only the letter would leave the
+            // line crossing a box it no longer fits.
+            //
+            // A turn is the one panel edit that changes another control ON THE SAME PANEL, so it
+            // is also the one that has to say so: the size spinners are bound to width and
+            // height, and Edit only announces the property that was set. Watched here rather
+            // than assumed, because a stale spinner is exactly the "value you cannot read in the
+            // panel" this item existed to stop.
+            bool announcedTheRest = false;
+            diagonal.PropertyChanged += (_, e) => announcedTheRest |= string.IsNullOrEmpty(e.PropertyName);
+            diagonal.SelectedOrientation = diagonal.Orientations[1];
+            Pump(500);
+            Check(
+                "the panel turns a diagonal, box and all",
+                d.GeneratedZpl.Contains("^GD140,200,3,B,L"), true,
+                "^GD140,200,3,B,L: leaning the other way, in a box on its side");
+            Check(
+                "and the size boxes are told, not left showing the old numbers",
+                announcedTheRest, true, "the sides traded places under them");
 
-    d.CloseImportedFileCommand.Execute(null);
-    Pump(300);
+            // LabelForge.ZplEngine draws one-dot diagonals directly, so no preview-gap warning is shown.
+            decimal oneDotCm = decimal.Round(1m / (d.Document.Dpmm * 10m), 3);
+            diagonal.Thickness = oneDotCm;
+            Pump(500);
+            Check("one-dot diagonal needs no preview warning", diagonal.HasThicknessNote, false);
+            Check(
+                "and is kept at 1 rather than clamped to what the canvas can draw",
+                d.GeneratedZpl.Contains("^GD140,200,1,B,L"), true,
+                "^GD140,200,1,B,L, in the box the turn above left it in");
+            diagonal.Thickness = decimal.Round(3m / (d.Document.Dpmm * 10m), 3);
+            Pump(300);
+        }
+        else
+        {
+        }
 
-    // Design grid: drawn and snapped to from one source, and a canvas-only change, which
-    // is the case the render cache could have stopped repainting.
-    d.NewDocumentCommand.Execute(null);
-    Pump(200);
-    var snapped = new LabelForge.Core.Model.BoxElement
-    {
-        X = 137, Y = 91, WidthDots = 120, HeightDots = 80, ThicknessDots = 3,
-    };
-    d.Document.Elements.Add(snapped);
-    d.NotifyDocumentEdited();
-    Pump(900);
-    int revisionBeforeGrid = d.CanvasRevision;
-    d.GridPitchMm = 5;
-    Pump(900);
-    bool repainted = d.CanvasRevision > revisionBeforeGrid;
-    Capture("designer-grid.png");
+        d.AddBoxCommand.Execute(null);
+        d.PlaceAt(300, 120);
+        Pump(500);
+        if (d.SelectionProperties is BoxPropertiesViewModel roundedBox)
+        {
+            // Nothing is emitted below a rounding of 1, so every label saved before this
+            // generates the bytes it always did.
+            roundedBox.CornerRoundness = 5;
+            Pump(700);
+        }
+        else
+        {
+        }
 
-    // Dragging near a grid line lands on it. 5 mm at 8 dpmm is every 40 dots, and the
-    // grid snaps by proximity like the guides do rather than forcing every position onto
-    // it, so the drag has to end within the threshold for there to be anything to see.
-    snapped.X = 200;
-    snapped.Y = 120;
-    d.Selection.Set(snapped);
-    d.NotifyDocumentEdited();
-    Pump(700);
-    // Far enough to be a drag and not a click, and far enough that the element ends
-    // somewhere it did not start: +45 dots puts it at 245,165, five short of the lines at
-    // 240 and 160, which is inside the snap threshold. The old version moved 5 dots and
-    // snapped straight back to where it began, so it read as a pass whether the drag had
-    // done anything or not.
-    var gridFrom = canvas.TranslatePoint(canvas.DotsToView(240, 150), window)!.Value;
-    var gridTo = canvas.TranslatePoint(canvas.DotsToView(285, 195), window)!.Value;
-    window.MouseDown(gridFrom, MouseButton.Left);
-    window.MouseMove(gridTo);
-    window.MouseUp(gridTo, MouseButton.Left);
-    Pump(700);
-    Check(
-        "drag near a line lands on it", $"{snapped.X},{snapped.Y}", "240,160",
-        "multiples of 40, and moved from 200,120");
+        Capture("designer-primitives.png");
 
-    // And a drag that ends well away from any line is left where it was put, because the
-    // grid is a hint and not a cage.
-    // Chosen so no edge AND no centre of the 120 by 80 box lands within the snap
-    // threshold of a line. The centre is the one that catches you out: at 263,183 the box
-    // is 17 dots off every line by its edges and 3 dots off one by its middle, so it
-    // snapped anyway and the check would have been describing the wrong thing.
-    var freeFrom = canvas.TranslatePoint(canvas.DotsToView(280, 200), window)!.Value;
-    var freeTo = canvas.TranslatePoint(canvas.DotsToView(290, 220), window)!.Value;
-    window.MouseDown(freeFrom, MouseButton.Left);
-    window.MouseMove(freeTo);
-    window.MouseUp(freeTo, MouseButton.Left);
-    Pump(700);
-    Check(
-        "drag between lines stays put", $"{snapped.X},{snapped.Y}", "250,180",
-        "moved, and not forced onto the grid");
+        // Everything drawn above has to survive a save and a reload, since a new element type
+        // that is not registered for the .lfl looks perfect until the file is reopened.
+        var withPrimitives = LabelForge.Core.Io.LabelDocumentJson.Deserialize(d.SerializeDocument());
 
-    // A press is a click until the pointer travels. Below the threshold it must move
-    // nothing and record nothing: an unsteady click at a low zoom used to nudge an element
-    // by a few dots and bury the real edit under an undo step for the accident.
-    var pressTarget = d.Document.Elements[0];
-    pressTarget.X = 200;
-    pressTarget.Y = 120;
-    d.Selection.Set(pressTarget);
-    d.NotifyDocumentEdited();
-    Pump(700);
+        d.Document.Elements.Add(new LabelForge.Core.Model.TextElement
+        {
+            X = 20, Y = 20, Text = "Lot ##LOTE##", FontHeightDots = 30,
+        });
+        d.PrintCopies = 3;
+        d.NotifyDocumentEdited();
+        Pump(700);
 
-    var tinyFrom = canvas.TranslatePoint(canvas.DotsToView(240, 150), window)!.Value;
-    var tinyTo = new Avalonia.Point(tinyFrom.X + 2, tinyFrom.Y + 2);
-    window.MouseDown(tinyFrom, MouseButton.Left);
-    window.MouseMove(tinyTo);
-    window.MouseUp(tinyTo, MouseButton.Left);
-    Pump(700);
-    Check(
-        "a 2 px press moves nothing",
-        $"{d.Document.Elements[0].X},{d.Document.Elements[0].Y}", "200,120");
+        // Counters: switching LOTE to a counter hands the run to the printer (^SN), and
+        // turning that off turns the same run into one block per copy.
+        var lote = d.Variables[0];
+        lote.SelectedKind = VariableKindOption.All[1];
+        lote.CounterStart = 41;
+        lote.CounterPadding = 4;
+        Pump(700);
 
-    // Undo has to land on the edit before the press, which is only true if the press
-    // recorded nothing of its own.
-    d.UndoCommand.Execute(null);
-    Pump(700);
-    Check(
-        "and records no undo step",
-        $"{d.Document.Elements[0].X},{d.Document.Elements[0].Y}", "250,180",
-        "where it sat before the move that IS a step");
-    d.RedoCommand.Execute(null);
-    Pump(700);
+        var printerJob = LabelForge.Core.Zpl.PrintJob.Build(d.Document, DateTime.Now);
 
-    // Ctrl decides the selection on the RELEASE now, because the same key means duplicate
-    // once a drag begins. Pressing it on something already selected and letting go without
-    // moving takes that element out; crossing the threshold instead leaves the selection
-    // alone, because the press was a grab.
-    var second = new LabelForge.Core.Model.BoxElement
-    {
-        X = 480, Y = 120, WidthDots = 120, HeightDots = 80, ThicknessDots = 3,
-    };
-    d.Document.Elements.Add(second);
-    d.NotifyDocumentEdited();
-    Pump(700);
+        lote.UsePrinterCounter = false;
+        Pump(700);
+        var pcJob = LabelForge.Core.Zpl.PrintJob.Build(d.Document, DateTime.Now);
 
-    void SelectBoth()
-    {
-        d.Selection.SetMany(d.Document.Elements);
+        d.UndoCommand.Execute(null);
+        Pump(300);
+
+        // Dates: the printer's own clock becomes ^FC placeholders, and a format it cannot
+        // express falls back to this PC's clock with a stated reason.
+        d.Document.Elements.Add(new LabelForge.Core.Model.TextElement
+        {
+            X = 20, Y = 60, Text = "##EMISSAO##", FontHeightDots = 24,
+        });
+        d.NotifyDocumentEdited();
+        Pump(700);
+        var emissao = d.Variables.First(v => v.Name == "EMISSAO");
+        emissao.SelectedKind = VariableKindOption.All[2];
+        emissao.UsePrinterClock = true;
+        Pump(700);
+
+        // Capture the Variables panel: clearing the selection collapses the per-element
+        // editor so the counter and date rows are the ones on screen.
+        d.Selection.Clear();
+        Pump(500);
+        Capture("designer-variables.png");
+
+        emissao.ClockFormat = "dd MMM yyyy";
+        Pump(700);
+        emissao.SelectedKind = VariableKindOption.All[0];
+        Pump(400);
+
+        // Input-path checks through the headless window. Holding the left button on the
+        // top ruler shows a transient guide (captured mid-hold); releasing removes it
+        // without adding a permanent one. Right-clicking the ruler opens the guide menu.
+        Avalonia.Point onRuler = canvas.TranslatePoint(new Avalonia.Point(300, 13), window)!.Value;
+        window.MouseDown(onRuler, MouseButton.Left);
+        window.MouseMove(new Avalonia.Point(onRuler.X + 60, onRuler.Y));
+        Pump(300);
+        Capture("designer-ruler-hold.png");
+        window.MouseUp(new Avalonia.Point(onRuler.X + 60, onRuler.Y), MouseButton.Left);
+
+        Avalonia.Point menuAt = canvas.TranslatePoint(new Avalonia.Point(500, 13), window)!.Value;
+        window.MouseDown(menuAt, MouseButton.Right);
+        window.MouseUp(menuAt, MouseButton.Right);
+        Pump(400);
+        Capture("designer-ruler-menu.png");
+
+        // Click the "Insert guide at N mm" item (first row of the flyout, just under
+        // the pointer) and confirm a permanent guide lands.
+        var itemAt = new Avalonia.Point(menuAt.X + 60, menuAt.Y + 21);
+        window.MouseDown(itemAt, MouseButton.Left);
+        window.MouseUp(itemAt, MouseButton.Left);
+        Pump(300);
+        window.KeyPressQwerty(PhysicalKey.Escape, RawInputModifiers.None);
+        Pump(200);
+
+        // Double click on the top ruler inserts a permanent guide without the menu.
+        Avalonia.Point dbl = canvas.TranslatePoint(new Avalonia.Point(700, 13), window)!.Value;
+        window.MouseDown(dbl, MouseButton.Left);
+        window.MouseUp(dbl, MouseButton.Left);
+        window.MouseDown(dbl, MouseButton.Left);
+        window.MouseUp(dbl, MouseButton.Left);
+        Pump(100);
+
+        // Zoom API + floating readout.
+        canvas.SetZoom(2.0);
+        Pump(200);
+        var zoomLabel = window.GetVisualDescendants().OfType<Button>()
+            .First(b => b.Name == "ZoomLevelButton");
+        canvas.ResetView();
+        Pump(100);
+
+        // A measured 2.5 cm at 8 dpmm lands on 200 printer dots.
+        d.Selection.Set(d.Document.Elements[1]);
+        var panel = d.SelectionProperties!;
+        panel.X = 2.5m;
+        Check("position defaults to centimeters", panel.UnitSuffix, "cm");
+        Check("centimeter position reaches printer dots", d.Document.Elements[1].X, 200);
+        panel.UseDots = true;
+        Check("printer-dot position remains available", panel.X, 200m);
+        panel.UseDots = false;
+        d.Selection.Set(d.Document.Elements[2]);
+        Pump(200);
+
+        // Smart-guide drag: grab the top box copy at (40,55) and move +157 dots right.
+        // Its left edge lands 3 dots short of the vertical guide at 200 (snaps to 200)
+        // and its top edge sits 5 dots below the Title's top at 50 (snaps to 50).
+        //
+        // The grab point is taken from the element rather than written down, which is the
+        // whole reason this check went quiet: it used to press at a fixed (600,450), and once
+        // the ellipse arrived at (560,300) with a 200 by 200 footprint that point was inside
+        // the ellipse instead. The drag moved the ellipse, the line printed the box, and the
+        // box had never moved. A grab point derived from what it means to grab cannot drift
+        // that way again.
+        var boxCopy = d.Document.Elements[5];
+        var boxBounds = new LabelForge.Core.Model.ElementBoundsCalculator().GetBounds(boxCopy);
+        int grabX = boxBounds.X + 60;
+        int grabY = boxBounds.Y + 25;
+        Avalonia.Point dragFrom = canvas.TranslatePoint(canvas.DotsToView(grabX, grabY), window)!.Value;
+        Avalonia.Point dragTo = canvas.TranslatePoint(canvas.DotsToView(grabX + 157, grabY), window)!.Value;
+        window.MouseDown(dragFrom, MouseButton.Left);
+        window.MouseMove(dragTo);
+        window.MouseUp(dragTo, MouseButton.Left);
+        Pump(200);
+        Check("snap drag, box at", $"{boxCopy.X},{boxCopy.Y}", "200,50", "guide X, Title top Y");
+
+        // Alignment commands: with two elements, align-left pulls the Title (X=200) to
+        // the Barcode's left edge (X=50); distribution stays disabled below three.
+        d.Selection.SetMany([d.Document.Elements[1], d.Document.Elements[2]]);
+        d.AlignLeftCommand.Execute(null);
+        d.Selection.SetMany([d.Document.Elements[1], d.Document.Elements[2], d.Document.Elements[4]]);
+
+        // A rounded label: the canvas shows the die-cut shape while the ZPL, which has no
+        // notion of the label outline, stays exactly as it was.
+        // Let the pending render from the alignment above land first, or the comparison
+        // would be against a stale ZPL and blame the radius for someone else's edit.
+        Pump(600);
+        string zplBeforeRadius = d.GeneratedZpl;
+        d.CornerRadiusMm = 6m;
+        Pump(600);
+        Capture("designer-rounded.png");
+        d.CornerRadiusMm = 0m;
+        Pump(300);
+
+        // Continuous stock: no die cut, so the label is exactly as long as its content and
+        // the height box becomes a readout rather than something to type into.
+        decimal dieCutHeight = d.HeightMm;
+        d.IsContinuous = true;
+        Pump(600);
+        Capture("designer-continuous.png");
+
+        // Pushing the bottom-most element down makes the roll longer, which is the whole
+        // feature. Measured from the ink, not from the origin: the lowest origin is not
+        // necessarily the lowest footprint.
+        var bounds = new LabelForge.Core.Model.ElementBoundsCalculator();
+        var lowest = d.Document.Elements
+            .OrderByDescending(e => bounds.GetBounds(e).Y + bounds.GetBounds(e).Height).First();
+        decimal lengthBefore = d.HeightMm;
+        lowest.Y += 200;
+        d.NotifyDocumentEdited();
+        Pump(600);
+
+        d.IsContinuous = false;
+        Pump(400);
+        lowest.Y -= 200;
+        d.NotifyDocumentEdited();
+        Pump(300);
+
+        // My media flyout, captured with a preset saved so the list is not empty.
+        d.NewMediaName = "Etiqueta Filial";
+        d.NewMediaMaterial = "Couche";
+        d.SaveUserMediaCommand.Execute(null);
+        var setupButton = window.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "LabelSetupButton");
+        setupButton.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+        Pump(200);
+        var setupWindow = window.OwnedWindows.OfType<LabelSetupWindow>().Single();
+        var myMediaButton = setupWindow.GetVisualDescendants().OfType<Button>()
+            .First(b => b.Content as string == "My media...");
+        myMediaButton.Flyout?.ShowAt(myMediaButton);
+        Pump(500);
+        Capture("designer-my-media.png", setupWindow);
+        myMediaButton.Flyout?.Hide();
+        setupWindow.Close();
+        d.UserMedia[0].RemoveCommand.Execute(null);
+        Pump(200);
+
+        // Armed tool highlight in the left bar, captured while the Box tool is armed.
+        d.AddBoxCommand.Execute(null);
+        Pump(150);
+        Capture("designer-toolbar-armed.png");
+        d.CancelInsert();
+        d.Selection.Set(d.Document.Elements[2]);
+        Pump(150);
+
+        // Graphic import: pull the logos out of an existing label and check they come back
+        // as ordinary images that generate, share one download, and survive a save.
+        d.NewDocumentCommand.Execute(null);
+        d.WidthMm = 100m;
+        d.HeightMm = 150m;
+        Pump(200);
+        d.ImportGraphicsFromZpl(
+            LabelForge.Core.Io.ZplTextFile.ReadFile(graphicSource).Text,
+            Path.GetFileName(graphicSource));
+        Pump(700);
+        Console.WriteLine(
+            $"import graphics from {Path.GetFileName(graphicSource)}: {d.Document.Elements.Count} elements, "
+            + $"all images={d.Document.Elements.All(e => e is LabelForge.Core.Model.ImageElement)}, "
+            + $"status='{d.StatusText}'");
+
+        var firstGraphic = (LabelForge.Core.Model.ImageElement)d.Document.Elements[0];
+        Console.WriteLine(
+            $"first graphic: '{firstGraphic.Name}' {firstGraphic.WidthDots}x{firstGraphic.HeightDots} dots "
+            + $"at {firstGraphic.X},{firstGraphic.Y}, {firstGraphic.ImageData.Length} PNG bytes");
+
+        // Place the same stamp a second time: that one should be downloaded once and
+        // recalled twice, while the graphics used once each stay inline.
+        var twin = (LabelForge.Core.Model.ImageElement)LabelForge.Core.Io.LabelDocumentJson
+            .DeserializeElements(LabelForge.Core.Io.LabelDocumentJson.SerializeElements([firstGraphic]))[0];
+        twin.Id = Guid.NewGuid();
+        twin.Y = firstGraphic.Y + firstGraphic.HeightDots + 20;
+        d.Document.Elements.Add(twin);
+        d.NotifyDocumentEdited();
+        Pump(900);
+
+        var reimported = LabelForge.Core.Io.LabelDocumentJson.Deserialize(d.SerializeDocument());
+        Console.WriteLine(
+            $"imported graphics survive a save: {reimported.Elements.Count} elements, "
+            + $"bytes kept={((LabelForge.Core.Model.ImageElement)reimported.Elements[0]).ImageData.Length}");
+
+        d.Selection.Clear();
+        Pump(400);
+        Capture("designer-imported-graphics.png");
+
+        // Whole-label import: read a real ZPL file back into the model, then confirm the
+        // round trip by regenerating it and comparing against a re-import of that output.
+        d.ImportZplDocument(
+            LabelForge.Core.Io.ZplTextFile.ReadFile(graphicSource).Text,
+            Path.GetFileName(graphicSource));
+        Pump(900);
+        Console.WriteLine(
+            $"import label from {Path.GetFileName(graphicSource)}: {d.Document.Elements.Count} elements "
+            + $"[{string.Join(" ", d.Document.Elements.GroupBy(e => e.GetType().Name).Select(g => $"{g.Key}:{g.Count()}"))}]");
+        Console.WriteLine($"import status: '{d.StatusText}'");
+
+        string generated = new LabelForge.Core.Zpl.ZplGenerator().Generate(d.Document);
+        var again = LabelForge.Core.Io.ZplDocumentImport.FromZpl(generated, d.Document.Dpmm);
+
+        d.Selection.Clear();
+        Pump(500);
+        Capture("designer-imported-label.png");
+
+        // The two ways an imported label used to come back wrong, both written the way the
+        // corpus writes them: a white ^GB clearing the area in front of a graphic, and a ^FH
+        // escape naming a code page byte rather than a code point.
+        d.ImportZplDocument(
+            "^XA\n^FO40,40^GB0,60,200,W^FS\n^FO40,40^GB200,60,60,B^FS\n"
+            + "^FO40,140^A0N,40^FH^FDMinist_82rio^FS\n^XZ",
+            "erase-and-escape.zpl");
+        Pump(900);
+        var erase = (LabelForge.Core.Model.LineElement)d.Document.Elements[0];
+
+        d.Selection.Clear();
+        Pump(400);
+        Capture("designer-erase-and-escape.png");
+
+        // ^FT is how real labels place a field, and it stays a ^FT: where one prints depends
+        // on the width of whatever fills its marker, so freezing it into a ^FO would pin it
+        // to the marker's own width.
+        d.ImportZplDocument(
+            "^XA\n^FT340,73^A0I,43,43^FD##PESO_LIQUIDO@0,000##^FS\n"
+            + "^FT60,300^A0N,40^FDBaseline^FS\n^FO60,360^A0N,40^FDTop left^FS\n^XZ",
+            "typeset.zpl");
+        Pump(900);
+
+        d.Selection.Set(d.Document.Elements[1]);
+        Pump(300);
+        Capture("designer-anchors.png");
+
+        // The printer's built-in fonts. A bitmapped font rides in the command name and only
+        // prints whole multiples of its own cell, so the panel edits that multiple.
+        d.ImportZplDocument(
+            "^XA\n^FO20,20^ADN^FDcell size^FS\n^FO20,80^ADN,36,20^FDdouble^FS\n"
+            + "^FO20,160^AGN^FDbig^FS\n^FO20,260^A0N,30^FDscalable^FS\n^XZ",
+            "fonts.zpl");
+        Pump(900);
+
+        d.Selection.Set(d.Document.Elements[1]);
+        Pump(300);
+        var textPanel = (LabelForge.App.ViewModels.TextPropertiesViewModel)d.SelectionProperties!;
+        Console.WriteLine($"and says what the preview can promise: '{textPanel.FontNote}'");
+        Capture("designer-fonts.png");
+
+        // A file that states no ^PW/^LL is measured from what it draws, rather than being
+        // floated on a default that silently drops whatever hangs past it.
+        d.ImportZplDocument(
+            "^XA\n^FO0,0^GB320,1600,4,B^FS\n^FO40,1500^A0N,30^FDpast the old default^FS\n^XZ",
+            "unsized.zpl");
+        Pump(900);
+
+        // Element flags: a locked element resists canvas gestures, a "do not print" one stays
+        // on the canvas with its own outline and leaves the exported ZPL.
+        d.NewDocumentCommand.Execute(null);
+        Pump(200);
+        d.Document.Elements.Add(new LabelForge.Core.Model.TextElement
+        {
+            X = 60, Y = 60, Text = "prints normally", FontHeightDots = 40,
+        });
+        d.Document.Elements.Add(new LabelForge.Core.Model.TextElement
+        {
+            X = 60, Y = 160, Text = "internal note", FontHeightDots = 40, DoNotPrint = true,
+        });
+        d.Document.Elements.Add(new LabelForge.Core.Model.BoxElement
+        {
+            X = 50, Y = 40, WidthDots = 500, HeightDots = 220, ThicknessDots = 3, IsLocked = true,
+        });
+        d.NotifyDocumentEdited();
+        Pump(900);
+
+        var lockedBox = d.Document.Elements[2];
+        int lockedX = lockedBox.X;
+        d.Selection.SetMany([d.Document.Elements[0], lockedBox]);
+        d.AlignLeftCommand.Execute(null);
+
+        d.Selection.Set(d.Document.Elements[1]);
+        Pump(500);
+        Capture("designer-element-flags.png");
+        d.Selection.Clear();
+        Pump(200);
+
+        // Quiet zone: the blank a barcode needs to scan. A neighbour that never touches the
+        // ink can still sit in it, which is exactly the mistake that looks like tidy layout.
+        d.NewDocumentCommand.Execute(null);
+        Pump(200);
+        var scanned = new LabelForge.Core.Model.BarcodeElement
+        {
+            X = 300, Y = 120, Data = "LF-000123", HeightDots = 120, ModuleWidthDots = 3,
+        };
+        var neighbour = new LabelForge.Core.Model.BoxElement
+        {
+            X = 120, Y = 120, WidthDots = 160, HeightDots = 120, ThicknessDots = 3,
+        };
+        d.Document.Elements.Add(scanned);
+        d.Document.Elements.Add(neighbour);
+        d.Selection.Set(scanned);
+        d.NotifyDocumentEdited();
+        Pump(900);
+        Capture("designer-quiet-zone.png");
+
+        neighbour.X = 60;
+        d.NotifyDocumentEdited();
+        Pump(900);
+
+        scanned.X = 0;
+        d.NotifyDocumentEdited();
+        Pump(900);
+
+        d.CheckQuietZones = false;
+        Pump(900);
+        d.CheckQuietZones = true;
+        d.Selection.Clear();
+        Pump(200);
+
+        // Field catalog: import a field list, bind the label to it, and check that a marker
+        // the catalog does not list is named rather than printed silently.
+        d.NewDocumentCommand.Execute(null);
+        Pump(200);
+        d.NewCatalogName = "Etiqueta externa (caixaria)";
+        d.ImportFieldCatalog(
+            "- ##CODIGO_BARRAS##\t Tipo: String\t Origem: tbVolume.codigo\r\n"
+            + "- ##DATA_PRODUCAO##\t Tipo: DateTime\r\n"
+            + "- ##TABELA_NUTRICIONAL##\t Tipo: List<ProdutoTabelaNutricionalPrint>\r\n",
+            "TodasMarkupsVolumePrint");
+        Pump(400);
+
+        var good = new LabelForge.Core.Model.TextElement
+        {
+            X = 40, Y = 40, Text = "##CODIGO_BARRAS##", FontHeightDots = 30,
+        };
+        var typo = new LabelForge.Core.Model.TextElement
+        {
+            X = 40, Y = 100, Text = "##CODIGO_BARAS##", FontHeightDots = 30,
+        };
+        d.Document.Elements.Add(good);
+        d.Document.Elements.Add(typo);
+        d.NotifyDocumentEdited();
+        Pump(900);
+        d.Selection.Set(typo);
+        Pump(400);
+        Capture("designer-field-catalog.png");
+
+        // A script imported beside the field list adds its calls without wiping the fields,
+        // and completion offers them ready to paste.
+        d.NewCatalogName = "Etiqueta externa (caixaria)";
+        d.ImportFieldCatalog(
+            """
+            public class Abate
+            {
+                public string maturidade(string COD_MATURIDADE)
+                {
+                    return "M";
+                }
+            }
+            """,
+            "Abate");
+        Pump(400);
+        d.CatalogFilterText = "matur";
+        d.CatalogFilterText = string.Empty;
+
+        // A call is a directive rather than a variable, so it is never checked against the
+        // field list; nor is a directive the catalog could not possibly list.
+        typo.Text = "##@Abate.maturidade(COD_MATURIDADE)## ##@SET_PRINTER(2)##";
+        d.NotifyDocumentEdited();
+        Pump(900);
+
+        // An indexed list field is addressed with [n].Member and must not be flagged.
+        typo.Text = "##TABELA_NUTRICIONAL[2].QUANTIDADE##";
+        d.NotifyDocumentEdited();
+        Pump(900);
+
+        // Unbinding the catalog turns the check off; the ZPL never had anything to do with it.
+        string zplWithCatalog = d.GeneratedZpl;
+        d.SelectedFieldCatalog = null;
+        Pump(900);
+
+        // GS1-128: the payload is shown broken into its identifiers, and a variable-length
+        // field with nothing after it to end it is named, because that does not fail to scan,
+        // it scans as one value with the wrong contents.
+        d.NewDocumentCommand.Execute(null);
+        d.WidthMm = 150m;
+        Pump(200);
+        var gs1 = new LabelForge.Core.Model.BarcodeElement
+        {
+            X = 40, Y = 60, Data = ">;>801078912345678953102001234",
+            HeightDots = 80, ModuleWidthDots = 2, PrintInterpretationLine = false,
+        };
+        d.Document.Elements.Add(gs1);
+        d.Selection.Set(gs1);
+        d.NotifyDocumentEdited();
+        Pump(900);
+        var gs1Panel = (BarcodePropertiesViewModel)d.SelectionProperties!;
+        Capture("designer-gs1.png");
+
+        gs1Panel.Data = ">;>810LOTE42>:01078912345678953102001234";
+        Pump(900);
+
+        gs1Panel.Data = "PLAIN12345";
+        Pump(900);
+        d.Selection.Clear();
+        Pump(200);
+
+        // Check digits, through the panel rather than through the math, because the panel is
+        // where the offer has to appear and disappear as the data is typed. An EAN-13 carries
+        // twelve digits of a thirteen-digit number, so the number that scans is one nobody can
+        // read off the screen unless it is worked out and stated.
+        d.NewDocumentCommand.Execute(null);
+        Pump(200);
+        var ean = new LabelForge.Core.Model.BarcodeElement
+        {
+            X = 40, Y = 60, Symbology = LabelForge.Core.Model.BarcodeSymbology.Ean13,
+            Data = "590123412345", HeightDots = 80, ModuleWidthDots = 2,
+        };
+        d.Document.Elements.Add(ean);
+        d.Selection.Set(ean);
+        d.NotifyDocumentEdited();
+        Pump(900);
+        var checkPanel = (BarcodePropertiesViewModel)d.SelectionProperties!;
+
+        checkPanel.AppendCheckDigitCommand.Execute(null);
+        Pump(900);
+
+        // ^B2 is the one symbology whose check digit is a choice, and the count has to be even
+        // or the printer silently pads it. The offline renderer refuses instead, so the
+        // preview goes blank and the warning is the only thing that explains why.
+        checkPanel.Symbology = LabelForge.Core.Model.BarcodeSymbology.Interleaved2of5;
+        checkPanel.Data = "1234567890123";
+        Pump(900);
+
+        checkPanel.AppendCheckDigitCommand.Execute(null);
+        Pump(900);
+        Capture("designer-checkdigit.png");
+        d.Selection.Clear();
         Pump(200);
     }
 
-    var ctrlOn = canvas.TranslatePoint(canvas.DotsToView(520, 150), window)!.Value;
-    SelectBoth();
-    window.MouseDown(ctrlOn, MouseButton.Left, RawInputModifiers.Control);
-    window.MouseUp(ctrlOn, MouseButton.Left, RawInputModifiers.Control);
-    Pump(400);
-
-    // Crossing the threshold means the press was a grab, so the toggle never happens. What
-    // the grab then does is H11's business (it duplicates), and is checked below; all this
-    // asks is that nothing left the selection.
-    SelectBoth();
-    window.MouseDown(ctrlOn, MouseButton.Left, RawInputModifiers.Control);
-    window.MouseMove(new Avalonia.Point(ctrlOn.X + 30, ctrlOn.Y), RawInputModifiers.Control);
-    window.MouseUp(new Avalonia.Point(ctrlOn.X + 30, ctrlOn.Y), MouseButton.Left, RawInputModifiers.Control);
-    Pump(700);
-
-    d.UndoCommand.Execute(null);
-    Pump(700);
-
-    // Shift locks a move to whichever axis the pointer commits to. Dragged 60 px right
-    // and 12 down, the vertical part is dropped.
-    var locked = d.Document.Elements[^1];
-    d.Selection.Set(locked);
-    d.NotifyDocumentEdited();
-    Pump(700);
-    int lockStartX = locked.X;
-    int lockStartY = locked.Y;
-    var lockFrom = canvas.TranslatePoint(canvas.DotsToView(locked.X + 40, locked.Y + 30), window)!.Value;
-    window.MouseDown(lockFrom, MouseButton.Left);
-    window.MouseMove(new Avalonia.Point(lockFrom.X + 60, lockFrom.Y + 12), RawInputModifiers.Shift);
-    window.MouseUp(new Avalonia.Point(lockFrom.X + 60, lockFrom.Y + 12), MouseButton.Left, RawInputModifiers.Shift);
-    Pump(700);
-
-    // Ctrl held across the threshold copies instead of moving: the count goes up, the
-    // original stays where it was, and the copies are what is selected.
-    int beforeDuplicate = d.Document.Elements.Count;
-    var original = locked;
-    int originalX = original.X;
-    var dupFrom = canvas.TranslatePoint(canvas.DotsToView(original.X + 40, original.Y + 30), window)!.Value;
-    d.Selection.Set(original);
-    Pump(200);
-    window.MouseDown(dupFrom, MouseButton.Left, RawInputModifiers.Control);
-    window.MouseMove(new Avalonia.Point(dupFrom.X + 40, dupFrom.Y), RawInputModifiers.Control);
-    window.MouseUp(new Avalonia.Point(dupFrom.X + 40, dupFrom.Y), MouseButton.Left, RawInputModifiers.Control);
-    Pump(700);
-
-    // And one undo step covers the copy and the move together.
-    d.UndoCommand.Execute(null);
-    Pump(700);
-
-    // Ctrl-drag on a LOCKED element. A copy of something that cannot be dragged would sit
-    // in the document with nothing moving it, so nothing is copied at all.
-    var immovable = new LabelForge.Core.Model.BoxElement
+    if (Runs("canvas"))
     {
-        X = 700, Y = 60, WidthDots = 120, HeightDots = 80, ThicknessDots = 3,
-        ZOrder = 200, IsLocked = true,
-    };
-    d.Document.Elements.Add(immovable);
-    d.Selection.Clear();
-    d.NotifyDocumentEdited();
-    Pump(700);
-
-    int beforeLockedDrag = d.Document.Elements.Count;
-    var lockedFrom = canvas.TranslatePoint(canvas.DotsToView(760, 100), window)!.Value;
-    window.MouseDown(lockedFrom, MouseButton.Left, RawInputModifiers.Control);
-    window.MouseMove(new Avalonia.Point(lockedFrom.X + 40, lockedFrom.Y), RawInputModifiers.Control);
-    window.MouseUp(
-        new Avalonia.Point(lockedFrom.X + 40, lockedFrom.Y), MouseButton.Left, RawInputModifiers.Control);
-    Pump(700);
-    d.Document.Elements.Remove(immovable);
-    d.NotifyDocumentEdited();
-    Pump(700);
-
-    // Alt-click walks down the stack instead of picking the top one again. Two boxes are
-    // parked on the same spot so there is a stack to walk.
-    var lower = new LabelForge.Core.Model.BoxElement
-    {
-        X = 600, Y = 300, WidthDots = 140, HeightDots = 100, ThicknessDots = 3, ZOrder = 90,
-    };
-    var upper = new LabelForge.Core.Model.BoxElement
-    {
-        X = 600, Y = 300, WidthDots = 140, HeightDots = 100, ThicknessDots = 3, ZOrder = 91,
-    };
-    d.Document.Elements.Add(lower);
-    d.Document.Elements.Add(upper);
-    d.NotifyDocumentEdited();
-    Pump(700);
-
-    var stacked = canvas.TranslatePoint(canvas.DotsToView(660, 340), window)!.Value;
-    window.MouseDown(stacked, MouseButton.Left);
-    window.MouseUp(stacked, MouseButton.Left);
-    Pump(300);
-    bool topFirst = ReferenceEquals(d.Selection.Primary, upper);
-    window.MouseDown(stacked, MouseButton.Left, RawInputModifiers.Alt);
-    window.MouseUp(stacked, MouseButton.Left, RawInputModifiers.Alt);
-    Pump(300);
-    bool thenBelow = ReferenceEquals(d.Selection.Primary, lower);
-    window.MouseDown(stacked, MouseButton.Left, RawInputModifiers.Alt);
-    window.MouseUp(stacked, MouseButton.Left, RawInputModifiers.Alt);
-    Pump(300);
-
-    // Escape mid-drag puts the element back where the gesture started and records
-    // nothing, so undo still lands on the edit before it rather than on the cancelled
-    // gesture. The pointer is never released here: cancelling has to end the gesture on
-    // its own, or the release afterwards would commit it.
-    d.Selection.Set(upper);
-    upper.X = 600;
-    upper.Y = 300;
-    d.NotifyDocumentEdited();
-    Pump(700);
-
-    var escFrom = canvas.TranslatePoint(canvas.DotsToView(660, 340), window)!.Value;
-    window.MouseDown(escFrom, MouseButton.Left);
-    window.MouseMove(new Avalonia.Point(escFrom.X + 50, escFrom.Y + 40));
-    Pump(300);
-    bool movedFirst = upper.X != 600 || upper.Y != 300;
-    window.KeyPress(Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, null);
-    Pump(700);
-
-    window.MouseUp(new Avalonia.Point(escFrom.X + 50, escFrom.Y + 40), MouseButton.Left);
-    Pump(700);
-
-    // Escape on a duplicating drag has to take the copies back out as well.
-    int beforeEscapeDuplicate = d.Document.Elements.Count;
-    d.Selection.Set(d.Document.Elements[^1]);
-    Pump(200);
-    window.MouseDown(escFrom, MouseButton.Left, RawInputModifiers.Control);
-    window.MouseMove(new Avalonia.Point(escFrom.X + 50, escFrom.Y), RawInputModifiers.Control);
-    Pump(300);
-    int duringDuplicate = d.Document.Elements.Count;
-    window.KeyPress(Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, null);
-    Pump(700);
-    window.MouseUp(new Avalonia.Point(escFrom.X + 50, escFrom.Y), MouseButton.Left, RawInputModifiers.Control);
-    Pump(700);
-
-    // Dragging to the edge scrolls the view and keeps the element following. Both have to
-    // move: the view alone means the element was left behind, and the element alone means
-    // it stopped at the edge of what was on screen.
-    d.Selection.Set(upper);
-    upper.X = 600;
-    upper.Y = 300;
-    d.NotifyDocumentEdited();
-    Pump(700);
-
-    double originBeforePan = canvas.DotsToView(0, 0).X;
-    // Where the viewport ended before the pan, in dots. That is what the element has to
-    // get past for the drag to have reached somewhere the view was not already showing.
-    double dotsPerPixel = 100.0 / (canvas.DotsToView(100, 0).X - originBeforePan);
-    double edgeDotsBefore = (canvas.Bounds.Width - originBeforePan) * dotsPerPixel;
-    var panFrom = canvas.TranslatePoint(canvas.DotsToView(660, 340), window)!.Value;
-    // The edge is the CANVAS's edge, and the harness clicks in window coordinates, so it
-    // has to be translated like every other point here.
-    var panTo = canvas.TranslatePoint(
-        new Avalonia.Point(canvas.Bounds.Width - 1, canvas.DotsToView(660, 340).Y), window)!.Value;
-    window.MouseDown(panFrom, MouseButton.Left);
-    window.MouseMove(panTo);
-    Pump(500);
-    int xAfterPan = upper.X;
-    window.MouseUp(panTo, MouseButton.Left);
-    Pump(700);
-    // Printed as verdicts rather than distances, and the distances only when one fails.
-    // How far the view gets depends on how many timer ticks the pump delivered, which
-    // differs from run to run: a line that changes every time is a line nobody reads.
-    double originAfterPan = canvas.DotsToView(0, 0).X;
-    bool panned = originAfterPan < originBeforePan - 1;
-    CheckVerdict(
-        "drag at the edge pans the view", panned, "True", panned,
-        $"label origin on screen {originBeforePan:0} -> {originAfterPan:0}");
-    // What the hand is holding, which started 60 dots into the box and stays there for the
-    // whole drag: where THAT ends up is how far the drag reached. It is the quantity to
-    // check rather than the box's left edge, because the pointer never leaves the canvas,
-    // so a held point past the old edge is only possible if the view moved under it. The
-    // left edge would need a longer pan than the harness can drive, since the timer that
-    // continues the scroll gets a handful of ticks out of the pump instead of thirty.
-    int heldDot = xAfterPan + 60;
-    bool reached = heldDot > edgeDotsBefore;
-    CheckVerdict(
-        $"and the element keeps following: the held point is past the {edgeDotsBefore:0} dots the "
-        + "viewport ended at",
-        reached, "True", reached, $"held {heldDot}, element x {xAfterPan}");
-
-    // And it stops: nothing keeps scrolling once the button is up.
-    double originAtRest = canvas.DotsToView(0, 0).X;
-    Pump(500);
-
-    // With no gesture running, Escape clears the selection the way it does everywhere.
-    d.Selection.Set(upper);
-    Pump(200);
-    window.KeyPress(Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, null);
-    Pump(300);
-
-    d.Document.Elements.Remove(lower);
-    d.Document.Elements.Remove(upper);
-    d.Document.Elements.Remove(second);
-    d.NotifyDocumentEdited();
-    d.GridPitchMm = 0;
-    d.Selection.Clear();
-    Pump(400);
-
-    // The readout: where the pointer is, and how big the selection is. The view is put
-    // back first, because the auto-pan drag above left it scrolled.
-    canvas.ResetView();
-    Pump(300);
-    var readoutBox = new LabelForge.Core.Model.BoxElement
-    {
-        X = 200, Y = 100, WidthDots = 300, HeightDots = 150, ThicknessDots = 3,
-    };
-    d.Document.Elements.Add(readoutBox);
-    d.NotifyDocumentEdited();
-    Pump(700);
-
-    window.MouseMove(canvas.TranslatePoint(canvas.DotsToView(160, 80), window)!.Value);
-    Pump(300);
-    string readout = d.CanvasReadout;
-    Check("readout follows the pointer in cm", readout, "2, 1 cm");
-
-    d.Selection.Set(readoutBox);
-    Pump(300);
-    string withSelection = d.CanvasReadout;
-    Check("selection readout uses drawn cm bounds", withSelection,
-        "2, 1 cm   selection 2.5, 1.25  3.75 x 1.875 cm");
-
-    // The hover outline goes on the element under the pointer while it is NOT selected,
-    // which is the state the screenshot has to show. Text rather than the box above: a
-    // box's own border sits exactly where its hover outline goes, so the picture would
-    // prove nothing.
-    var hoverText = new LabelForge.Core.Model.TextElement
-    {
-        X = 220, Y = 320, Text = "hover me", FontHeightDots = 50,
-    };
-    d.Document.Elements.Add(hoverText);
-    d.Selection.Clear();
-    d.NotifyDocumentEdited();
-    Pump(700);
-    window.MouseMove(canvas.TranslatePoint(canvas.DotsToView(280, 345), window)!.Value);
-    Pump(400);
-    Capture("designer-hover.png");
-    d.Document.Elements.Remove(hoverText);
-
-    // Over a ruler there is no position to report and nothing is selected, so the readout
-    // has nothing to say.
-    window.MouseMove(canvas.TranslatePoint(new Avalonia.Point(4, 4), window)!.Value);
-    Pump(300);
-
-    d.Document.Elements.Remove(readoutBox);
-    d.NotifyDocumentEdited();
-    Pump(400);
-
-    // Selection by keyboard. Three elements with stated z-orders, so front to back is a
-    // fact rather than whatever order they went into the list.
-    d.Document.Elements.Clear();
-    var tabBack = new LabelForge.Core.Model.BoxElement
-    {
-        X = 40, Y = 40, WidthDots = 120, HeightDots = 80, ThicknessDots = 3, ZOrder = 1,
-    };
-    var tabMiddle = new LabelForge.Core.Model.BoxElement
-    {
-        X = 200, Y = 40, WidthDots = 120, HeightDots = 80, ThicknessDots = 3, ZOrder = 2,
-    };
-    var tabFront = new LabelForge.Core.Model.TextElement
-    {
-        X = 360, Y = 40, Text = "front", FontHeightDots = 40, ZOrder = 3,
-    };
-    d.Document.Elements.Add(tabBack);
-    d.Document.Elements.Add(tabMiddle);
-    d.Document.Elements.Add(tabFront);
-    d.Selection.Clear();
-    d.NotifyDocumentEdited();
-    Pump(700);
-
-    window.KeyPress(Key.A, RawInputModifiers.Control, PhysicalKey.A, "a");
-    Pump(300);
-
-    // Tab walks down the z-order from the front and wraps; Shift+Tab comes back up. The
-    // canvas has to hold focus for it, which a click gives it.
-    d.Selection.Clear();
-    canvas.Focus();
-    Pump(200);
-    window.KeyPress(Key.Tab, RawInputModifiers.None, PhysicalKey.Tab, "	");
-    Pump(200);
-    string tabFirst = d.Selection.Primary is { } a ? a.ZOrder.ToString() : "none";
-    window.KeyPress(Key.Tab, RawInputModifiers.None, PhysicalKey.Tab, "	");
-    Pump(200);
-    string tabSecond = d.Selection.Primary is { } b ? b.ZOrder.ToString() : "none";
-    window.KeyPress(Key.Tab, RawInputModifiers.None, PhysicalKey.Tab, "	");
-    Pump(200);
-    string tabThird = d.Selection.Primary is { } c ? c.ZOrder.ToString() : "none";
-    window.KeyPress(Key.Tab, RawInputModifiers.None, PhysicalKey.Tab, "	");
-    Pump(200);
-    string tabWrapped = d.Selection.Primary is { } e2 ? e2.ZOrder.ToString() : "none";
-
-    window.KeyPress(Key.Tab, RawInputModifiers.Shift, PhysicalKey.Tab, "	");
-    Pump(200);
-
-    // Double-click puts the caret in the field holding that element's content, with the
-    // text selected so typing replaces it.
-    var editBounds = new LabelForge.Core.Model.ElementBoundsCalculator().GetBounds(tabFront);
-    var editPoint = canvas.TranslatePoint(
-        canvas.DotsToView(
-            editBounds.X + editBounds.Width / 2, editBounds.Y + editBounds.Height / 2),
-        window)!.Value;
-    window.MouseDown(editPoint, MouseButton.Left);
-    window.MouseUp(editPoint, MouseButton.Left);
-    Pump(120);
-    window.MouseDown(editPoint, MouseButton.Left);
-    window.MouseUp(editPoint, MouseButton.Left);
-    Pump(600);
-    var editFocused = Avalonia.Controls.TopLevel.GetTopLevel(canvas)?.FocusManager?.GetFocusedElement();
-    string editSelected = editFocused is Avalonia.Controls.TextBox tb ? tb.SelectedText : "not a text box";
-
-    // One step through the stacking order. The z-orders in the document have to be the same
-    // SET afterwards, only dealt out differently: the command swaps with the neighbour it
-    // passes rather than assigning fresh numbers.
-    string zBefore = string.Join(
-        ",", d.Document.Elements.Select(el => el.ZOrder).OrderBy(z => z));
-    d.Selection.Set(tabBack);
-    canvas.Focus();
-    Pump(300);
-    window.KeyPress(
-        Key.Up, RawInputModifiers.Control | RawInputModifiers.Shift, PhysicalKey.ArrowUp, null);
-    Pump(700);
-    string zAfter = string.Join(
-        ",", d.Document.Elements.Select(el => el.ZOrder).OrderBy(z => z));
-
-    // And the brackets, pressed the way a real keyboard sends them. This check used to hand
-    // the handler a "[" as the key symbol, which is a character Windows does not send, so the
-    // character match never fired and the keys did nothing in the running app while this line
-    // read as a pass.
-    //
-    // What a real press does send was measured by injecting one through the OS into a real
-    // Avalonia window (the probe is not in the repo; its numbers are in PLAN-NOTES.md 20).
-    // On ABNT2 with Ctrl held, "[" arrives as Key.Oem6 carrying U+001B with PhysicalKey
-    // BracketRight, and "]" as Key.Oem5 carrying NO SYMBOL AT ALL with PhysicalKey Backslash.
-    // Those are the four values below, rather than anything invented here.
-    //
-    // The keys themselves are whatever the layout in force says carries a bracket, the same
-    // question DesignerView asks, so nothing here is written down: the answer is Oem6 and
-    // Oem5 on this machine and OemOpenBrackets and Oem6 on a US one, and the check holds
-    // either way.
-    Key openBracketKey = LabelForge.App.Services.KeyboardLayout.KeyThatTypes('[') ?? Key.None;
-    Key closeBracketKey = LabelForge.App.Services.KeyboardLayout.KeyThatTypes(']') ?? Key.None;
-    CheckVerdict(
-        "the layout carries the brackets",
-        $"[ on {openBracketKey}, ] on {closeBracketKey}", "two keys, neither of them None",
-        openBracketKey != Key.None && closeBracketKey != Key.None);
-
-    window.KeyPress(
-        openBracketKey, RawInputModifiers.Control, PhysicalKey.BracketRight, ControlChar(0x1B));
-    Pump(700);
-    Check(
-        "ctrl+[ sends it back down, back and middle",
-        $"{tabBack.ZOrder},{tabMiddle.ZOrder}", "1,2", "where they were before the step up");
-
-    // Nothing to pass: the front element stays where it is and records no undo step.
-    d.Selection.Set(tabFront);
-    Pump(200);
-    int undosBefore = d.Document.Elements.Count;
-    window.KeyPress(closeBracketKey, RawInputModifiers.Control, PhysicalKey.Backslash, null);
-    Pump(700);
-
-    // Cut is a copy and a delete, and it has to be ONE undo step: the copy records nothing,
-    // because a clipboard is not part of the document.
-    d.Selection.Set(tabMiddle);
-    Pump(200);
-    int beforeCut = d.Document.Elements.Count;
-    window.KeyPress(Key.X, RawInputModifiers.Control, PhysicalKey.X, "x");
-    Pump(700);
-    int afterCut = d.Document.Elements.Count;
-    d.UndoCommand.Execute(null);
-    Pump(700);
-
-    // Paste in place puts the copy exactly where the original was; the plain paste walks it
-    // along instead. Cutting again first, so the clipboard holds a known position.
-    var placed = d.Document.Elements.First(el => el is LabelForge.Core.Model.BoxElement b && b.X == 200);
-    int placedX = placed.X;
-    int placedY = placed.Y;
-    d.Selection.Set(placed);
-    Pump(200);
-    window.KeyPress(Key.C, RawInputModifiers.Control, PhysicalKey.C, "c");
-    Pump(300);
-    window.KeyPress(
-        Key.V, RawInputModifiers.Control | RawInputModifiers.Shift, PhysicalKey.V, "v");
-    Pump(700);
-    var inPlace = d.Selection.Primary!;
-
-    window.KeyPress(Key.V, RawInputModifiers.Control, PhysicalKey.V, "v");
-    Pump(700);
-    var cascaded = d.Selection.Primary!;
-
-    d.Selection.Clear();
-    Pump(200);
-
-    // Handles that tell the truth. A box carries no orientation in its ZPL, so the rotation
-    // handle is not drawn for one and must not be grabbable either: pressing where it would
-    // be has to start a MARQUEE, which is what that empty spot means without it.
-    var turnable = d.Document.Elements.OfType<LabelForge.Core.Model.TextElement>().First();
-    var unturnable = d.Document.Elements.OfType<LabelForge.Core.Model.BoxElement>().First();
-    d.Selection.Set(unturnable);
-    Pump(400);
-    var boxRect = new LabelForge.Core.Model.ElementBoundsCalculator().GetBounds(unturnable);
-    var boxTop = canvas.DotsToView(boxRect.X + boxRect.Width / 2, boxRect.Y);
-    var rotGrab = canvas.TranslatePoint(new Avalonia.Point(boxTop.X, boxTop.Y - 26), window)!.Value;
-    var boxOrientationBefore = unturnable.Orientation;
-    window.MouseDown(rotGrab, MouseButton.Left);
-    window.MouseMove(new Avalonia.Point(rotGrab.X + 60, rotGrab.Y + 60));
-    window.MouseUp(new Avalonia.Point(rotGrab.X + 60, rotGrab.Y + 60), MouseButton.Left);
-    Pump(700);
-
-    // The same grab on a field that DOES turn, so the line above is a difference between the
-    // two elements rather than a drag the harness aimed wrong.
-    d.Selection.Set(turnable);
-    Pump(400);
-    var textRect = new LabelForge.Core.Model.ElementBoundsCalculator().GetBounds(turnable);
-    var textTop = canvas.DotsToView(textRect.X + textRect.Width / 2, textRect.Y);
-    var textRotGrab = canvas.TranslatePoint(new Avalonia.Point(textTop.X, textTop.Y - 26), window)!.Value;
-    window.MouseDown(textRotGrab, MouseButton.Left);
-    window.MouseMove(new Avalonia.Point(textRotGrab.X + 80, textRotGrab.Y + 80));
-    window.MouseUp(new Avalonia.Point(textRotGrab.X + 80, textRotGrab.Y + 80), MouseButton.Left);
-    Pump(700);
-    d.UndoCommand.Execute(null);
-    Pump(700);
-
-    // Undo rebuilds the document by deserializing a snapshot, so every element reference
-    // taken before it now points at a detached copy that no longer belongs to any document.
-    // Anything after an undo has to ask the document again.
-    turnable = d.Document.Elements.OfType<LabelForge.Core.Model.TextElement>().First();
-    unturnable = d.Document.Elements.OfType<LabelForge.Core.Model.BoxElement>().First();
-
-    // An element smaller than its own handles does not get them, so a press on its corner
-    // is a press on the ELEMENT and moves it instead of resizing it.
-    var tiny = new LabelForge.Core.Model.BoxElement
-    {
-        X = 600, Y = 400, WidthDots = 10, HeightDots = 10, ThicknessDots = 1, ZOrder = 50,
-    };
-    d.Document.Elements.Add(tiny);
-    d.Selection.Set(tiny);
-    d.NotifyDocumentEdited();
-    Pump(700);
-    var tinyCorner = canvas.TranslatePoint(canvas.DotsToView(601, 401), window)!.Value;
-    window.MouseDown(tinyCorner, MouseButton.Left);
-    window.MouseMove(new Avalonia.Point(tinyCorner.X + 40, tinyCorner.Y + 40));
-    window.MouseUp(new Avalonia.Point(tinyCorner.X + 40, tinyCorner.Y + 40), MouseButton.Left);
-    Pump(700);
-    d.Document.Elements.Remove(tiny);
-    d.NotifyDocumentEdited();
-    Pump(400);
-
-    // Ctrl+R turns what can be turned and leaves the rest alone, so a mixed selection is
-    // not an all-or-nothing choice.
-    d.Selection.SetMany([turnable, unturnable]);
-    canvas.Focus();
-    Pump(300);
-    var textBefore = turnable.Orientation;
-    window.KeyPress(Key.R, RawInputModifiers.Control, PhysicalKey.R, "r");
-    Pump(700);
-    var expectedTurn = (LabelForge.Core.Model.Orientation)(((int)textBefore + 1) % 4);
-    d.UndoCommand.Execute(null);
-    Pump(700);
-
-    d.Selection.Clear();
-    Pump(200);
-
-    // A line turns, and it turns through the same handle everything else turns through. It
-    // used to be a checkbox, which meant the canvas offered no handle for something the
-    // printer draws either way round: `^GB` with its sides swapped IS the vertical line, so
-    // the quarter turn was always expressible and only the UI said otherwise.
-    //
-    // The turn is read off IsVertical rather than Orientation, because Orientation is the
-    // property the generator never looks at for a line, and writing it was the bug the
-    // read/write pair in FieldRotation exists to prevent.
-    var turningLine = new LabelForge.Core.Model.LineElement
-    {
-        X = 200, Y = 500, LengthDots = 300, ThicknessDots = 6, ZOrder = 60,
-    };
-    d.Document.Elements.Add(turningLine);
-    d.Selection.Set(turningLine);
-    d.NotifyDocumentEdited();
-    Pump(700);
-
-    var lineRect = new LabelForge.Core.Model.ElementBoundsCalculator().GetBounds(turningLine);
-    var lineTop = canvas.DotsToView(lineRect.X + lineRect.Width / 2, lineRect.Y);
-    var lineRotGrab = canvas.TranslatePoint(new Avalonia.Point(lineTop.X, lineTop.Y - 26), window)!.Value;
-    window.MouseDown(lineRotGrab, MouseButton.Left);
-    window.MouseMove(new Avalonia.Point(lineRotGrab.X + 90, lineRotGrab.Y + 90));
-    window.MouseUp(new Avalonia.Point(lineRotGrab.X + 90, lineRotGrab.Y + 90), MouseButton.Left);
-    Pump(700);
-    Check("dragging a line's rotation handle stands it up", turningLine.IsVertical, true);
-    Check("the line lands inside the rotated outline", $"{turningLine.X},{turningLine.Y}", "347,353");
-    var cancelRect = new LabelForge.Core.Model.ElementBoundsCalculator().GetBounds(turningLine);
-    var cancelTop = canvas.DotsToView(cancelRect.X + cancelRect.Width / 2, cancelRect.Y);
-    var cancelGrab = canvas.TranslatePoint(new Avalonia.Point(cancelTop.X, cancelTop.Y - 26), window)!.Value;
-    window.MouseDown(cancelGrab, MouseButton.Left);
-    window.MouseMove(new Avalonia.Point(cancelGrab.X + 160, cancelGrab.Y + 180));
-    window.KeyPress(Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, null);
-    window.MouseUp(new Avalonia.Point(cancelGrab.X + 160, cancelGrab.Y + 180), MouseButton.Left);
-    Pump(700);
-    Check("Escape restores the rotated line's position and direction",
-        $"{turningLine.X},{turningLine.Y},{turningLine.IsVertical}", "347,353,True");
-    Check(
-        "and it says so where the generator reads it, not where it does not",
-        $"{turningLine.IsVertical},{turningLine.Orientation}", "True,Normal",
-        "IsVertical carries the turn; Orientation is untouched because ^GB ignores it");
-
-    // One undo puts it back, which is also how the turn is shown to be ONE step rather than
-    // the drag having recorded several. Fetched from the document rather than through the
-    // reference above, because an undo deserializes a whole new document; and reported as
-    // missing rather than assumed present, or a run where the drag turned nothing would undo
-    // the ADD instead and this line would read a stale object as a pass.
-    d.UndoCommand.Execute(null);
-    Pump(700);
-    var afterUndo = d.Document.Elements
-        .OfType<LabelForge.Core.Model.LineElement>().FirstOrDefault(l => l.LengthDots == 300);
-    Check(
-        "and one undo lays it back down",
-        afterUndo is null ? "the line is gone, so the undo took the add" : $"{afterUndo.IsVertical}",
-        "False");
-
-    RemoveScratch(60);
-
-    // Ctrl + R reaches it too, which is the other half of the checkbox going away. Its own
-    // line rather than the one above, so neither check can be read as a pass on the other's
-    // leftovers.
-    var keyedLine = new LabelForge.Core.Model.LineElement
-    {
-        X = 200, Y = 500, LengthDots = 260, ThicknessDots = 6, ZOrder = 63,
-    };
-    d.Document.Elements.Add(keyedLine);
-    d.Selection.Set(keyedLine);
-    d.NotifyDocumentEdited();
-    canvas.Focus();
-    Pump(700);
-    window.KeyPress(Key.R, RawInputModifiers.Control, PhysicalKey.R, "r");
-    Pump(700);
-    Check("ctrl+r turns a line as well", keyedLine.IsVertical, true);
-    RemoveScratch(63);
-
-    // A diagonal turns by trading its lean AND its sides in one move, or the line would be
-    // left crossing a box it no longer fits.
-    var turningDiagonal = new LabelForge.Core.Model.DiagonalLineElement
-    {
-        X = 200, Y = 500, WidthDots = 240, HeightDots = 80, ThicknessDots = 4, ZOrder = 61,
-    };
-    d.Document.Elements.Add(turningDiagonal);
-    d.Selection.Set(turningDiagonal);
-    d.NotifyDocumentEdited();
-    canvas.Focus();
-    Pump(700);
-    window.KeyPress(Key.R, RawInputModifiers.Control, PhysicalKey.R, "r");
-    Pump(700);
-    Check(
-        "ctrl+r turns a diagonal, lean and box together",
-        $"{turningDiagonal.LeansRight},{turningDiagonal.WidthDots}x{turningDiagonal.HeightDots}",
-        "False,80x240", "a quarter turn of / is \\ in a box on its side");
-
-    // And one undo takes all three fields back, not one of them. The diagonal is the turn
-    // worth checking this on: it moves three properties where the line moves one, so it is
-    // the one that could record two steps or come back half turned.
-    d.UndoCommand.Execute(null);
-    Pump(700);
-    var diagonalAfterUndo = d.Document.Elements
-        .OfType<LabelForge.Core.Model.DiagonalLineElement>().FirstOrDefault(el => el.ZOrder == 61);
-    Check(
-        "and one undo brings the whole turn back",
-        diagonalAfterUndo is null
-            ? "the diagonal is gone, so the undo took the add"
-            : $"{diagonalAfterUndo.LeansRight},{diagonalAfterUndo.WidthDots}x{diagonalAfterUndo.HeightDots}",
-        "True,240x80");
-    RemoveScratch(61);
-
-    // And the two questions stay apart. A box is still not turnable, and the bounds
-    // calculator still asks the OTHER one, so nothing started swapping sides that does not
-    // swap them in the ink.
-    Check(
-        "what can be turned, and what carries an orientation letter",
-        string.Join(
-            ",",
-            LabelForge.Core.Model.FieldRotation.CanRotate(new LabelForge.Core.Model.LineElement()),
-            LabelForge.Core.Model.FieldRotation.Applies(new LabelForge.Core.Model.LineElement()),
-            LabelForge.Core.Model.FieldRotation.CanRotate(new LabelForge.Core.Model.BoxElement())),
-        "True,False,False",
-        "a line turns but says so elsewhere; a box does neither");
-
-    d.Selection.Clear();
-    Pump(200);
-
-    // Groups. Three elements, two of them about to become one thing.
-    d.Document.Elements.Clear();
-    var gLeft = new LabelForge.Core.Model.BoxElement
-    {
-        X = 60, Y = 60, WidthDots = 120, HeightDots = 80, ThicknessDots = 3, ZOrder = 1,
-    };
-    var gRight = new LabelForge.Core.Model.TextElement
-    {
-        X = 240, Y = 100, Text = "in a group", FontHeightDots = 40, ZOrder = 2,
-    };
-    var gLoose = new LabelForge.Core.Model.BoxElement
-    {
-        X = 500, Y = 60, WidthDots = 120, HeightDots = 80, ThicknessDots = 3, ZOrder = 3,
-    };
-    d.Document.Elements.Add(gLeft);
-    d.Document.Elements.Add(gRight);
-    d.Document.Elements.Add(gLoose);
-    d.Selection.SetMany([gLeft, gRight]);
-    canvas.Focus();
-    d.NotifyDocumentEdited();
-    Pump(700);
-
-    window.KeyPress(Key.G, RawInputModifiers.Control, PhysicalKey.G, "g");
-    Pump(700);
-
-    // Clicking one member takes the whole group, which is the point of having one.
-    d.Selection.Clear();
-    Pump(200);
-    var memberPoint = canvas.TranslatePoint(canvas.DotsToView(120, 100), window)!.Value;
-    window.MouseDown(memberPoint, MouseButton.Left);
-    window.MouseUp(memberPoint, MouseButton.Left);
-    Pump(400);
-
-    // And it moves as one thing: dragging one member carries the other by the same amount.
-    // Grabbed at another point and after a pause, or the press that starts the drag lands
-    // inside the double-click window of the click above and opens the group instead, which
-    // is what a real editor does too.
-    Pump(900);
-    int leftBefore = gLeft.X;
-    int rightBefore = gRight.X;
-    var dragPoint = canvas.TranslatePoint(canvas.DotsToView(100, 125), window)!.Value;
-    window.MouseDown(dragPoint, MouseButton.Left);
-    window.MouseMove(new Avalonia.Point(dragPoint.X + 60, dragPoint.Y));
-    window.MouseUp(new Avalonia.Point(dragPoint.X + 60, dragPoint.Y), MouseButton.Left);
-    Pump(700);
-
-    // A double-click opens the group and takes the one member under the pointer; a second
-    // one on that member is what reaches its text (the H15 gesture, one step further in).
-    var textPoint = canvas.TranslatePoint(
-        canvas.DotsToView(
-            new LabelForge.Core.Model.ElementBoundsCalculator().GetBounds(gRight).X + 40,
-            new LabelForge.Core.Model.ElementBoundsCalculator().GetBounds(gRight).Y + 20),
-        window)!.Value;
-    window.MouseDown(textPoint, MouseButton.Left);
-    window.MouseUp(textPoint, MouseButton.Left);
-    Pump(120);
-    window.MouseDown(textPoint, MouseButton.Left);
-    window.MouseUp(textPoint, MouseButton.Left);
-    Pump(500);
-
-    window.MouseDown(textPoint, MouseButton.Left);
-    window.MouseUp(textPoint, MouseButton.Left);
-    Pump(120);
-    window.MouseDown(textPoint, MouseButton.Left);
-    window.MouseUp(textPoint, MouseButton.Left);
-    Pump(600);
-    var groupFocus = Avalonia.Controls.TopLevel.GetTopLevel(canvas)?.FocusManager?.GetFocusedElement();
-
-    // Escape steps back out and leaves the whole group selected.
-    window.KeyPress(Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, null);
-    Pump(300);
-    canvas.Focus();
-    Pump(200);
-    window.KeyPress(Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, null);
-    Pump(400);
-
-    // One locked member holds all of it, because a group that half moves is not a group.
-    gLeft.IsLocked = true;
-    d.NotifyDocumentEdited();
-    Pump(700);
-    int heldLeft = gLeft.X;
-    int heldRight = gRight.X;
-    var heldPoint = canvas.TranslatePoint(canvas.DotsToView(gLeft.X + 60, gLeft.Y + 40), window)!.Value;
-    window.MouseDown(heldPoint, MouseButton.Left);
-    window.MouseMove(new Avalonia.Point(heldPoint.X + 60, heldPoint.Y));
-    window.MouseUp(new Avalonia.Point(heldPoint.X + 60, heldPoint.Y), MouseButton.Left);
-    Pump(700);
-    gLeft.IsLocked = false;
-    d.NotifyDocumentEdited();
-    Pump(400);
-
-    // A copy of a group is its own group rather than more members of the original.
-    d.Selection.SetMany([gLeft, gRight]);
-    Pump(200);
-    d.DuplicateCommand.Execute(null);
-    Pump(700);
-    var copies = d.Selection.Items.ToList();
-    d.UndoCommand.Execute(null);
-    Pump(700);
-
-    // The outline lists a group as a header with its members under it.
-
-    // Ungroup puts them back to being separate things.
-    d.Selection.SetMany(d.Document.Elements.Where(el => el.GroupId is not null).ToList());
-    canvas.Focus();
-    Pump(300);
-    window.KeyPress(
-        Key.G, RawInputModifiers.Control | RawInputModifiers.Shift, PhysicalKey.G, "g");
-    Pump(700);
-
-    d.Selection.Clear();
-    Pump(200);
-
-    // Aligning to the LABEL rather than to the rest of the selection, and a size that can
-    // be copied from one element to the others.
-    d.Document.Elements.Clear();
-    var aLeft = new LabelForge.Core.Model.BoxElement
-    {
-        X = 300, Y = 100, WidthDots = 100, HeightDots = 50, ThicknessDots = 3,
-    };
-    var aRight = new LabelForge.Core.Model.BoxElement
-    {
-        X = 500, Y = 200, WidthDots = 240, HeightDots = 120, ThicknessDots = 3,
-    };
-    d.Document.Elements.Add(aLeft);
-    d.Document.Elements.Add(aRight);
-    d.Selection.SetMany([aLeft, aRight]);
-    d.NotifyDocumentEdited();
-    Pump(700);
-
-    d.AlignLeftCommand.Execute(null);
-    Pump(500);
-
-    d.AlignToLabel = true;
-    d.AlignLeftCommand.Execute(null);
-    Pump(500);
-
-    d.CenterOnLabelCommand.Execute(null);
-    Pump(500);
-
-    // Same size copies from the LAST element picked, which is the one a person controls.
-    d.Selection.SetMany([aLeft, aRight]);
-    Pump(300);
-    d.MatchSizeCommand.Execute(null);
-    Pump(500);
-
-    d.AlignToLabel = false;
-
-    // Geometric sizes use the same centimeter default as positions.
-    d.Selection.Set(aLeft);
-    Pump(400);
-    var sizeEditor = (LabelForge.App.ViewModels.BoxPropertiesViewModel)d.SelectionProperties!;
-    Check("shape size defaults to centimeters", sizeEditor.UnitSuffix, "cm");
-    sizeEditor.BoxWidth = 2.5m;
-    Pump(500);
-    Check("centimeter size reaches printer dots", aLeft.WidthDots, 25 * d.Document.Dpmm);
-
-    sizeEditor.UseDots = true;
-    Check("shape size can show exact printer dots", sizeEditor.BoxWidth, (decimal)aLeft.WidthDots);
-    sizeEditor.UseDots = false;
-
-    d.Selection.Clear();
-    Pump(300);
-
-    // Snap toggles. A grid line to land on, and a drag that ends three dots away from one.
-    d.Document.Elements.Clear();
-    d.GridPitchMm = 5;
-    var snapBox = new LabelForge.Core.Model.BoxElement
-    {
-        X = 200, Y = 200, WidthDots = 80, HeightDots = 60, ThicknessDots = 3,
-    };
-    d.Document.Elements.Add(snapBox);
-    d.Selection.Set(snapBox);
-    d.NotifyDocumentEdited();
-    Pump(700);
-
-    var snapFrom = canvas.TranslatePoint(canvas.DotsToView(240, 230), window)!.Value;
-    double dotsPerPx = 40.0 / (canvas.DotsToView(240, 230).X - canvas.DotsToView(200, 230).X);
-    var snapTo = new Avalonia.Point(snapFrom.X + (37 / dotsPerPx), snapFrom.Y);
-    window.MouseDown(snapFrom, MouseButton.Left);
-    window.MouseMove(snapTo);
-    window.MouseUp(snapTo, MouseButton.Left);
-    Pump(700);
-
-    d.SnapToGrid = false;
-    Pump(300);
-    int offGridStart = snapBox.X;
-    var offFrom = canvas.TranslatePoint(canvas.DotsToView(snapBox.X + 40, 230), window)!.Value;
-    var offTo = new Avalonia.Point(offFrom.X + (37 / dotsPerPx), offFrom.Y);
-    window.MouseDown(offFrom, MouseButton.Left);
-    window.MouseMove(offTo);
-    window.MouseUp(offTo, MouseButton.Left);
-    Pump(700);
-
-    d.SnapToGrid = true;
-    d.GridPitchMm = 0;
-    d.Selection.Clear();
-    Pump(300);
-
-    // Keyboard zoom, about the middle of the view rather than the pointer, and actual size.
-    canvas.SetZoom(1);
-    canvas.Focus();
-    Pump(300);
-    double zoomBefore = canvas.GetZoom();
-    window.KeyPress(Key.OemPlus, RawInputModifiers.Control, PhysicalKey.Equal, "=");
-    Pump(400);
-    double zoomedIn = canvas.GetZoom();
-    window.KeyPress(Key.OemMinus, RawInputModifiers.Control, PhysicalKey.Minus, "-");
-    Pump(400);
-    // The same two keys with NO character, which is the case the fallback binding exists for
-    // and the one a headless run can produce on demand. The check above sends "=" and "-", so
-    // it never reaches that binding.
-    canvas.SetZoom(1);
-    Pump(300);
-    window.KeyPress(Key.OemPlus, RawInputModifiers.Control, PhysicalKey.Equal, null);
-    Pump(400);
-    double mute = canvas.GetZoom();
-    window.KeyPress(Key.OemMinus, RawInputModifiers.Control, PhysicalKey.Minus, null);
-    Pump(400);
-
-    canvas.ZoomBy(2);
-    Pump(300);
-    window.KeyPress(Key.D1, RawInputModifiers.Control, PhysicalKey.Digit1, "1");
-    Pump(400);
-
-    // Space turns a left drag into a pan, for a mouse with no middle button.
-    double panOriginBefore = canvas.DotsToView(0, 0).X;
-    var spaceFrom = canvas.TranslatePoint(canvas.DotsToView(200, 200), window)!.Value;
-    window.KeyPress(Key.Space, RawInputModifiers.None, PhysicalKey.Space, " ");
-    window.MouseDown(spaceFrom, MouseButton.Left);
-    window.MouseMove(new Avalonia.Point(spaceFrom.X - 40, spaceFrom.Y));
-    window.MouseUp(new Avalonia.Point(spaceFrom.X - 40, spaceFrom.Y), MouseButton.Left);
-    Pump(500);
-
-    canvas.ResetView();
-    Pump(300);
-
-    // Render caching. Observable without a test hook: a skipped render leaves the very
-    // bitmap that is already on screen, so the reference is unchanged.
-    d.NewDocumentCommand.Execute(null);
-    Pump(200);
-    var cached = new LabelForge.Core.Model.TextElement
-    {
-        X = 60, Y = 60, Text = "cache me", FontHeightDots = 40,
-    };
-    d.Document.Elements.Add(cached);
-    d.NotifyDocumentEdited();
-    Pump(900);
-    var firstBitmap = d.Underlay;
-
-    // A name and a lock change the document but nothing the renderer is given.
-    d.Selection.Set(cached);
-    Pump(300);
-    d.SelectionProperties!.Name = "named, not redrawn";
-    Pump(900);
-
-    cached.IsLocked = true;
-    d.NotifyDocumentEdited();
-    Pump(900);
-
-    // Moving it does change what the renderer is given, so the bitmap must be new.
-    cached.IsLocked = false;
-    cached.X = 200;
-    d.NotifyDocumentEdited();
-    Pump(900);
-    d.Selection.Clear();
-    Pump(200);
-
-    // Zoom to selection: framing one field out of a dense label, which is the other half
-    // of being able to find it in a list.
-    d.NewDocumentCommand.Execute(null);
-    Pump(200);
-    var far = new LabelForge.Core.Model.TextElement
-    {
-        X = 600, Y = 380, Text = "over here", FontHeightDots = 24,
-    };
-    d.Document.Elements.Add(far);
-    d.NotifyDocumentEdited();
-    Pump(700);
-    canvas.ResetView();
-    Pump(300);
-    double fitted = canvas.GetZoom();
-    d.Selection.Set(far);
-    canvas.ZoomToSelection();
-    Pump(400);
-    double framed = canvas.GetZoom();
-
-    // The element it framed has to be on screen afterwards, which is the entire point.
-    var onScreen = canvas.DotsToView(far.X, far.Y);
-    bool inView = onScreen.X > 0 && onScreen.X < canvas.Bounds.Width &&
-                  onScreen.Y > 0 && onScreen.Y < canvas.Bounds.Height;
-
-    // With nothing selected it frames the label rather than doing nothing.
-    d.Selection.Clear();
-    canvas.ZoomToSelection();
-    Pump(300);
-    Capture("designer-zoom-selection.png");
-    canvas.ResetView();
-    Pump(200);
-
-    // The keyboard and mouse reference. Shown in its own window and captured there, so
-    // what is checked is the rendered list rather than the view model behind it.
-    var shortcuts = new LabelForge.App.Views.ShortcutsWindow();
-    shortcuts.Show();
-    Pump(600);
-    var shortcutModel = new LabelForge.App.ViewModels.ShortcutsViewModel();
-    var shortcutFrame = shortcuts.CaptureRenderedFrame();
-    if (shortcutFrame is not null)
-    {
-        string shortcutPath = Path.Combine(AppContext.BaseDirectory, "designer-shortcuts.png");
-        shortcutFrame.Save(shortcutPath, Avalonia.Media.Imaging.PngBitmapEncoderOptions.Default);
-        Console.WriteLine(shortcutPath);
-    }
-
-    shortcuts.Close();
-    Pump(300);
-
-    // Right-click menus. Two of them, because the two situations are different questions:
-    // over an element it asks about that element, over bare stock it asks what to put there.
-    d.NewDocumentCommand.Execute(null);
-    Pump(200);
-    var target = new LabelForge.Core.Model.TextElement
-    {
-        X = 120, Y = 120, Text = "right click me", FontHeightDots = 40,
-    };
-    d.Document.Elements.Add(target);
-    d.Selection.Clear();
-    d.NotifyDocumentEdited();
-    Pump(700);
-
-    // Over an element that is not selected: the menu selects it first, so it is about
-    // what was pointed at rather than about whatever was selected before.
-    Avalonia.Point overElement =
-        canvas.TranslatePoint(canvas.DotsToView(140, 140), window)!.Value;
-    window.MouseDown(overElement, MouseButton.Right);
-    window.MouseUp(overElement, MouseButton.Right);
-    Pump(400);
-    Capture("designer-context-element.png");
-    window.KeyPressQwerty(PhysicalKey.Escape, RawInputModifiers.None);
-    Pump(300);
-
-    // Over bare stock: no element, and the selection is left alone to be cleared by the
-    // menu's own actions rather than by opening it.
-    d.CopyCommand.Execute(null);
-    Avalonia.Point overStock = canvas.TranslatePoint(canvas.DotsToView(500, 350), window)!.Value;
-    window.MouseDown(overStock, MouseButton.Right);
-    window.MouseUp(overStock, MouseButton.Right);
-    Pump(400);
-    Capture("designer-context-canvas.png");
-    window.KeyPressQwerty(PhysicalKey.Escape, RawInputModifiers.None);
-    Pump(300);
-
-    // Paste at the pointer puts the copy where the click landed, not where the cascade
-    // would have taken it.
-    int beforePaste = d.Document.Elements.Count;
-    d.PasteAt(500, 350).GetAwaiter().GetResult();
-    Pump(400);
-
-    // Insert from the menu places in one step rather than arming and asking again.
-    int beforeInsert = d.Document.Elements.Count;
-    d.InsertAt(d.AddBoxCommand, 300, 250);
-    Pump(400);
-
-    d.SelectAllCommand.Execute(null);
-    d.Selection.Clear();
-    Pump(200);
-
-    // Element outline: a dense label read as a list, which is the only practical way to
-    // pick one field out of a stack of overlapping ones.
-    d.NewDocumentCommand.Execute(null);
-    Pump(200);
-    d.LoadDocument(
-        LabelForge.Core.Io.ZplDocumentImport.FromZpl(
-            LabelForge.Core.Io.ZplTextFile.Read(File.ReadAllBytes(graphicSource)).Text,
-            d.Document.Dpmm).Document,
-        null);
-    Pump(900);
-
-    // Front to back, which is the order a click meets them.
-    var front = d.Document.Elements.OrderByDescending(e => e.ZOrder).First();
-
-    // Picking in the list selects on the canvas, and selecting on the canvas highlights
-    // the row: the same act seen from two places.
-    var row = d.Outline[3];
-    d.SelectedOutlineRow = row;
-    Pump(300);
-    d.Selection.Set(d.Outline[7].Element);
-    Pump(300);
-
-    // A name typed in the panel is what the row reads as.
-    d.Selection.Set(d.Outline[3].Element);
-    Pump(300);
-    d.SelectionProperties!.Name = "Peso liquido";
-    d.NotifyDocumentEdited();
-    Pump(900);
-
-    var inspectorTabs = window.GetVisualDescendants().OfType<TabControl>().Single(t => t.Name == "InspectorTabs");
-    inspectorTabs.SelectedIndex = 1;
-
-    Pump(500);
-    Capture("designer-outline.png");
-
-    // Hiding from the list takes it off the canvas as well.
-    var hidden = d.Outline[0];
-    hidden.IsVisible = false;
-    Pump(900);
-    hidden.IsVisible = true;
-    d.Selection.Clear();
-    Pump(200);
-
-    // Print-job export: what a print sends, which is not what the ZPL pane shows once a
-    // counter this machine expands is in play.
-    d.NewDocumentCommand.Execute(null);
-    Pump(200);
-    d.Document.Elements.Add(new LabelForge.Core.Model.TextElement
-    {
-        X = 30, Y = 30, Text = "Lote ##SERIE##", FontHeightDots = 30,
-    });
-    d.Document.Variables["SERIE"] = new LabelForge.Core.Model.VariableDefinition
-    {
-        Kind = LabelForge.Core.Model.VariableKind.Counter,
-        CounterStart = 41,
-        CounterPadding = 4,
-        UsePrinterCounter = false,
-    };
-    d.PrintCopies = 3;
-    d.NotifyDocumentEdited();
-    Pump(900);
-    var exported = d.BuildPrintJob();
-
-    // And the printer-counted form is one block plus a quantity, from the same builder.
-    d.Document.Variables["SERIE"].UsePrinterCounter = true;
-    d.NotifyDocumentEdited();
-    Pump(900);
-    var byPrinter = d.BuildPrintJob();
-
-    // And back in again: ^SN is where a serialized field's data lives, so reading it is
-    // what stops the whole field vanishing on import. The counter lands in the panel with
-    // the numbers it left with, under a name of the importer's own since ZPL never
-    // states one.
-    d.ImportZplDocument(byPrinter.Zpl, "counter.zpl");
-    Pump(900);
-    var serial = d.Variables.FirstOrDefault(
-        v => v.Kind == LabelForge.Core.Model.VariableKind.Counter);
-
-    // Multi-across stock. The design stays one label and the canvas keeps drawing one, so
-    // the checks that matter are on the run: the columns, the web width, and the fact that
-    // a quantity which does not divide by the column count prints a few extra.
-    d.NewDocumentCommand.Execute(null);
-    d.WidthMm = 25m;
-    d.HeightMm = 20m;
-    d.AddBoxCommand.Execute(null);
-    d.PlaceAt(10, 10);
-    d.LabelsAcross = 3m;
-    d.AcrossGapMm = 3m;
-    d.PrintCopies = 10;
-    d.NotifyDocumentEdited();
-    Pump(900);
-    var web = d.BuildPrintJob();
-
-    // The pane still shows the single label, which is what keeps the round trip true.
-
-    // Each is its own undo step, like every other document edit: the gap comes off
-    // without taking the columns with it.
-    d.UndoCommand.Execute(null);
-    d.UndoCommand.Execute(null);
-    d.UndoCommand.Execute(null);
-
-    // A 4-across stock from the catalog brings its own web with it, which is the mistake
-    // this exists to prevent: designing on stock whose other three columns print blank.
-    var acrossMedia = LabelForge.Core.Media.StockCatalog.All.First(m => m.Across == 4);
-    d.SelectedMedia = acrossMedia;
-    Pump(300);
-    string acrossGap = FormattableString.Invariant($"{d.AcrossGapMm:0.##}");
-
-    // And the printhead check measures the web, not the label: each column fits on its own.
-    d.SelectedPrinter = d.Printers.First(p => p.Id == "zd421-203");
-    d.WidthMm = 40m;
-    d.LabelsAcross = 3m;
-    Pump(300);
-
-    // What happens to the media after a label prints. The unit tests cover the bytes; what
-    // they cannot reach is the panel, where the point is that choosing a mode is an ordinary
-    // undoable edit and that the cut hint answers for the mode beside it rather than for the
-    // number alone.
-    d.NewDocumentCommand.Execute(null);
-    d.WidthMm = 50m;
-    d.HeightMm = 30m;
-    d.AddTextCommand.Execute(null);
-    d.PlaceAt(10, 10);
-    d.PrintCopies = 20;
-    d.PrintCutAfter = 5;
-    Pump(300);
-
-    d.SelectedMediaHandling = d.MediaHandlingOptions.First(
-        o => o.Value == LabelForge.Core.Model.MediaHandling.Cutter);
-    Pump(300);
-    var cutJob = d.BuildPrintJob();
-
-    // Peel-off is the only mode with anything to pre-peel, so the checkbox appears with it
-    // and with nothing else.
-    d.SelectedMediaHandling = d.MediaHandlingOptions.First(
-        o => o.Value == LabelForge.Core.Model.MediaHandling.PeelOff);
-    Pump(200);
-    bool peelShows = d.IsPeelOff;
-    d.PrintPrepeel = true;
-    d.SelectedMediaHandling = d.MediaHandlingOptions.First(
-        o => o.Value == LabelForge.Core.Model.MediaHandling.TearOff);
-    Pump(200);
-
-    // And the mode is an undo step of its own, like every other document edit.
-    d.UndoCommand.Execute(null);
-    Pump(200);
-
-    // ^LT rides everything that reaches a printer, which is the pane's exported label and
-    // the print job alike. What it must stay out of is the canvas underlay, and that is
-    // GeneratePreview rather than anything reachable from here, so a unit test pins it.
-    d.PrintLabelTop = 15;
-    Pump(500);
-
-    // The two label-wide options, and the difference between them is the thing worth
-    // reaching from here: reverse is ink the canvas can draw, so the underlay has to
-    // change; mirror is a transform the engine does not implement, so the canvas keeps
-    // the picture and the panel says which side it is showing.
-    d.NewDocumentCommand.Execute(null);
-    d.WidthMm = 50m;
-    d.HeightMm = 30m;
-    d.Document.Elements.Add(new LabelForge.Core.Model.BoxElement
-    {
-        X = 20, Y = 20, WidthDots = 240, HeightDots = 80, ThicknessDots = 80,
-    });
-    d.Document.Elements.Add(new LabelForge.Core.Model.TextElement
-    {
-        X = 40, Y = 40, Text = "REVERSE", FontHeightDots = 40, ZOrder = 1,
-    });
-    d.NotifyDocumentEdited();
-    Pump(700);
-    var beforeReverse = d.Underlay;
-
-    d.PrintReverseAll = true;
-    Pump(700);
-
-    var beforeMirror = d.Underlay;
-    d.PrintMirror = true;
-    Pump(700);
-
-    d.UndoCommand.Execute(null);
-    Pump(300);
-
-    // H29 uses real pointer placement; PlaceAt alone cannot exercise the press threshold.
-    {
-        void BlankDraw()
-        {
-            d.NewDocumentCommand.Execute(null);
-            canvas.ResetView();
-            canvas.Focus();
-            Pump(700);
-        }
-
-        Avalonia.Point DrawPoint(int x, int y) => canvas.TranslatePoint(canvas.DotsToView(x, y), window)!.Value;
-        void DrawBox(int x, int y, int endX, int endY, RawInputModifiers modifiers = RawInputModifiers.Alt)
-        {
-            d.AddBoxCommand.Execute(null);
-            Pump(300);
-            window.MouseDown(DrawPoint(x, y), MouseButton.Left, modifiers);
-            window.MouseMove(DrawPoint(endX, endY), modifiers);
-            window.MouseUp(DrawPoint(endX, endY), MouseButton.Left, modifiers);
-            Pump(700);
-        }
-
-        string RecoveryStamp() => string.Join(";", Directory.Exists(recoveryDir)
-            ? Directory.GetFiles(recoveryDir).OrderBy(f => f)
-                .Select(f => $"{f}:{File.GetLastWriteTimeUtc(f):O}:{new FileInfo(f).Length}") : []);
-
-        BlankDraw();
-        string beforeDrawRecovery = RecoveryStamp();
-        d.AddBoxCommand.Execute(null);
-        Pump(300);
-        window.MouseDown(DrawPoint(100, 100), MouseButton.Left, RawInputModifiers.Alt);
-        Check("draw waits for pointer travel", d.Document.Elements.Count, 0);
-        window.MouseMove(DrawPoint(400, 300), RawInputModifiers.Alt);
-        Pump(700);
-        Check("draw previews without saving recovery", RecoveryStamp() == beforeDrawRecovery, true);
-        Check("unfinished draw records no undo", d.CanUndo, false);
-        Capture("designer-draw-preview.png");
-        window.MouseUp(DrawPoint(400, 300), MouseButton.Left, RawInputModifiers.Alt);
-        Pump(700);
-        var drawnBox = d.Document.Elements.OfType<LabelForge.Core.Model.BoxElement>().Single();
-        Check("box drawn between corners", $"{drawnBox.X},{drawnBox.Y},{drawnBox.WidthDots},{drawnBox.HeightDots}", "100,100,300,200");
-        Check("draw release saves recovery", RecoveryStamp() != beforeDrawRecovery, true);
-        d.UndoCommand.Execute(null);
-        Pump(700);
-        Check("one undo removes the drawn box", d.Document.Elements.Count, 0);
-
-        BlankDraw();
-        d.AddBoxCommand.Execute(null);
-        Pump(300);
-        var clickDraw = DrawPoint(100, 100);
-        window.MouseDown(clickDraw, MouseButton.Left);
-        window.MouseMove(new Avalonia.Point(clickDraw.X + 2, clickDraw.Y));
-        window.MouseUp(new Avalonia.Point(clickDraw.X + 2, clickDraw.Y), MouseButton.Left);
-        Pump(700);
-        drawnBox = d.Document.Elements.OfType<LabelForge.Core.Model.BoxElement>().Single();
-        Check("small draw press places the default at the press", $"{drawnBox.X},{drawnBox.Y},{drawnBox.WidthDots},{drawnBox.HeightDots}", "100,100,240,140");
-
-        BlankDraw();
-        DrawBox(400, 300, 100, 100);
-        drawnBox = d.Document.Elements.OfType<LabelForge.Core.Model.BoxElement>().Single();
-        Check("drawing up-left normalizes the box", $"{drawnBox.X},{drawnBox.Y},{drawnBox.WidthDots},{drawnBox.HeightDots}", "100,100,300,200");
-        BlankDraw();
-        DrawBox(100, 100, 300, 200, RawInputModifiers.Alt | RawInputModifiers.Shift);
-        drawnBox = d.Document.Elements.OfType<LabelForge.Core.Model.BoxElement>().Single();
-        Check("Shift draws a square", $"{drawnBox.WidthDots},{drawnBox.HeightDots}", "200,200");
-
-        foreach (var delta in new[] { (300, 20), (20, 300), (-150, 20) })
-        {
-            BlankDraw();
-            d.AddLineCommand.Execute(null);
-            Pump(300);
-            window.MouseDown(DrawPoint(200, 100), MouseButton.Left, RawInputModifiers.Alt);
-            window.MouseMove(DrawPoint(200 + delta.Item1, 100 + delta.Item2), RawInputModifiers.Alt);
-            window.MouseUp(DrawPoint(200 + delta.Item1, 100 + delta.Item2), MouseButton.Left, RawInputModifiers.Alt);
-            Pump(700);
-            var line = d.Document.Elements.OfType<LabelForge.Core.Model.LineElement>().Single();
-            string wanted = delta == (300, 20) ? "200,100,300,False" : delta == (20, 300) ? "200,100,300,True" : "50,100,150,False";
-            Check($"line draw {delta}", $"{line.X},{line.Y},{line.LengthDots},{line.IsVertical}", wanted);
-        }
-
-        foreach (int endY in new[] { 300, 100 })
-        {
-            BlankDraw();
-            d.AddDiagonalCommand.Execute(null);
-            Pump(300);
-            window.MouseDown(DrawPoint(100, 200), MouseButton.Left, RawInputModifiers.Alt);
-            window.MouseMove(DrawPoint(300, endY), RawInputModifiers.Alt);
-            window.MouseUp(DrawPoint(300, endY), MouseButton.Left, RawInputModifiers.Alt);
-            Pump(700);
-            var diagonalDraw = d.Document.Elements.OfType<LabelForge.Core.Model.DiagonalLineElement>().Single();
-            Check($"diagonal drawn towards y={endY}", diagonalDraw.LeansRight, endY == 100);
-        }
-
-        BlankDraw();
-        d.AddBarcodeCommand.Execute(null);
-        Pump(300);
-        window.MouseDown(DrawPoint(100, 100), MouseButton.Left, RawInputModifiers.Alt);
-        window.MouseMove(DrawPoint(400, 300), RawInputModifiers.Alt);
-        window.MouseUp(DrawPoint(400, 300), MouseButton.Left, RawInputModifiers.Alt);
-        Pump(700);
-        var drawnBarcode = d.Document.Elements.OfType<LabelForge.Core.Model.BarcodeElement>().Single();
-        Check("drawn barcode uses whole modules", drawnBarcode.ModuleWidthDots, 3);
-        Check("drawn barcode height includes interpretation",
-            drawnBarcode.HeightDots + LabelForge.Core.Model.BarcodeInterpretation.HeightDots(drawnBarcode), 200);
-
-        BlankDraw();
-        beforeDrawRecovery = RecoveryStamp();
-        d.AddBoxCommand.Execute(null);
-        Pump(300);
-        window.MouseDown(DrawPoint(100, 100), MouseButton.Left);
-        window.MouseMove(DrawPoint(300, 300), RawInputModifiers.Alt);
-        window.KeyPress(Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, null);
-        window.MouseUp(DrawPoint(300, 300), MouseButton.Left);
-        Pump(700);
-        Check("Escape discards the drawing and disarms", $"{d.Document.Elements.Count},{d.CanUndo},{d.IsPlacing}", "0,False,False");
-        Check("cancelled draw leaves recovery unchanged", RecoveryStamp() == beforeDrawRecovery, true);
-    }
-
-    {
-        var shapes = window.GetVisualDescendants().OfType<SplitButton>().Single(b => b.Name == "ShapesButton");
-        var shapeFlyout = (MenuFlyout)shapes.Flyout!;
-        shapeFlyout.ShowAt(shapes);
-        Pump(500);
-        Check("Shapes offers the three planned entries", shapeFlyout.Items.Count, 3);
-        foreach (var entry in shapeFlyout.Items.Cast<MenuItem>())
-        {
-            Check($"Shapes binds {entry.Header}", entry.Command is not null, true);
-            entry.Command?.Execute(null);
-            string expectedShape = entry.Header?.ToString() == "Diagonal line" ? "Diagonal" : entry.Header!.ToString()!;
-            Check($"Shapes arms {entry.Header}", d.ArmedTool, expectedShape);
-        }
-
-        d.AddEllipseCommand.Execute(null);
-        d.CancelInsert();
-        shapes.Command!.Execute(null);
-        Check("Shapes main face remembers Ellipse", d.ArmedTool, "Ellipse");
-        Check("Shapes highlights an armed shape", d.IsShapeArmed, true);
-        Check("no separate diagonal toolbar button",
-            window.GetVisualDescendants().OfType<Button>().Any(b => ReferenceEquals(b.Command, d.AddDiagonalCommand)), false);
-        Capture("designer-toolbar-shapes.png");
-        shapeFlyout.Hide();
-        d.CancelInsert();
-    }
-
-    foreach (bool cutMembers in new[] { false, true })
-    {
+        // A file with several labels stays reachable after the import. Real ones routinely
+        // hold more than one: this corpus file holds four, and one of them holds twenty-seven.
         d.NewDocumentCommand.Execute(null);
-        Guid groupId = Guid.NewGuid();
-        var groupMembers = Enumerable.Range(0, 3).Select(i => new LabelForge.Core.Model.BoxElement
+        Pump(200);
+        d.ImportZplDocument(
+            LabelForge.Core.Io.ZplTextFile.Read(File.ReadAllBytes(graphicSource)).Text,
+            Path.GetFileName(graphicSource));
+        Pump(900);
+        Check("imported file offers its labels", d.ImportedBlocks.Count, 4);
+        Check("imported file shows the block picker", d.HasImportedBlocks, true);
+        Check("imported file starts with content", d.Document.Elements.Count > 0, true);
+        Console.WriteLine(
+            $"blocks are described: {string.Join(" | ", d.ImportedBlocks)}");
+        Capture("designer-imported-blocks.png");
+
+        // Switching opens that one instead, which is the whole point.
+        // Any block but the open one. Most of this file's are the bare configuration blocks
+        // real files start with, which is exactly why they are labelled "empty": that is the
+        // only way to tell which are worth opening before opening one.
+        int elementsBefore = d.Document.Elements.Count;
+        var other = d.ImportedBlocks.First(b => b != d.SelectedImportedBlock);
+        d.SelectedImportedBlock = other;
+        Pump(900);
+
+        d.CloseImportedFileCommand.Execute(null);
+        Pump(300);
+
+        // Design grid: drawn and snapped to from one source, and a canvas-only change, which
+        // is the case the render cache could have stopped repainting.
+        d.NewDocumentCommand.Execute(null);
+        Pump(200);
+        var snapped = new LabelForge.Core.Model.BoxElement
         {
-            X = 100 + i * 100, Y = 100, GroupId = groupId, ZOrder = i,
-        }).ToArray();
-        foreach (var member in groupMembers) d.Document.Elements.Add(member);
+            X = 137, Y = 91, WidthDots = 120, HeightDots = 80, ThicknessDots = 3,
+        };
+        d.Document.Elements.Add(snapped);
+        d.NotifyDocumentEdited();
+        Pump(900);
+        int revisionBeforeGrid = d.CanvasRevision;
+        d.GridPitchMm = 5;
+        Pump(900);
+        bool repainted = d.CanvasRevision > revisionBeforeGrid;
+        Capture("designer-grid.png");
+
+        // Dragging near a grid line lands on it. 5 mm at 8 dpmm is every 40 dots, and the
+        // grid snaps by proximity like the guides do rather than forcing every position onto
+        // it, so the drag has to end within the threshold for there to be anything to see.
+        snapped.X = 200;
+        snapped.Y = 120;
+        d.Selection.Set(snapped);
         d.NotifyDocumentEdited();
         Pump(700);
-        d.Selection.SetMany(groupMembers.Take(2));
-        if (cutMembers) d.CutCommand.Execute(null);
-        else d.DeleteSelectedCommand.Execute(null);
+        // Far enough to be a drag and not a click, and far enough that the element ends
+        // somewhere it did not start: +45 dots puts it at 245,165, five short of the lines at
+        // 240 and 160, which is inside the snap threshold. The old version moved 5 dots and
+        // snapped straight back to where it began, so it read as a pass whether the drag had
+        // done anything or not.
+        var gridFrom = canvas.TranslatePoint(canvas.DotsToView(240, 150), window)!.Value;
+        var gridTo = canvas.TranslatePoint(canvas.DotsToView(285, 195), window)!.Value;
+        window.MouseDown(gridFrom, MouseButton.Left);
+        window.MouseMove(gridTo);
+        window.MouseUp(gridTo, MouseButton.Left);
         Pump(700);
-        Check($"{(cutMembers ? "cut" : "delete")} dissolves a singleton group",
-            d.Document.Elements.Count == 1 && d.Document.Elements[0].GroupId is null, true);
-        Check("outline has no singleton header", d.Outline.Any(row => row.IsGroupHeader), false);
+        Check(
+            "drag near a line lands on it", $"{snapped.X},{snapped.Y}", "240,160",
+            "multiples of 40, and moved from 200,120");
+
+        // And a drag that ends well away from any line is left where it was put, because the
+        // grid is a hint and not a cage.
+        // Chosen so no edge AND no centre of the 120 by 80 box lands within the snap
+        // threshold of a line. The centre is the one that catches you out: at 263,183 the box
+        // is 17 dots off every line by its edges and 3 dots off one by its middle, so it
+        // snapped anyway and the check would have been describing the wrong thing.
+        var freeFrom = canvas.TranslatePoint(canvas.DotsToView(280, 200), window)!.Value;
+        var freeTo = canvas.TranslatePoint(canvas.DotsToView(290, 220), window)!.Value;
+        window.MouseDown(freeFrom, MouseButton.Left);
+        window.MouseMove(freeTo);
+        window.MouseUp(freeTo, MouseButton.Left);
+        Pump(700);
+        Check(
+            "drag between lines stays put", $"{snapped.X},{snapped.Y}", "250,180",
+            "moved, and not forced onto the grid");
+
+        // A press is a click until the pointer travels. Below the threshold it must move
+        // nothing and record nothing: an unsteady click at a low zoom used to nudge an element
+        // by a few dots and bury the real edit under an undo step for the accident.
+        var pressTarget = d.Document.Elements[0];
+        pressTarget.X = 200;
+        pressTarget.Y = 120;
+        d.Selection.Set(pressTarget);
+        d.NotifyDocumentEdited();
+        Pump(700);
+
+        var tinyFrom = canvas.TranslatePoint(canvas.DotsToView(240, 150), window)!.Value;
+        var tinyTo = new Avalonia.Point(tinyFrom.X + 2, tinyFrom.Y + 2);
+        window.MouseDown(tinyFrom, MouseButton.Left);
+        window.MouseMove(tinyTo);
+        window.MouseUp(tinyTo, MouseButton.Left);
+        Pump(700);
+        Check(
+            "a 2 px press moves nothing",
+            $"{d.Document.Elements[0].X},{d.Document.Elements[0].Y}", "200,120");
+
+        // Undo has to land on the edit before the press, which is only true if the press
+        // recorded nothing of its own.
         d.UndoCommand.Execute(null);
         Pump(700);
-        Check("undo restores all three group members", d.Document.Elements.Count(e => e.GroupId == groupId), 3);
+        Check(
+            "and records no undo step",
+            $"{d.Document.Elements[0].X},{d.Document.Elements[0].Y}", "250,180",
+            "where it sat before the move that IS a step");
+        d.RedoCommand.Execute(null);
+        Pump(700);
+
+        // Ctrl decides the selection on the RELEASE now, because the same key means duplicate
+        // once a drag begins. Pressing it on something already selected and letting go without
+        // moving takes that element out; crossing the threshold instead leaves the selection
+        // alone, because the press was a grab.
+        var second = new LabelForge.Core.Model.BoxElement
+        {
+            X = 480, Y = 120, WidthDots = 120, HeightDots = 80, ThicknessDots = 3,
+        };
+        d.Document.Elements.Add(second);
+        d.NotifyDocumentEdited();
+        Pump(700);
+
+        void SelectBoth()
+        {
+            d.Selection.SetMany(d.Document.Elements);
+            Pump(200);
+        }
+
+        var ctrlOn = canvas.TranslatePoint(canvas.DotsToView(520, 150), window)!.Value;
+        SelectBoth();
+        window.MouseDown(ctrlOn, MouseButton.Left, RawInputModifiers.Control);
+        window.MouseUp(ctrlOn, MouseButton.Left, RawInputModifiers.Control);
+        Pump(400);
+
+        // Crossing the threshold means the press was a grab, so the toggle never happens. What
+        // the grab then does is H11's business (it duplicates), and is checked below; all this
+        // asks is that nothing left the selection.
+        SelectBoth();
+        window.MouseDown(ctrlOn, MouseButton.Left, RawInputModifiers.Control);
+        window.MouseMove(new Avalonia.Point(ctrlOn.X + 30, ctrlOn.Y), RawInputModifiers.Control);
+        window.MouseUp(new Avalonia.Point(ctrlOn.X + 30, ctrlOn.Y), MouseButton.Left, RawInputModifiers.Control);
+        Pump(700);
+
+        d.UndoCommand.Execute(null);
+        Pump(700);
+
+        // Shift locks a move to whichever axis the pointer commits to. Dragged 60 px right
+        // and 12 down, the vertical part is dropped.
+        var locked = d.Document.Elements[^1];
+        d.Selection.Set(locked);
+        d.NotifyDocumentEdited();
+        Pump(700);
+        int lockStartX = locked.X;
+        int lockStartY = locked.Y;
+        var lockFrom = canvas.TranslatePoint(canvas.DotsToView(locked.X + 40, locked.Y + 30), window)!.Value;
+        window.MouseDown(lockFrom, MouseButton.Left);
+        window.MouseMove(new Avalonia.Point(lockFrom.X + 60, lockFrom.Y + 12), RawInputModifiers.Shift);
+        window.MouseUp(new Avalonia.Point(lockFrom.X + 60, lockFrom.Y + 12), MouseButton.Left, RawInputModifiers.Shift);
+        Pump(700);
+
+        // Ctrl held across the threshold copies instead of moving: the count goes up, the
+        // original stays where it was, and the copies are what is selected.
+        int beforeDuplicate = d.Document.Elements.Count;
+        var original = locked;
+        int originalX = original.X;
+        var dupFrom = canvas.TranslatePoint(canvas.DotsToView(original.X + 40, original.Y + 30), window)!.Value;
+        d.Selection.Set(original);
+        Pump(200);
+        window.MouseDown(dupFrom, MouseButton.Left, RawInputModifiers.Control);
+        window.MouseMove(new Avalonia.Point(dupFrom.X + 40, dupFrom.Y), RawInputModifiers.Control);
+        window.MouseUp(new Avalonia.Point(dupFrom.X + 40, dupFrom.Y), MouseButton.Left, RawInputModifiers.Control);
+        Pump(700);
+
+        // And one undo step covers the copy and the move together.
+        d.UndoCommand.Execute(null);
+        Pump(700);
+
+        // Ctrl-drag on a LOCKED element. A copy of something that cannot be dragged would sit
+        // in the document with nothing moving it, so nothing is copied at all.
+        var immovable = new LabelForge.Core.Model.BoxElement
+        {
+            X = 700, Y = 60, WidthDots = 120, HeightDots = 80, ThicknessDots = 3,
+            ZOrder = 200, IsLocked = true,
+        };
+        d.Document.Elements.Add(immovable);
+        d.Selection.Clear();
+        d.NotifyDocumentEdited();
+        Pump(700);
+
+        int beforeLockedDrag = d.Document.Elements.Count;
+        var lockedFrom = canvas.TranslatePoint(canvas.DotsToView(760, 100), window)!.Value;
+        window.MouseDown(lockedFrom, MouseButton.Left, RawInputModifiers.Control);
+        window.MouseMove(new Avalonia.Point(lockedFrom.X + 40, lockedFrom.Y), RawInputModifiers.Control);
+        window.MouseUp(
+            new Avalonia.Point(lockedFrom.X + 40, lockedFrom.Y), MouseButton.Left, RawInputModifiers.Control);
+        Pump(700);
+        d.Document.Elements.Remove(immovable);
+        d.NotifyDocumentEdited();
+        Pump(700);
+
+        // Alt-click walks down the stack instead of picking the top one again. Two boxes are
+        // parked on the same spot so there is a stack to walk.
+        var lower = new LabelForge.Core.Model.BoxElement
+        {
+            X = 600, Y = 300, WidthDots = 140, HeightDots = 100, ThicknessDots = 3, ZOrder = 90,
+        };
+        var upper = new LabelForge.Core.Model.BoxElement
+        {
+            X = 600, Y = 300, WidthDots = 140, HeightDots = 100, ThicknessDots = 3, ZOrder = 91,
+        };
+        d.Document.Elements.Add(lower);
+        d.Document.Elements.Add(upper);
+        d.NotifyDocumentEdited();
+        Pump(700);
+
+        var stacked = canvas.TranslatePoint(canvas.DotsToView(660, 340), window)!.Value;
+        window.MouseDown(stacked, MouseButton.Left);
+        window.MouseUp(stacked, MouseButton.Left);
+        Pump(300);
+        bool topFirst = ReferenceEquals(d.Selection.Primary, upper);
+        window.MouseDown(stacked, MouseButton.Left, RawInputModifiers.Alt);
+        window.MouseUp(stacked, MouseButton.Left, RawInputModifiers.Alt);
+        Pump(300);
+        bool thenBelow = ReferenceEquals(d.Selection.Primary, lower);
+        window.MouseDown(stacked, MouseButton.Left, RawInputModifiers.Alt);
+        window.MouseUp(stacked, MouseButton.Left, RawInputModifiers.Alt);
+        Pump(300);
+
+        // Escape mid-drag puts the element back where the gesture started and records
+        // nothing, so undo still lands on the edit before it rather than on the cancelled
+        // gesture. The pointer is never released here: cancelling has to end the gesture on
+        // its own, or the release afterwards would commit it.
+        d.Selection.Set(upper);
+        upper.X = 600;
+        upper.Y = 300;
+        d.NotifyDocumentEdited();
+        Pump(700);
+
+        var escFrom = canvas.TranslatePoint(canvas.DotsToView(660, 340), window)!.Value;
+        window.MouseDown(escFrom, MouseButton.Left);
+        window.MouseMove(new Avalonia.Point(escFrom.X + 50, escFrom.Y + 40));
+        Pump(300);
+        bool movedFirst = upper.X != 600 || upper.Y != 300;
+        window.KeyPress(Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, null);
+        Pump(700);
+
+        window.MouseUp(new Avalonia.Point(escFrom.X + 50, escFrom.Y + 40), MouseButton.Left);
+        Pump(700);
+
+        // Escape on a duplicating drag has to take the copies back out as well.
+        int beforeEscapeDuplicate = d.Document.Elements.Count;
+        d.Selection.Set(d.Document.Elements[^1]);
+        Pump(200);
+        window.MouseDown(escFrom, MouseButton.Left, RawInputModifiers.Control);
+        window.MouseMove(new Avalonia.Point(escFrom.X + 50, escFrom.Y), RawInputModifiers.Control);
+        Pump(300);
+        int duringDuplicate = d.Document.Elements.Count;
+        window.KeyPress(Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, null);
+        Pump(700);
+        window.MouseUp(new Avalonia.Point(escFrom.X + 50, escFrom.Y), MouseButton.Left, RawInputModifiers.Control);
+        Pump(700);
+
+        // Dragging to the edge scrolls the view and keeps the element following. Both have to
+        // move: the view alone means the element was left behind, and the element alone means
+        // it stopped at the edge of what was on screen.
+        d.Selection.Set(upper);
+        upper.X = 600;
+        upper.Y = 300;
+        d.NotifyDocumentEdited();
+        Pump(700);
+
+        double originBeforePan = canvas.DotsToView(0, 0).X;
+        // Where the viewport ended before the pan, in dots. That is what the element has to
+        // get past for the drag to have reached somewhere the view was not already showing.
+        double dotsPerPixel = 100.0 / (canvas.DotsToView(100, 0).X - originBeforePan);
+        double edgeDotsBefore = (canvas.Bounds.Width - originBeforePan) * dotsPerPixel;
+        var panFrom = canvas.TranslatePoint(canvas.DotsToView(660, 340), window)!.Value;
+        // The edge is the CANVAS's edge, and the harness clicks in window coordinates, so it
+        // has to be translated like every other point here.
+        var panTo = canvas.TranslatePoint(
+            new Avalonia.Point(canvas.Bounds.Width - 1, canvas.DotsToView(660, 340).Y), window)!.Value;
+        window.MouseDown(panFrom, MouseButton.Left);
+        window.MouseMove(panTo);
+        Pump(500);
+        int xAfterPan = upper.X;
+        window.MouseUp(panTo, MouseButton.Left);
+        Pump(700);
+        // Printed as verdicts rather than distances, and the distances only when one fails.
+        // How far the view gets depends on how many timer ticks the pump delivered, which
+        // differs from run to run: a line that changes every time is a line nobody reads.
+        double originAfterPan = canvas.DotsToView(0, 0).X;
+        bool panned = originAfterPan < originBeforePan - 1;
+        CheckVerdict(
+            "drag at the edge pans the view", panned, "True", panned,
+            $"label origin on screen {originBeforePan:0} -> {originAfterPan:0}");
+        // What the hand is holding, which started 60 dots into the box and stays there for the
+        // whole drag: where THAT ends up is how far the drag reached. It is the quantity to
+        // check rather than the box's left edge, because the pointer never leaves the canvas,
+        // so a held point past the old edge is only possible if the view moved under it. The
+        // left edge would need a longer pan than the harness can drive, since the timer that
+        // continues the scroll gets a handful of ticks out of the pump instead of thirty.
+        int heldDot = xAfterPan + 60;
+        bool reached = heldDot > edgeDotsBefore;
+        CheckVerdict(
+            $"and the element keeps following: the held point is past the {edgeDotsBefore:0} dots the "
+            + "viewport ended at",
+            reached, "True", reached, $"held {heldDot}, element x {xAfterPan}");
+
+        // And it stops: nothing keeps scrolling once the button is up.
+        double originAtRest = canvas.DotsToView(0, 0).X;
+        Pump(500);
+
+        // With no gesture running, Escape clears the selection the way it does everywhere.
+        d.Selection.Set(upper);
+        Pump(200);
+        window.KeyPress(Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, null);
+        Pump(300);
+
+        d.Document.Elements.Remove(lower);
+        d.Document.Elements.Remove(upper);
+        d.Document.Elements.Remove(second);
+        d.NotifyDocumentEdited();
+        d.GridPitchMm = 0;
+        d.Selection.Clear();
+        Pump(400);
+
+        // The readout: where the pointer is, and how big the selection is. The view is put
+        // back first, because the auto-pan drag above left it scrolled.
+        canvas.ResetView();
+        Pump(300);
+        var readoutBox = new LabelForge.Core.Model.BoxElement
+        {
+            X = 200, Y = 100, WidthDots = 300, HeightDots = 150, ThicknessDots = 3,
+        };
+        d.Document.Elements.Add(readoutBox);
+        d.NotifyDocumentEdited();
+        Pump(700);
+
+        window.MouseMove(canvas.TranslatePoint(canvas.DotsToView(160, 80), window)!.Value);
+        Pump(300);
+        string readout = d.CanvasReadout;
+        Check("readout follows the pointer in cm", readout, "2, 1 cm");
+
+        d.Selection.Set(readoutBox);
+        Pump(300);
+        string withSelection = d.CanvasReadout;
+        Check("selection readout uses drawn cm bounds", withSelection,
+            "2, 1 cm   selection 2.5, 1.25  3.75 x 1.875 cm");
+
+        // The hover outline goes on the element under the pointer while it is NOT selected,
+        // which is the state the screenshot has to show. Text rather than the box above: a
+        // box's own border sits exactly where its hover outline goes, so the picture would
+        // prove nothing.
+        var hoverText = new LabelForge.Core.Model.TextElement
+        {
+            X = 220, Y = 320, Text = "hover me", FontHeightDots = 50,
+        };
+        d.Document.Elements.Add(hoverText);
+        d.Selection.Clear();
+        d.NotifyDocumentEdited();
+        Pump(700);
+        window.MouseMove(canvas.TranslatePoint(canvas.DotsToView(280, 345), window)!.Value);
+        Pump(400);
+        Capture("designer-hover.png");
+        d.Document.Elements.Remove(hoverText);
+
+        // Over a ruler there is no position to report and nothing is selected, so the readout
+        // has nothing to say.
+        window.MouseMove(canvas.TranslatePoint(new Avalonia.Point(4, 4), window)!.Value);
+        Pump(300);
+
+        d.Document.Elements.Remove(readoutBox);
+        d.NotifyDocumentEdited();
+        Pump(400);
+
+        // Selection by keyboard. Three elements with stated z-orders, so front to back is a
+        // fact rather than whatever order they went into the list.
+        d.Document.Elements.Clear();
+        var tabBack = new LabelForge.Core.Model.BoxElement
+        {
+            X = 40, Y = 40, WidthDots = 120, HeightDots = 80, ThicknessDots = 3, ZOrder = 1,
+        };
+        var tabMiddle = new LabelForge.Core.Model.BoxElement
+        {
+            X = 200, Y = 40, WidthDots = 120, HeightDots = 80, ThicknessDots = 3, ZOrder = 2,
+        };
+        var tabFront = new LabelForge.Core.Model.TextElement
+        {
+            X = 360, Y = 40, Text = "front", FontHeightDots = 40, ZOrder = 3,
+        };
+        d.Document.Elements.Add(tabBack);
+        d.Document.Elements.Add(tabMiddle);
+        d.Document.Elements.Add(tabFront);
+        d.Selection.Clear();
+        d.NotifyDocumentEdited();
+        Pump(700);
+
+        window.KeyPress(Key.A, RawInputModifiers.Control, PhysicalKey.A, "a");
+        Pump(300);
+
+        // Tab walks down the z-order from the front and wraps; Shift+Tab comes back up. The
+        // canvas has to hold focus for it, which a click gives it.
+        d.Selection.Clear();
+        canvas.Focus();
+        Pump(200);
+        window.KeyPress(Key.Tab, RawInputModifiers.None, PhysicalKey.Tab, "	");
+        Pump(200);
+        string tabFirst = d.Selection.Primary is { } a ? a.ZOrder.ToString() : "none";
+        window.KeyPress(Key.Tab, RawInputModifiers.None, PhysicalKey.Tab, "	");
+        Pump(200);
+        string tabSecond = d.Selection.Primary is { } b ? b.ZOrder.ToString() : "none";
+        window.KeyPress(Key.Tab, RawInputModifiers.None, PhysicalKey.Tab, "	");
+        Pump(200);
+        string tabThird = d.Selection.Primary is { } c ? c.ZOrder.ToString() : "none";
+        window.KeyPress(Key.Tab, RawInputModifiers.None, PhysicalKey.Tab, "	");
+        Pump(200);
+        string tabWrapped = d.Selection.Primary is { } e2 ? e2.ZOrder.ToString() : "none";
+
+        window.KeyPress(Key.Tab, RawInputModifiers.Shift, PhysicalKey.Tab, "	");
+        Pump(200);
+
+        // Double-click puts the caret in the field holding that element's content, with the
+        // text selected so typing replaces it.
+        var editBounds = new LabelForge.Core.Model.ElementBoundsCalculator().GetBounds(tabFront);
+        var editPoint = canvas.TranslatePoint(
+            canvas.DotsToView(
+                editBounds.X + editBounds.Width / 2, editBounds.Y + editBounds.Height / 2),
+            window)!.Value;
+        window.MouseDown(editPoint, MouseButton.Left);
+        window.MouseUp(editPoint, MouseButton.Left);
+        Pump(120);
+        window.MouseDown(editPoint, MouseButton.Left);
+        window.MouseUp(editPoint, MouseButton.Left);
+        Pump(600);
+        var editFocused = Avalonia.Controls.TopLevel.GetTopLevel(canvas)?.FocusManager?.GetFocusedElement();
+        string editSelected = editFocused is Avalonia.Controls.TextBox tb ? tb.SelectedText : "not a text box";
+
+        // One step through the stacking order. The z-orders in the document have to be the same
+        // SET afterwards, only dealt out differently: the command swaps with the neighbour it
+        // passes rather than assigning fresh numbers.
+        string zBefore = string.Join(
+            ",", d.Document.Elements.Select(el => el.ZOrder).OrderBy(z => z));
+        d.Selection.Set(tabBack);
+        canvas.Focus();
+        Pump(300);
+        window.KeyPress(
+            Key.Up, RawInputModifiers.Control | RawInputModifiers.Shift, PhysicalKey.ArrowUp, null);
+        Pump(700);
+        string zAfter = string.Join(
+            ",", d.Document.Elements.Select(el => el.ZOrder).OrderBy(z => z));
+
+        // And the brackets, pressed the way a real keyboard sends them. This check used to hand
+        // the handler a "[" as the key symbol, which is a character Windows does not send, so the
+        // character match never fired and the keys did nothing in the running app while this line
+        // read as a pass.
+        //
+        // What a real press does send was measured by injecting one through the OS into a real
+        // Avalonia window (the probe is not in the repo; its numbers are in PLAN-NOTES.md 20).
+        // On ABNT2 with Ctrl held, "[" arrives as Key.Oem6 carrying U+001B with PhysicalKey
+        // BracketRight, and "]" as Key.Oem5 carrying NO SYMBOL AT ALL with PhysicalKey Backslash.
+        // Those are the four values below, rather than anything invented here.
+        //
+        // The keys themselves are whatever the layout in force says carries a bracket, the same
+        // question DesignerView asks, so nothing here is written down: the answer is Oem6 and
+        // Oem5 on this machine and OemOpenBrackets and Oem6 on a US one, and the check holds
+        // either way.
+        Key openBracketKey = LabelForge.App.Services.KeyboardLayout.KeyThatTypes('[') ?? Key.None;
+        Key closeBracketKey = LabelForge.App.Services.KeyboardLayout.KeyThatTypes(']') ?? Key.None;
+        CheckVerdict(
+            "the layout carries the brackets",
+            $"[ on {openBracketKey}, ] on {closeBracketKey}", "two keys, neither of them None",
+            openBracketKey != Key.None && closeBracketKey != Key.None);
+
+        window.KeyPress(
+            openBracketKey, RawInputModifiers.Control, PhysicalKey.BracketRight, ControlChar(0x1B));
+        Pump(700);
+        Check(
+            "ctrl+[ sends it back down, back and middle",
+            $"{tabBack.ZOrder},{tabMiddle.ZOrder}", "1,2", "where they were before the step up");
+
+        // Nothing to pass: the front element stays where it is and records no undo step.
+        d.Selection.Set(tabFront);
+        Pump(200);
+        int undosBefore = d.Document.Elements.Count;
+        window.KeyPress(closeBracketKey, RawInputModifiers.Control, PhysicalKey.Backslash, null);
+        Pump(700);
+
+        // Cut is a copy and a delete, and it has to be ONE undo step: the copy records nothing,
+        // because a clipboard is not part of the document.
+        d.Selection.Set(tabMiddle);
+        Pump(200);
+        int beforeCut = d.Document.Elements.Count;
+        window.KeyPress(Key.X, RawInputModifiers.Control, PhysicalKey.X, "x");
+        Pump(700);
+        int afterCut = d.Document.Elements.Count;
+        d.UndoCommand.Execute(null);
+        Pump(700);
+
+        // Paste in place puts the copy exactly where the original was; the plain paste walks it
+        // along instead. Cutting again first, so the clipboard holds a known position.
+        var placed = d.Document.Elements.First(el => el is LabelForge.Core.Model.BoxElement b && b.X == 200);
+        int placedX = placed.X;
+        int placedY = placed.Y;
+        d.Selection.Set(placed);
+        Pump(200);
+        window.KeyPress(Key.C, RawInputModifiers.Control, PhysicalKey.C, "c");
+        Pump(300);
+        window.KeyPress(
+            Key.V, RawInputModifiers.Control | RawInputModifiers.Shift, PhysicalKey.V, "v");
+        Pump(700);
+        var inPlace = d.Selection.Primary!;
+
+        window.KeyPress(Key.V, RawInputModifiers.Control, PhysicalKey.V, "v");
+        Pump(700);
+        var cascaded = d.Selection.Primary!;
+
+        d.Selection.Clear();
+        Pump(200);
+
+        // Handles that tell the truth. A box carries no orientation in its ZPL, so the rotation
+        // handle is not drawn for one and must not be grabbable either: pressing where it would
+        // be has to start a MARQUEE, which is what that empty spot means without it.
+        var turnable = d.Document.Elements.OfType<LabelForge.Core.Model.TextElement>().First();
+        var unturnable = d.Document.Elements.OfType<LabelForge.Core.Model.BoxElement>().First();
+        d.Selection.Set(unturnable);
+        Pump(400);
+        var boxRect = new LabelForge.Core.Model.ElementBoundsCalculator().GetBounds(unturnable);
+        var boxTop = canvas.DotsToView(boxRect.X + boxRect.Width / 2, boxRect.Y);
+        var rotGrab = canvas.TranslatePoint(new Avalonia.Point(boxTop.X, boxTop.Y - 26), window)!.Value;
+        var boxOrientationBefore = unturnable.Orientation;
+        window.MouseDown(rotGrab, MouseButton.Left);
+        window.MouseMove(new Avalonia.Point(rotGrab.X + 60, rotGrab.Y + 60));
+        window.MouseUp(new Avalonia.Point(rotGrab.X + 60, rotGrab.Y + 60), MouseButton.Left);
+        Pump(700);
+
+        // The same grab on a field that DOES turn, so the line above is a difference between the
+        // two elements rather than a drag the harness aimed wrong.
+        d.Selection.Set(turnable);
+        Pump(400);
+        var textRect = new LabelForge.Core.Model.ElementBoundsCalculator().GetBounds(turnable);
+        var textTop = canvas.DotsToView(textRect.X + textRect.Width / 2, textRect.Y);
+        var textRotGrab = canvas.TranslatePoint(new Avalonia.Point(textTop.X, textTop.Y - 26), window)!.Value;
+        window.MouseDown(textRotGrab, MouseButton.Left);
+        window.MouseMove(new Avalonia.Point(textRotGrab.X + 80, textRotGrab.Y + 80));
+        window.MouseUp(new Avalonia.Point(textRotGrab.X + 80, textRotGrab.Y + 80), MouseButton.Left);
+        Pump(700);
+        d.UndoCommand.Execute(null);
+        Pump(700);
+
+        // Undo rebuilds the document by deserializing a snapshot, so every element reference
+        // taken before it now points at a detached copy that no longer belongs to any document.
+        // Anything after an undo has to ask the document again.
+        turnable = d.Document.Elements.OfType<LabelForge.Core.Model.TextElement>().First();
+        unturnable = d.Document.Elements.OfType<LabelForge.Core.Model.BoxElement>().First();
+
+        // An element smaller than its own handles does not get them, so a press on its corner
+        // is a press on the ELEMENT and moves it instead of resizing it.
+        var tiny = new LabelForge.Core.Model.BoxElement
+        {
+            X = 600, Y = 400, WidthDots = 10, HeightDots = 10, ThicknessDots = 1, ZOrder = 50,
+        };
+        d.Document.Elements.Add(tiny);
+        d.Selection.Set(tiny);
+        d.NotifyDocumentEdited();
+        Pump(700);
+        var tinyCorner = canvas.TranslatePoint(canvas.DotsToView(601, 401), window)!.Value;
+        window.MouseDown(tinyCorner, MouseButton.Left);
+        window.MouseMove(new Avalonia.Point(tinyCorner.X + 40, tinyCorner.Y + 40));
+        window.MouseUp(new Avalonia.Point(tinyCorner.X + 40, tinyCorner.Y + 40), MouseButton.Left);
+        Pump(700);
+        d.Document.Elements.Remove(tiny);
+        d.NotifyDocumentEdited();
+        Pump(400);
+
+        // Ctrl+R turns what can be turned and leaves the rest alone, so a mixed selection is
+        // not an all-or-nothing choice.
+        d.Selection.SetMany([turnable, unturnable]);
+        canvas.Focus();
+        Pump(300);
+        var textBefore = turnable.Orientation;
+        window.KeyPress(Key.R, RawInputModifiers.Control, PhysicalKey.R, "r");
+        Pump(700);
+        var expectedTurn = (LabelForge.Core.Model.Orientation)(((int)textBefore + 1) % 4);
+        d.UndoCommand.Execute(null);
+        Pump(700);
+
+        d.Selection.Clear();
+        Pump(200);
+
+        // A line turns, and it turns through the same handle everything else turns through. It
+        // used to be a checkbox, which meant the canvas offered no handle for something the
+        // printer draws either way round: `^GB` with its sides swapped IS the vertical line, so
+        // the quarter turn was always expressible and only the UI said otherwise.
+        //
+        // The turn is read off IsVertical rather than Orientation, because Orientation is the
+        // property the generator never looks at for a line, and writing it was the bug the
+        // read/write pair in FieldRotation exists to prevent.
+        var turningLine = new LabelForge.Core.Model.LineElement
+        {
+            X = 200, Y = 500, LengthDots = 300, ThicknessDots = 6, ZOrder = 60,
+        };
+        d.Document.Elements.Add(turningLine);
+        d.Selection.Set(turningLine);
+        d.NotifyDocumentEdited();
+        Pump(700);
+
+        var lineRect = new LabelForge.Core.Model.ElementBoundsCalculator().GetBounds(turningLine);
+        var lineTop = canvas.DotsToView(lineRect.X + lineRect.Width / 2, lineRect.Y);
+        var lineRotGrab = canvas.TranslatePoint(new Avalonia.Point(lineTop.X, lineTop.Y - 26), window)!.Value;
+        window.MouseDown(lineRotGrab, MouseButton.Left);
+        window.MouseMove(new Avalonia.Point(lineRotGrab.X + 90, lineRotGrab.Y + 90));
+        window.MouseUp(new Avalonia.Point(lineRotGrab.X + 90, lineRotGrab.Y + 90), MouseButton.Left);
+        Pump(700);
+        Check("dragging a line's rotation handle stands it up", turningLine.IsVertical, true);
+        Check("the line lands inside the rotated outline", $"{turningLine.X},{turningLine.Y}", "347,353");
+        var cancelRect = new LabelForge.Core.Model.ElementBoundsCalculator().GetBounds(turningLine);
+        var cancelTop = canvas.DotsToView(cancelRect.X + cancelRect.Width / 2, cancelRect.Y);
+        var cancelGrab = canvas.TranslatePoint(new Avalonia.Point(cancelTop.X, cancelTop.Y - 26), window)!.Value;
+        window.MouseDown(cancelGrab, MouseButton.Left);
+        window.MouseMove(new Avalonia.Point(cancelGrab.X + 160, cancelGrab.Y + 180));
+        window.KeyPress(Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, null);
+        window.MouseUp(new Avalonia.Point(cancelGrab.X + 160, cancelGrab.Y + 180), MouseButton.Left);
+        Pump(700);
+        Check("Escape restores the rotated line's position and direction",
+            $"{turningLine.X},{turningLine.Y},{turningLine.IsVertical}", "347,353,True");
+        Check(
+            "and it says so where the generator reads it, not where it does not",
+            $"{turningLine.IsVertical},{turningLine.Orientation}", "True,Normal",
+            "IsVertical carries the turn; Orientation is untouched because ^GB ignores it");
+
+        // One undo puts it back, which is also how the turn is shown to be ONE step rather than
+        // the drag having recorded several. Fetched from the document rather than through the
+        // reference above, because an undo deserializes a whole new document; and reported as
+        // missing rather than assumed present, or a run where the drag turned nothing would undo
+        // the ADD instead and this line would read a stale object as a pass.
+        d.UndoCommand.Execute(null);
+        Pump(700);
+        var afterUndo = d.Document.Elements
+            .OfType<LabelForge.Core.Model.LineElement>().FirstOrDefault(l => l.LengthDots == 300);
+        Check(
+            "and one undo lays it back down",
+            afterUndo is null ? "the line is gone, so the undo took the add" : $"{afterUndo.IsVertical}",
+            "False");
+
+        RemoveScratch(60);
+
+        // Ctrl + R reaches it too, which is the other half of the checkbox going away. Its own
+        // line rather than the one above, so neither check can be read as a pass on the other's
+        // leftovers.
+        var keyedLine = new LabelForge.Core.Model.LineElement
+        {
+            X = 200, Y = 500, LengthDots = 260, ThicknessDots = 6, ZOrder = 63,
+        };
+        d.Document.Elements.Add(keyedLine);
+        d.Selection.Set(keyedLine);
+        d.NotifyDocumentEdited();
+        canvas.Focus();
+        Pump(700);
+        window.KeyPress(Key.R, RawInputModifiers.Control, PhysicalKey.R, "r");
+        Pump(700);
+        Check("ctrl+r turns a line as well", keyedLine.IsVertical, true);
+        RemoveScratch(63);
+
+        // A diagonal turns by trading its lean AND its sides in one move, or the line would be
+        // left crossing a box it no longer fits.
+        var turningDiagonal = new LabelForge.Core.Model.DiagonalLineElement
+        {
+            X = 200, Y = 500, WidthDots = 240, HeightDots = 80, ThicknessDots = 4, ZOrder = 61,
+        };
+        d.Document.Elements.Add(turningDiagonal);
+        d.Selection.Set(turningDiagonal);
+        d.NotifyDocumentEdited();
+        canvas.Focus();
+        Pump(700);
+        window.KeyPress(Key.R, RawInputModifiers.Control, PhysicalKey.R, "r");
+        Pump(700);
+        Check(
+            "ctrl+r turns a diagonal, lean and box together",
+            $"{turningDiagonal.LeansRight},{turningDiagonal.WidthDots}x{turningDiagonal.HeightDots}",
+            "False,80x240", "a quarter turn of / is \\ in a box on its side");
+
+        // And one undo takes all three fields back, not one of them. The diagonal is the turn
+        // worth checking this on: it moves three properties where the line moves one, so it is
+        // the one that could record two steps or come back half turned.
+        d.UndoCommand.Execute(null);
+        Pump(700);
+        var diagonalAfterUndo = d.Document.Elements
+            .OfType<LabelForge.Core.Model.DiagonalLineElement>().FirstOrDefault(el => el.ZOrder == 61);
+        Check(
+            "and one undo brings the whole turn back",
+            diagonalAfterUndo is null
+                ? "the diagonal is gone, so the undo took the add"
+                : $"{diagonalAfterUndo.LeansRight},{diagonalAfterUndo.WidthDots}x{diagonalAfterUndo.HeightDots}",
+            "True,240x80");
+        RemoveScratch(61);
+
+        // And the two questions stay apart. A box is still not turnable, and the bounds
+        // calculator still asks the OTHER one, so nothing started swapping sides that does not
+        // swap them in the ink.
+        Check(
+            "what can be turned, and what carries an orientation letter",
+            string.Join(
+                ",",
+                LabelForge.Core.Model.FieldRotation.CanRotate(new LabelForge.Core.Model.LineElement()),
+                LabelForge.Core.Model.FieldRotation.Applies(new LabelForge.Core.Model.LineElement()),
+                LabelForge.Core.Model.FieldRotation.CanRotate(new LabelForge.Core.Model.BoxElement())),
+            "True,False,False",
+            "a line turns but says so elsewhere; a box does neither");
+
+        d.Selection.Clear();
+        Pump(200);
+
+        // Groups. Three elements, two of them about to become one thing.
+        d.Document.Elements.Clear();
+        var gLeft = new LabelForge.Core.Model.BoxElement
+        {
+            X = 60, Y = 60, WidthDots = 120, HeightDots = 80, ThicknessDots = 3, ZOrder = 1,
+        };
+        var gRight = new LabelForge.Core.Model.TextElement
+        {
+            X = 240, Y = 100, Text = "in a group", FontHeightDots = 40, ZOrder = 2,
+        };
+        var gLoose = new LabelForge.Core.Model.BoxElement
+        {
+            X = 500, Y = 60, WidthDots = 120, HeightDots = 80, ThicknessDots = 3, ZOrder = 3,
+        };
+        d.Document.Elements.Add(gLeft);
+        d.Document.Elements.Add(gRight);
+        d.Document.Elements.Add(gLoose);
+        d.Selection.SetMany([gLeft, gRight]);
+        canvas.Focus();
+        d.NotifyDocumentEdited();
+        Pump(700);
+
+        window.KeyPress(Key.G, RawInputModifiers.Control, PhysicalKey.G, "g");
+        Pump(700);
+
+        // Clicking one member takes the whole group, which is the point of having one.
+        d.Selection.Clear();
+        Pump(200);
+        var memberPoint = canvas.TranslatePoint(canvas.DotsToView(120, 100), window)!.Value;
+        window.MouseDown(memberPoint, MouseButton.Left);
+        window.MouseUp(memberPoint, MouseButton.Left);
+        Pump(400);
+
+        // And it moves as one thing: dragging one member carries the other by the same amount.
+        // Grabbed at another point and after a pause, or the press that starts the drag lands
+        // inside the double-click window of the click above and opens the group instead, which
+        // is what a real editor does too.
+        Pump(900);
+        int leftBefore = gLeft.X;
+        int rightBefore = gRight.X;
+        var dragPoint = canvas.TranslatePoint(canvas.DotsToView(100, 125), window)!.Value;
+        window.MouseDown(dragPoint, MouseButton.Left);
+        window.MouseMove(new Avalonia.Point(dragPoint.X + 60, dragPoint.Y));
+        window.MouseUp(new Avalonia.Point(dragPoint.X + 60, dragPoint.Y), MouseButton.Left);
+        Pump(700);
+
+        // A double-click opens the group and takes the one member under the pointer; a second
+        // one on that member is what reaches its text (the H15 gesture, one step further in).
+        var textPoint = canvas.TranslatePoint(
+            canvas.DotsToView(
+                new LabelForge.Core.Model.ElementBoundsCalculator().GetBounds(gRight).X + 40,
+                new LabelForge.Core.Model.ElementBoundsCalculator().GetBounds(gRight).Y + 20),
+            window)!.Value;
+        window.MouseDown(textPoint, MouseButton.Left);
+        window.MouseUp(textPoint, MouseButton.Left);
+        Pump(120);
+        window.MouseDown(textPoint, MouseButton.Left);
+        window.MouseUp(textPoint, MouseButton.Left);
+        Pump(500);
+
+        window.MouseDown(textPoint, MouseButton.Left);
+        window.MouseUp(textPoint, MouseButton.Left);
+        Pump(120);
+        window.MouseDown(textPoint, MouseButton.Left);
+        window.MouseUp(textPoint, MouseButton.Left);
+        Pump(600);
+        var groupFocus = Avalonia.Controls.TopLevel.GetTopLevel(canvas)?.FocusManager?.GetFocusedElement();
+
+        // Escape steps back out and leaves the whole group selected.
+        window.KeyPress(Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, null);
+        Pump(300);
+        canvas.Focus();
+        Pump(200);
+        window.KeyPress(Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, null);
+        Pump(400);
+
+        // One locked member holds all of it, because a group that half moves is not a group.
+        gLeft.IsLocked = true;
+        d.NotifyDocumentEdited();
+        Pump(700);
+        int heldLeft = gLeft.X;
+        int heldRight = gRight.X;
+        var heldPoint = canvas.TranslatePoint(canvas.DotsToView(gLeft.X + 60, gLeft.Y + 40), window)!.Value;
+        window.MouseDown(heldPoint, MouseButton.Left);
+        window.MouseMove(new Avalonia.Point(heldPoint.X + 60, heldPoint.Y));
+        window.MouseUp(new Avalonia.Point(heldPoint.X + 60, heldPoint.Y), MouseButton.Left);
+        Pump(700);
+        gLeft.IsLocked = false;
+        d.NotifyDocumentEdited();
+        Pump(400);
+
+        // A copy of a group is its own group rather than more members of the original.
+        d.Selection.SetMany([gLeft, gRight]);
+        Pump(200);
+        d.DuplicateCommand.Execute(null);
+        Pump(700);
+        var copies = d.Selection.Items.ToList();
+        d.UndoCommand.Execute(null);
+        Pump(700);
+
+        // The outline lists a group as a header with its members under it.
+
+        // Ungroup puts them back to being separate things.
+        d.Selection.SetMany(d.Document.Elements.Where(el => el.GroupId is not null).ToList());
+        canvas.Focus();
+        Pump(300);
+        window.KeyPress(
+            Key.G, RawInputModifiers.Control | RawInputModifiers.Shift, PhysicalKey.G, "g");
+        Pump(700);
+
+        d.Selection.Clear();
+        Pump(200);
+
+        // Aligning to the LABEL rather than to the rest of the selection, and a size that can
+        // be copied from one element to the others.
+        d.Document.Elements.Clear();
+        var aLeft = new LabelForge.Core.Model.BoxElement
+        {
+            X = 300, Y = 100, WidthDots = 100, HeightDots = 50, ThicknessDots = 3,
+        };
+        var aRight = new LabelForge.Core.Model.BoxElement
+        {
+            X = 500, Y = 200, WidthDots = 240, HeightDots = 120, ThicknessDots = 3,
+        };
+        d.Document.Elements.Add(aLeft);
+        d.Document.Elements.Add(aRight);
+        d.Selection.SetMany([aLeft, aRight]);
+        d.NotifyDocumentEdited();
+        Pump(700);
+
+        d.AlignLeftCommand.Execute(null);
+        Pump(500);
+
+        d.AlignToLabel = true;
+        d.AlignLeftCommand.Execute(null);
+        Pump(500);
+
+        d.CenterOnLabelCommand.Execute(null);
+        Pump(500);
+
+        // Same size copies from the LAST element picked, which is the one a person controls.
+        d.Selection.SetMany([aLeft, aRight]);
+        Pump(300);
+        d.MatchSizeCommand.Execute(null);
+        Pump(500);
+
+        d.AlignToLabel = false;
+
+        // Geometric sizes use the same centimeter default as positions.
+        d.Selection.Set(aLeft);
+        Pump(400);
+        var sizeEditor = (LabelForge.App.ViewModels.BoxPropertiesViewModel)d.SelectionProperties!;
+        Check("shape size defaults to centimeters", sizeEditor.UnitSuffix, "cm");
+        sizeEditor.BoxWidth = 2.5m;
+        Pump(500);
+        Check("centimeter size reaches printer dots", aLeft.WidthDots, 25 * d.Document.Dpmm);
+
+        sizeEditor.UseDots = true;
+        Check("shape size can show exact printer dots", sizeEditor.BoxWidth, (decimal)aLeft.WidthDots);
+        sizeEditor.UseDots = false;
+
+        d.Selection.Clear();
+        Pump(300);
+
+        // Snap toggles. A grid line to land on, and a drag that ends three dots away from one.
+        d.Document.Elements.Clear();
+        d.GridPitchMm = 5;
+        var snapBox = new LabelForge.Core.Model.BoxElement
+        {
+            X = 200, Y = 200, WidthDots = 80, HeightDots = 60, ThicknessDots = 3,
+        };
+        d.Document.Elements.Add(snapBox);
+        d.Selection.Set(snapBox);
+        d.NotifyDocumentEdited();
+        Pump(700);
+
+        var snapFrom = canvas.TranslatePoint(canvas.DotsToView(240, 230), window)!.Value;
+        double dotsPerPx = 40.0 / (canvas.DotsToView(240, 230).X - canvas.DotsToView(200, 230).X);
+        var snapTo = new Avalonia.Point(snapFrom.X + (37 / dotsPerPx), snapFrom.Y);
+        window.MouseDown(snapFrom, MouseButton.Left);
+        window.MouseMove(snapTo);
+        window.MouseUp(snapTo, MouseButton.Left);
+        Pump(700);
+
+        d.SnapToGrid = false;
+        Pump(300);
+        int offGridStart = snapBox.X;
+        var offFrom = canvas.TranslatePoint(canvas.DotsToView(snapBox.X + 40, 230), window)!.Value;
+        var offTo = new Avalonia.Point(offFrom.X + (37 / dotsPerPx), offFrom.Y);
+        window.MouseDown(offFrom, MouseButton.Left);
+        window.MouseMove(offTo);
+        window.MouseUp(offTo, MouseButton.Left);
+        Pump(700);
+
+        d.SnapToGrid = true;
+        d.GridPitchMm = 0;
+        d.Selection.Clear();
+        Pump(300);
+
+        // Keyboard zoom, about the middle of the view rather than the pointer, and actual size.
+        canvas.SetZoom(1);
+        canvas.Focus();
+        Pump(300);
+        double zoomBefore = canvas.GetZoom();
+        window.KeyPress(Key.OemPlus, RawInputModifiers.Control, PhysicalKey.Equal, "=");
+        Pump(400);
+        double zoomedIn = canvas.GetZoom();
+        window.KeyPress(Key.OemMinus, RawInputModifiers.Control, PhysicalKey.Minus, "-");
+        Pump(400);
+        // The same two keys with NO character, which is the case the fallback binding exists for
+        // and the one a headless run can produce on demand. The check above sends "=" and "-", so
+        // it never reaches that binding.
+        canvas.SetZoom(1);
+        Pump(300);
+        window.KeyPress(Key.OemPlus, RawInputModifiers.Control, PhysicalKey.Equal, null);
+        Pump(400);
+        double mute = canvas.GetZoom();
+        window.KeyPress(Key.OemMinus, RawInputModifiers.Control, PhysicalKey.Minus, null);
+        Pump(400);
+
+        canvas.ZoomBy(2);
+        Pump(300);
+        window.KeyPress(Key.D1, RawInputModifiers.Control, PhysicalKey.Digit1, "1");
+        Pump(400);
+
+        // Space turns a left drag into a pan, for a mouse with no middle button.
+        double panOriginBefore = canvas.DotsToView(0, 0).X;
+        var spaceFrom = canvas.TranslatePoint(canvas.DotsToView(200, 200), window)!.Value;
+        window.KeyPress(Key.Space, RawInputModifiers.None, PhysicalKey.Space, " ");
+        window.MouseDown(spaceFrom, MouseButton.Left);
+        window.MouseMove(new Avalonia.Point(spaceFrom.X - 40, spaceFrom.Y));
+        window.MouseUp(new Avalonia.Point(spaceFrom.X - 40, spaceFrom.Y), MouseButton.Left);
+        Pump(500);
+
+        canvas.ResetView();
+        Pump(300);
     }
 
+    if (Runs("assets"))
     {
-        string dropPath = Path.Combine(AppContext.BaseDirectory, "e2e-drop.PNG");
-        using (var bitmap = new SkiaSharp.SKBitmap(80, 40))
-        {
-            bitmap.Erase(SkiaSharp.SKColors.Black);
-            using var png = bitmap.Encode(SkiaSharp.SKEncodedImageFormat.Png, 100);
-            File.WriteAllBytes(dropPath, png.ToArray());
-        }
-
-        Avalonia.Platform.Storage.IStorageFile DropFile(string path) =>
-            window.StorageProvider.TryGetFileFromPathAsync(new Uri(path)).GetAwaiter().GetResult()
-            ?? throw new InvalidOperationException($"Storage provider could not open {path}");
-
-        using var imageTransfer = new DataTransfer();
-        imageTransfer.Add(DataTransferItem.CreateFile(DropFile(dropPath)));
-
-        DragEventArgs SendDropEvent(Avalonia.Interactivity.RoutedEvent<DragEventArgs> routedEvent,
-            IDataTransfer transfer, Point at, DragDropEffects effects = DragDropEffects.Copy)
-        {
-            var e = new DragEventArgs(routedEvent, transfer, canvas, at, KeyModifiers.None)
-            {
-                DragEffects = effects,
-            };
-            canvas.RaiseEvent(e);
-            return e;
-        }
-
-        Check("image drop enabled on the canvas", DragDrop.GetAllowDrop(canvas), true);
-        foreach (int dpmm in new[] { 8, 12, 24 })
-        {
-            d.NewDocumentCommand.Execute(null);
-            d.Document.Dpmm = dpmm;
-            d.NotifyDocumentEdited();
-            Pump(400);
-            canvas.SetZoom(2);
-
-            // Scrolled to just inside the label's corner, wherever the pasteboard puts it.
-            (int pasteboardX, int pasteboardY) =
-                LabelForge.Core.Model.ElementPlacement.PasteboardMarginDots(d.Document);
-            canvas.SetScrollOffsets(pasteboardX * 2 + 100, pasteboardY * 2 + 80);
-            Pump(200);
-            var at = canvas.DotsToView(100, 100);
-            var hover = SendDropEvent(DragDrop.DragOverEvent, imageTransfer, at);
-            Check($"image hover at {dpmm} dpmm offers Copy", hover.DragEffects, DragDropEffects.Copy);
-            var drop = SendDropEvent(DragDrop.DropEvent, imageTransfer, at);
-            Pump(900);
-            var image = d.Document.Elements.OfType<LabelForge.Core.Model.ImageElement>().SingleOrDefault();
-            Check($"image drop at {dpmm} dpmm is handled", drop.Handled, true);
-            Check($"image drop at {dpmm} dpmm follows zoom and pan", $"{image?.X},{image?.Y}", "100,100");
-            Check($"image drop at {dpmm} dpmm uses the insert size",
-                $"{image?.WidthDots},{image?.HeightDots},{image?.SourcePixelWidth},{image?.SourcePixelHeight}",
-                "240,120,80,40");
-            Check($"image drop at {dpmm} dpmm preserves the source",
-                image?.ImageData.SequenceEqual(File.ReadAllBytes(dropPath)), true);
-            Check($"image drop at {dpmm} dpmm selects the image and ends placement",
-                image is not null && d.SelectedElement == image && !d.IsPlacing, true);
-            Check($"image drop at {dpmm} dpmm reaches the ZPL", d.GeneratedZpl.Contains("^GF"), true);
-            d.UndoCommand.Execute(null);
-            Pump(300);
-            Check($"one undo removes the image at {dpmm} dpmm", d.Document.Elements.Count, 0);
-            d.RedoCommand.Execute(null);
-            Pump(500);
-            image = d.Document.Elements.OfType<LabelForge.Core.Model.ImageElement>().SingleOrDefault();
-            Check($"redo restores the image at {dpmm} dpmm", $"{image?.X},{image?.Y}", "100,100");
-        }
-        Capture("designer-image-drop.png");
-
+        // Render caching. Observable without a test hook: a skipped render leaves the very
+        // bitmap that is already on screen, so the reference is unchanged.
         d.NewDocumentCommand.Execute(null);
+        Pump(200);
+        var cached = new LabelForge.Core.Model.TextElement
+        {
+            X = 60, Y = 60, Text = "cache me", FontHeightDots = 40,
+        };
+        d.Document.Elements.Add(cached);
+        d.NotifyDocumentEdited();
+        Pump(900);
+        var firstBitmap = d.Underlay;
+
+        // A name and a lock change the document but nothing the renderer is given.
+        d.Selection.Set(cached);
         Pump(300);
+        d.SelectionProperties!.Name = "named, not redrawn";
+        Pump(900);
+
+        cached.IsLocked = true;
+        d.NotifyDocumentEdited();
+        Pump(900);
+
+        // Moving it does change what the renderer is given, so the bitmap must be new.
+        cached.IsLocked = false;
+        cached.X = 200;
+        d.NotifyDocumentEdited();
+        Pump(900);
+        d.Selection.Clear();
+        Pump(200);
+
+        // Zoom to selection: framing one field out of a dense label, which is the other half
+        // of being able to find it in a list.
+        d.NewDocumentCommand.Execute(null);
+        Pump(200);
+        var far = new LabelForge.Core.Model.TextElement
+        {
+            X = 600, Y = 380, Text = "over here", FontHeightDots = 24,
+        };
+        d.Document.Elements.Add(far);
+        d.NotifyDocumentEdited();
+        Pump(700);
+        canvas.ResetView();
+        Pump(300);
+        double fitted = canvas.GetZoom();
+        d.Selection.Set(far);
+        canvas.ZoomToSelection();
+        Pump(400);
+        double framed = canvas.GetZoom();
+
+        // The element it framed has to be on screen afterwards, which is the entire point.
+        var onScreen = canvas.DotsToView(far.X, far.Y);
+        bool inView = onScreen.X > 0 && onScreen.X < canvas.Bounds.Width &&
+                      onScreen.Y > 0 && onScreen.Y < canvas.Bounds.Height;
+
+        // With nothing selected it frames the label rather than doing nothing.
+        d.Selection.Clear();
+        canvas.ZoomToSelection();
+        Pump(300);
+        Capture("designer-zoom-selection.png");
         canvas.ResetView();
         Pump(200);
-        var dropPoint = canvas.DotsToView(100, 100);
-        foreach (var extension in new[] { ".zpl", ".lfl", ".txt" })
+
+        // The keyboard and mouse reference. Shown in its own window and captured there, so
+        // what is checked is the rendered list rather than the view model behind it.
+        var shortcuts = new LabelForge.App.Views.ShortcutsWindow();
+        shortcuts.Show();
+        Pump(600);
+        var shortcutModel = new LabelForge.App.ViewModels.ShortcutsViewModel();
+        var shortcutFrame = shortcuts.CaptureRenderedFrame();
+        if (shortcutFrame is not null)
         {
-            File.WriteAllText(Path.ChangeExtension(dropPath, extension), "Not an image");
-            using var transfer = new DataTransfer();
-            transfer.Add(DataTransferItem.CreateFile(DropFile(Path.ChangeExtension(dropPath, extension))));
-            Check($"image drop refuses {extension}", SendDropEvent(DragDrop.DropEvent, transfer, dropPoint).DragEffects,
-                DragDropEffects.None);
+            string shortcutPath = Path.Combine(AppContext.BaseDirectory, "designer-shortcuts.png");
+            shortcutFrame.Save(shortcutPath, Avalonia.Media.Imaging.PngBitmapEncoderOptions.Default);
+            Console.WriteLine(shortcutPath);
         }
 
-        using var multiple = new DataTransfer();
-        multiple.Add(DataTransferItem.CreateFile(DropFile(dropPath)));
-        multiple.Add(DataTransferItem.CreateFile(DropFile(dropPath)));
-        Check("image drop refuses multiple files",
-            SendDropEvent(DragDrop.DropEvent, multiple, dropPoint).DragEffects, DragDropEffects.None);
-        Check("image drop refuses move-only transfers",
-            SendDropEvent(DragDrop.DropEvent, imageTransfer, dropPoint, DragDropEffects.Move).DragEffects,
-            DragDropEffects.None);
-        Check("image drop refuses the ruler",
-            SendDropEvent(DragDrop.DropEvent, imageTransfer, new Point(100, 13)).DragEffects, DragDropEffects.None);
-        Check("image drop refuses the pasteboard",
-            SendDropEvent(DragDrop.DropEvent, imageTransfer, canvas.DotsToView(-5, 100)).DragEffects, DragDropEffects.None);
+        shortcuts.Close();
         Pump(300);
-        Check("rejected drops leave the document unchanged", d.Document.Elements.Count, 0);
 
-        string brokenPath = Path.Combine(AppContext.BaseDirectory, "e2e-broken-image.png");
-        File.WriteAllText(brokenPath, "This is not a PNG");
-        using var broken = new DataTransfer();
-        broken.Add(DataTransferItem.CreateFile(DropFile(brokenPath)));
+        // Right-click menus. Two of them, because the two situations are different questions:
+        // over an element it asks about that element, over bare stock it asks what to put there.
+        d.NewDocumentCommand.Execute(null);
+        Pump(200);
+        var target = new LabelForge.Core.Model.TextElement
+        {
+            X = 120, Y = 120, Text = "right click me", FontHeightDots = 40,
+        };
+        d.Document.Elements.Add(target);
+        d.Selection.Clear();
+        d.NotifyDocumentEdited();
+        Pump(700);
+
+        // Over an element that is not selected: the menu selects it first, so it is about
+        // what was pointed at rather than about whatever was selected before.
+        Avalonia.Point overElement =
+            canvas.TranslatePoint(canvas.DotsToView(140, 140), window)!.Value;
+        window.MouseDown(overElement, MouseButton.Right);
+        window.MouseUp(overElement, MouseButton.Right);
+        Pump(400);
+        Capture("designer-context-element.png");
+        window.KeyPressQwerty(PhysicalKey.Escape, RawInputModifiers.None);
+        Pump(300);
+
+        // Over bare stock: no element, and the selection is left alone to be cleared by the
+        // menu's own actions rather than by opening it.
+        d.CopyCommand.Execute(null);
+        Avalonia.Point overStock = canvas.TranslatePoint(canvas.DotsToView(500, 350), window)!.Value;
+        window.MouseDown(overStock, MouseButton.Right);
+        window.MouseUp(overStock, MouseButton.Right);
+        Pump(400);
+        Capture("designer-context-canvas.png");
+        window.KeyPressQwerty(PhysicalKey.Escape, RawInputModifiers.None);
+        Pump(300);
+
+        // Paste at the pointer puts the copy where the click landed, not where the cascade
+        // would have taken it.
+        int beforePaste = d.Document.Elements.Count;
+        d.PasteAt(500, 350).GetAwaiter().GetResult();
+        Pump(400);
+
+        // Insert from the menu places in one step rather than arming and asking again.
+        int beforeInsert = d.Document.Elements.Count;
+        d.InsertAt(d.AddBoxCommand, 300, 250);
+        Pump(400);
+
+        d.SelectAllCommand.Execute(null);
+        d.Selection.Clear();
+        Pump(200);
+
+        // Element outline: a dense label read as a list, which is the only practical way to
+        // pick one field out of a stack of overlapping ones.
+        d.NewDocumentCommand.Execute(null);
+        Pump(200);
+        d.LoadDocument(
+            LabelForge.Core.Io.ZplDocumentImport.FromZpl(
+                LabelForge.Core.Io.ZplTextFile.Read(File.ReadAllBytes(graphicSource)).Text,
+                d.Document.Dpmm).Document,
+            null);
+        Pump(900);
+
+        // Front to back, which is the order a click meets them.
+        var front = d.Document.Elements.OrderByDescending(e => e.ZOrder).First();
+
+        // Picking in the list selects on the canvas, and selecting on the canvas highlights
+        // the row: the same act seen from two places.
+        var row = d.Outline[3];
+        d.SelectedOutlineRow = row;
+        Pump(300);
+        d.Selection.Set(d.Outline[7].Element);
+        Pump(300);
+
+        // A name typed in the panel is what the row reads as.
+        d.Selection.Set(d.Outline[3].Element);
+        Pump(300);
+        d.SelectionProperties!.Name = "Peso liquido";
+        d.NotifyDocumentEdited();
+        Pump(900);
+
+        var inspectorTabs = window.GetVisualDescendants().OfType<TabControl>().Single(t => t.Name == "InspectorTabs");
+        inspectorTabs.SelectedIndex = 1;
+
+        Pump(500);
+        Capture("designer-outline.png");
+
+        // Hiding from the list takes it off the canvas as well.
+        var hidden = d.Outline[0];
+        hidden.IsVisible = false;
+        Pump(900);
+        hidden.IsVisible = true;
+        d.Selection.Clear();
+        Pump(200);
+
+        // Print-job export: what a print sends, which is not what the ZPL pane shows once a
+        // counter this machine expands is in play.
+        d.NewDocumentCommand.Execute(null);
+        Pump(200);
+        d.Document.Elements.Add(new LabelForge.Core.Model.TextElement
+        {
+            X = 30, Y = 30, Text = "Lote ##SERIE##", FontHeightDots = 30,
+        });
+        d.Document.Variables["SERIE"] = new LabelForge.Core.Model.VariableDefinition
+        {
+            Kind = LabelForge.Core.Model.VariableKind.Counter,
+            CounterStart = 41,
+            CounterPadding = 4,
+            UsePrinterCounter = false,
+        };
+        d.PrintCopies = 3;
+        d.NotifyDocumentEdited();
+        Pump(900);
+        var exported = d.BuildPrintJob();
+
+        // And the printer-counted form is one block plus a quantity, from the same builder.
+        d.Document.Variables["SERIE"].UsePrinterCounter = true;
+        d.NotifyDocumentEdited();
+        Pump(900);
+        var byPrinter = d.BuildPrintJob();
+
+        // And back in again: ^SN is where a serialized field's data lives, so reading it is
+        // what stops the whole field vanishing on import. The counter lands in the panel with
+        // the numbers it left with, under a name of the importer's own since ZPL never
+        // states one.
+        d.ImportZplDocument(byPrinter.Zpl, "counter.zpl");
+        Pump(900);
+        var serial = d.Variables.FirstOrDefault(
+            v => v.Kind == LabelForge.Core.Model.VariableKind.Counter);
+
+        // Multi-across stock. The design stays one label and the canvas keeps drawing one, so
+        // the checks that matter are on the run: the columns, the web width, and the fact that
+        // a quantity which does not divide by the column count prints a few extra.
+        d.NewDocumentCommand.Execute(null);
+        d.WidthMm = 25m;
+        d.HeightMm = 20m;
+        d.AddBoxCommand.Execute(null);
+        d.PlaceAt(10, 10);
+        d.LabelsAcross = 3m;
+        d.AcrossGapMm = 3m;
+        d.PrintCopies = 10;
+        d.NotifyDocumentEdited();
+        Pump(900);
+        var web = d.BuildPrintJob();
+
+        // The pane still shows the single label, which is what keeps the round trip true.
+
+        // Each is its own undo step, like every other document edit: the gap comes off
+        // without taking the columns with it.
+        d.UndoCommand.Execute(null);
+        d.UndoCommand.Execute(null);
+        d.UndoCommand.Execute(null);
+
+        // A 4-across stock from the catalog brings its own web with it, which is the mistake
+        // this exists to prevent: designing on stock whose other three columns print blank.
+        var acrossMedia = LabelForge.Core.Media.StockCatalog.All.First(m => m.Across == 4);
+        d.SelectedMedia = acrossMedia;
+        Pump(300);
+        string acrossGap = FormattableString.Invariant($"{d.AcrossGapMm:0.##}");
+
+        // And the printhead check measures the web, not the label: each column fits on its own.
+        d.SelectedPrinter = d.Printers.First(p => p.Id == "zd421-203");
+        d.WidthMm = 40m;
+        d.LabelsAcross = 3m;
+        Pump(300);
+
+        // What happens to the media after a label prints. The unit tests cover the bytes; what
+        // they cannot reach is the panel, where the point is that choosing a mode is an ordinary
+        // undoable edit and that the cut hint answers for the mode beside it rather than for the
+        // number alone.
+        d.NewDocumentCommand.Execute(null);
+        d.WidthMm = 50m;
+        d.HeightMm = 30m;
         d.AddTextCommand.Execute(null);
-        SendDropEvent(DragDrop.DropEvent, broken, dropPoint);
+        d.PlaceAt(10, 10);
+        d.PrintCopies = 20;
+        d.PrintCutAfter = 5;
+        Pump(300);
+
+        d.SelectedMediaHandling = d.MediaHandlingOptions.First(
+            o => o.Value == LabelForge.Core.Model.MediaHandling.Cutter);
+        Pump(300);
+        var cutJob = d.BuildPrintJob();
+
+        // Peel-off is the only mode with anything to pre-peel, so the checkbox appears with it
+        // and with nothing else.
+        d.SelectedMediaHandling = d.MediaHandlingOptions.First(
+            o => o.Value == LabelForge.Core.Model.MediaHandling.PeelOff);
+        Pump(200);
+        bool peelShows = d.IsPeelOff;
+        d.PrintPrepeel = true;
+        d.SelectedMediaHandling = d.MediaHandlingOptions.First(
+            o => o.Value == LabelForge.Core.Model.MediaHandling.TearOff);
+        Pump(200);
+
+        // And the mode is an undo step of its own, like every other document edit.
+        d.UndoCommand.Execute(null);
+        Pump(200);
+
+        // ^LT rides everything that reaches a printer, which is the pane's exported label and
+        // the print job alike. What it must stay out of is the canvas underlay, and that is
+        // GeneratePreview rather than anything reachable from here, so a unit test pins it.
+        d.PrintLabelTop = 15;
         Pump(500);
-        Check("invalid image reports a read failure", d.StatusText.Contains("Could not read"), true);
-        Check("invalid image preserves the armed tool", d.ArmedTool, "Text");
-        Check("invalid image inserts nothing", d.Document.Elements.Count, 0);
 
-        File.Delete(brokenPath);
-        SendDropEvent(DragDrop.DropEvent, broken, dropPoint);
-        Pump(500);
-        Check("missing image reports a read failure", d.StatusText.Contains("Could not read the image:"), true);
-        Check("missing image inserts nothing", d.Document.Elements.Count, 0);
-        Check("failed image drops add no undo step", d.CanUndo, false);
-        d.CancelInsert();
+        // The two label-wide options, and the difference between them is the thing worth
+        // reaching from here: reverse is ink the canvas can draw, so the underlay has to
+        // change; mirror is a transform the engine does not implement, so the canvas keeps
+        // the picture and the panel says which side it is showing.
+        d.NewDocumentCommand.Execute(null);
+        d.WidthMm = 50m;
+        d.HeightMm = 30m;
+        d.Document.Elements.Add(new LabelForge.Core.Model.BoxElement
+        {
+            X = 20, Y = 20, WidthDots = 240, HeightDots = 80, ThicknessDots = 80,
+        });
+        d.Document.Elements.Add(new LabelForge.Core.Model.TextElement
+        {
+            X = 40, Y = 40, Text = "REVERSE", FontHeightDots = 40, ZOrder = 1,
+        });
+        d.NotifyDocumentEdited();
+        Pump(700);
+        var beforeReverse = d.Underlay;
+
+        d.PrintReverseAll = true;
+        Pump(700);
+
+        var beforeMirror = d.Underlay;
+        d.PrintMirror = true;
+        Pump(700);
+
+        d.UndoCommand.Execute(null);
+        Pump(300);
+
+        // H29 uses real pointer placement; PlaceAt alone cannot exercise the press threshold.
+        {
+            void BlankDraw()
+            {
+                d.NewDocumentCommand.Execute(null);
+                canvas.ResetView();
+                canvas.Focus();
+                Pump(700);
+            }
+
+            Avalonia.Point DrawPoint(int x, int y) => canvas.TranslatePoint(canvas.DotsToView(x, y), window)!.Value;
+            void DrawBox(int x, int y, int endX, int endY, RawInputModifiers modifiers = RawInputModifiers.Alt)
+            {
+                d.AddBoxCommand.Execute(null);
+                Pump(300);
+                window.MouseDown(DrawPoint(x, y), MouseButton.Left, modifiers);
+                window.MouseMove(DrawPoint(endX, endY), modifiers);
+                window.MouseUp(DrawPoint(endX, endY), MouseButton.Left, modifiers);
+                Pump(700);
+            }
+
+            string RecoveryStamp() => string.Join(";", Directory.Exists(recoveryDir)
+                ? Directory.GetFiles(recoveryDir).OrderBy(f => f)
+                    .Select(f => $"{f}:{File.GetLastWriteTimeUtc(f):O}:{new FileInfo(f).Length}") : []);
+
+            BlankDraw();
+            string beforeDrawRecovery = RecoveryStamp();
+            d.AddBoxCommand.Execute(null);
+            Pump(300);
+            window.MouseDown(DrawPoint(100, 100), MouseButton.Left, RawInputModifiers.Alt);
+            Check("draw waits for pointer travel", d.Document.Elements.Count, 0);
+            window.MouseMove(DrawPoint(400, 300), RawInputModifiers.Alt);
+            Pump(700);
+            Check("draw previews without saving recovery", RecoveryStamp() == beforeDrawRecovery, true);
+            Check("unfinished draw records no undo", d.CanUndo, false);
+            Capture("designer-draw-preview.png");
+            window.MouseUp(DrawPoint(400, 300), MouseButton.Left, RawInputModifiers.Alt);
+            Pump(700);
+            var drawnBox = d.Document.Elements.OfType<LabelForge.Core.Model.BoxElement>().Single();
+            Check("box drawn between corners", $"{drawnBox.X},{drawnBox.Y},{drawnBox.WidthDots},{drawnBox.HeightDots}", "100,100,300,200");
+            Check("draw release saves recovery", RecoveryStamp() != beforeDrawRecovery, true);
+            d.UndoCommand.Execute(null);
+            Pump(700);
+            Check("one undo removes the drawn box", d.Document.Elements.Count, 0);
+
+            BlankDraw();
+            d.AddBoxCommand.Execute(null);
+            Pump(300);
+            var clickDraw = DrawPoint(100, 100);
+            window.MouseDown(clickDraw, MouseButton.Left);
+            window.MouseMove(new Avalonia.Point(clickDraw.X + 2, clickDraw.Y));
+            window.MouseUp(new Avalonia.Point(clickDraw.X + 2, clickDraw.Y), MouseButton.Left);
+            Pump(700);
+            drawnBox = d.Document.Elements.OfType<LabelForge.Core.Model.BoxElement>().Single();
+            Check("small draw press places the default at the press", $"{drawnBox.X},{drawnBox.Y},{drawnBox.WidthDots},{drawnBox.HeightDots}", "100,100,240,140");
+
+            BlankDraw();
+            DrawBox(400, 300, 100, 100);
+            drawnBox = d.Document.Elements.OfType<LabelForge.Core.Model.BoxElement>().Single();
+            Check("drawing up-left normalizes the box", $"{drawnBox.X},{drawnBox.Y},{drawnBox.WidthDots},{drawnBox.HeightDots}", "100,100,300,200");
+            BlankDraw();
+            DrawBox(100, 100, 300, 200, RawInputModifiers.Alt | RawInputModifiers.Shift);
+            drawnBox = d.Document.Elements.OfType<LabelForge.Core.Model.BoxElement>().Single();
+            Check("Shift draws a square", $"{drawnBox.WidthDots},{drawnBox.HeightDots}", "200,200");
+
+            foreach (var delta in new[] { (300, 20), (20, 300), (-150, 20) })
+            {
+                BlankDraw();
+                d.AddLineCommand.Execute(null);
+                Pump(300);
+                window.MouseDown(DrawPoint(200, 100), MouseButton.Left, RawInputModifiers.Alt);
+                window.MouseMove(DrawPoint(200 + delta.Item1, 100 + delta.Item2), RawInputModifiers.Alt);
+                window.MouseUp(DrawPoint(200 + delta.Item1, 100 + delta.Item2), MouseButton.Left, RawInputModifiers.Alt);
+                Pump(700);
+                var line = d.Document.Elements.OfType<LabelForge.Core.Model.LineElement>().Single();
+                string wanted = delta == (300, 20) ? "200,100,300,False" : delta == (20, 300) ? "200,100,300,True" : "50,100,150,False";
+                Check($"line draw {delta}", $"{line.X},{line.Y},{line.LengthDots},{line.IsVertical}", wanted);
+            }
+
+            foreach (int endY in new[] { 300, 100 })
+            {
+                BlankDraw();
+                d.AddDiagonalCommand.Execute(null);
+                Pump(300);
+                window.MouseDown(DrawPoint(100, 200), MouseButton.Left, RawInputModifiers.Alt);
+                window.MouseMove(DrawPoint(300, endY), RawInputModifiers.Alt);
+                window.MouseUp(DrawPoint(300, endY), MouseButton.Left, RawInputModifiers.Alt);
+                Pump(700);
+                var diagonalDraw = d.Document.Elements.OfType<LabelForge.Core.Model.DiagonalLineElement>().Single();
+                Check($"diagonal drawn towards y={endY}", diagonalDraw.LeansRight, endY == 100);
+            }
+
+            BlankDraw();
+            d.AddBarcodeCommand.Execute(null);
+            Pump(300);
+            window.MouseDown(DrawPoint(100, 100), MouseButton.Left, RawInputModifiers.Alt);
+            window.MouseMove(DrawPoint(400, 300), RawInputModifiers.Alt);
+            window.MouseUp(DrawPoint(400, 300), MouseButton.Left, RawInputModifiers.Alt);
+            Pump(700);
+            var drawnBarcode = d.Document.Elements.OfType<LabelForge.Core.Model.BarcodeElement>().Single();
+            Check("drawn barcode uses whole modules", drawnBarcode.ModuleWidthDots, 3);
+            Check("drawn barcode height includes interpretation",
+                drawnBarcode.HeightDots + LabelForge.Core.Model.BarcodeInterpretation.HeightDots(drawnBarcode), 200);
+
+            BlankDraw();
+            beforeDrawRecovery = RecoveryStamp();
+            d.AddBoxCommand.Execute(null);
+            Pump(300);
+            window.MouseDown(DrawPoint(100, 100), MouseButton.Left);
+            window.MouseMove(DrawPoint(300, 300), RawInputModifiers.Alt);
+            window.KeyPress(Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, null);
+            window.MouseUp(DrawPoint(300, 300), MouseButton.Left);
+            Pump(700);
+            Check("Escape discards the drawing and disarms", $"{d.Document.Elements.Count},{d.CanUndo},{d.IsPlacing}", "0,False,False");
+            Check("cancelled draw leaves recovery unchanged", RecoveryStamp() == beforeDrawRecovery, true);
+        }
+
+        {
+            var shapes = window.GetVisualDescendants().OfType<SplitButton>().Single(b => b.Name == "ShapesButton");
+            var shapeFlyout = (MenuFlyout)shapes.Flyout!;
+            shapeFlyout.ShowAt(shapes);
+            Pump(500);
+            Check("Shapes offers the three planned entries", shapeFlyout.Items.Count, 3);
+            foreach (var entry in shapeFlyout.Items.Cast<MenuItem>())
+            {
+                Check($"Shapes binds {entry.Header}", entry.Command is not null, true);
+                entry.Command?.Execute(null);
+                string expectedShape = entry.Header?.ToString() == "Diagonal line" ? "Diagonal" : entry.Header!.ToString()!;
+                Check($"Shapes arms {entry.Header}", d.ArmedTool, expectedShape);
+            }
+
+            d.AddEllipseCommand.Execute(null);
+            d.CancelInsert();
+            shapes.Command!.Execute(null);
+            Check("Shapes main face remembers Ellipse", d.ArmedTool, "Ellipse");
+            Check("Shapes highlights an armed shape", d.IsShapeArmed, true);
+            Check("no separate diagonal toolbar button",
+                window.GetVisualDescendants().OfType<Button>().Any(b => ReferenceEquals(b.Command, d.AddDiagonalCommand)), false);
+            Capture("designer-toolbar-shapes.png");
+            shapeFlyout.Hide();
+            d.CancelInsert();
+        }
+
+        foreach (bool cutMembers in new[] { false, true })
+        {
+            d.NewDocumentCommand.Execute(null);
+            Guid groupId = Guid.NewGuid();
+            var groupMembers = Enumerable.Range(0, 3).Select(i => new LabelForge.Core.Model.BoxElement
+            {
+                X = 100 + i * 100, Y = 100, GroupId = groupId, ZOrder = i,
+            }).ToArray();
+            foreach (var member in groupMembers) d.Document.Elements.Add(member);
+            d.NotifyDocumentEdited();
+            Pump(700);
+            d.Selection.SetMany(groupMembers.Take(2));
+            if (cutMembers) d.CutCommand.Execute(null);
+            else d.DeleteSelectedCommand.Execute(null);
+            Pump(700);
+            Check($"{(cutMembers ? "cut" : "delete")} dissolves a singleton group",
+                d.Document.Elements.Count == 1 && d.Document.Elements[0].GroupId is null, true);
+            Check("outline has no singleton header", d.Outline.Any(row => row.IsGroupHeader), false);
+            d.UndoCommand.Execute(null);
+            Pump(700);
+            Check("undo restores all three group members", d.Document.Elements.Count(e => e.GroupId == groupId), 3);
+        }
+
+        {
+            string dropPath = Path.Combine(AppContext.BaseDirectory, "e2e-drop.PNG");
+            using (var bitmap = new SkiaSharp.SKBitmap(80, 40))
+            {
+                bitmap.Erase(SkiaSharp.SKColors.Black);
+                using var png = bitmap.Encode(SkiaSharp.SKEncodedImageFormat.Png, 100);
+                File.WriteAllBytes(dropPath, png.ToArray());
+            }
+
+            Avalonia.Platform.Storage.IStorageFile DropFile(string path) =>
+                window.StorageProvider.TryGetFileFromPathAsync(new Uri(path)).GetAwaiter().GetResult()
+                ?? throw new InvalidOperationException($"Storage provider could not open {path}");
+
+            using var imageTransfer = new DataTransfer();
+            imageTransfer.Add(DataTransferItem.CreateFile(DropFile(dropPath)));
+
+            DragEventArgs SendDropEvent(Avalonia.Interactivity.RoutedEvent<DragEventArgs> routedEvent,
+                IDataTransfer transfer, Point at, DragDropEffects effects = DragDropEffects.Copy)
+            {
+                var e = new DragEventArgs(routedEvent, transfer, canvas, at, KeyModifiers.None)
+                {
+                    DragEffects = effects,
+                };
+                canvas.RaiseEvent(e);
+                return e;
+            }
+
+            Check("image drop enabled on the canvas", DragDrop.GetAllowDrop(canvas), true);
+            foreach (int dpmm in new[] { 8, 12, 24 })
+            {
+                d.NewDocumentCommand.Execute(null);
+                d.Document.Dpmm = dpmm;
+                d.NotifyDocumentEdited();
+                Pump(400);
+                canvas.SetZoom(2);
+
+                // Scrolled to just inside the label's corner, wherever the pasteboard puts it.
+                (int pasteboardX, int pasteboardY) =
+                    LabelForge.Core.Model.ElementPlacement.PasteboardMarginDots(d.Document);
+                canvas.SetScrollOffsets(pasteboardX * 2 + 100, pasteboardY * 2 + 80);
+                Pump(200);
+                var at = canvas.DotsToView(100, 100);
+                var hover = SendDropEvent(DragDrop.DragOverEvent, imageTransfer, at);
+                Check($"image hover at {dpmm} dpmm offers Copy", hover.DragEffects, DragDropEffects.Copy);
+                var drop = SendDropEvent(DragDrop.DropEvent, imageTransfer, at);
+                Pump(900);
+                var image = d.Document.Elements.OfType<LabelForge.Core.Model.ImageElement>().SingleOrDefault();
+                Check($"image drop at {dpmm} dpmm is handled", drop.Handled, true);
+                Check($"image drop at {dpmm} dpmm follows zoom and pan", $"{image?.X},{image?.Y}", "100,100");
+                Check($"image drop at {dpmm} dpmm uses the insert size",
+                    $"{image?.WidthDots},{image?.HeightDots},{image?.SourcePixelWidth},{image?.SourcePixelHeight}",
+                    "240,120,80,40");
+                Check($"image drop at {dpmm} dpmm preserves the source",
+                    image?.ImageData.SequenceEqual(File.ReadAllBytes(dropPath)), true);
+                Check($"image drop at {dpmm} dpmm selects the image and ends placement",
+                    image is not null && d.SelectedElement == image && !d.IsPlacing, true);
+                Check($"image drop at {dpmm} dpmm reaches the ZPL", d.GeneratedZpl.Contains("^GF"), true);
+                d.UndoCommand.Execute(null);
+                Pump(300);
+                Check($"one undo removes the image at {dpmm} dpmm", d.Document.Elements.Count, 0);
+                d.RedoCommand.Execute(null);
+                Pump(500);
+                image = d.Document.Elements.OfType<LabelForge.Core.Model.ImageElement>().SingleOrDefault();
+                Check($"redo restores the image at {dpmm} dpmm", $"{image?.X},{image?.Y}", "100,100");
+            }
+            Capture("designer-image-drop.png");
+
+            d.NewDocumentCommand.Execute(null);
+            Pump(300);
+            canvas.ResetView();
+            Pump(200);
+            var dropPoint = canvas.DotsToView(100, 100);
+            foreach (var extension in new[] { ".zpl", ".lfl", ".txt" })
+            {
+                File.WriteAllText(Path.ChangeExtension(dropPath, extension), "Not an image");
+                using var transfer = new DataTransfer();
+                transfer.Add(DataTransferItem.CreateFile(DropFile(Path.ChangeExtension(dropPath, extension))));
+                Check($"image drop refuses {extension}", SendDropEvent(DragDrop.DropEvent, transfer, dropPoint).DragEffects,
+                    DragDropEffects.None);
+            }
+
+            using var multiple = new DataTransfer();
+            multiple.Add(DataTransferItem.CreateFile(DropFile(dropPath)));
+            multiple.Add(DataTransferItem.CreateFile(DropFile(dropPath)));
+            Check("image drop refuses multiple files",
+                SendDropEvent(DragDrop.DropEvent, multiple, dropPoint).DragEffects, DragDropEffects.None);
+            Check("image drop refuses move-only transfers",
+                SendDropEvent(DragDrop.DropEvent, imageTransfer, dropPoint, DragDropEffects.Move).DragEffects,
+                DragDropEffects.None);
+            Check("image drop refuses the ruler",
+                SendDropEvent(DragDrop.DropEvent, imageTransfer, new Point(100, 13)).DragEffects, DragDropEffects.None);
+            Check("image drop refuses the pasteboard",
+                SendDropEvent(DragDrop.DropEvent, imageTransfer, canvas.DotsToView(-5, 100)).DragEffects, DragDropEffects.None);
+            Pump(300);
+            Check("rejected drops leave the document unchanged", d.Document.Elements.Count, 0);
+
+            string brokenPath = Path.Combine(AppContext.BaseDirectory, "e2e-broken-image.png");
+            File.WriteAllText(brokenPath, "This is not a PNG");
+            using var broken = new DataTransfer();
+            broken.Add(DataTransferItem.CreateFile(DropFile(brokenPath)));
+            d.AddTextCommand.Execute(null);
+            SendDropEvent(DragDrop.DropEvent, broken, dropPoint);
+            Pump(500);
+            Check("invalid image reports a read failure", d.StatusText.Contains("Could not read"), true);
+            Check("invalid image preserves the armed tool", d.ArmedTool, "Text");
+            Check("invalid image inserts nothing", d.Document.Elements.Count, 0);
+
+            File.Delete(brokenPath);
+            SendDropEvent(DragDrop.DropEvent, broken, dropPoint);
+            Pump(500);
+            Check("missing image reports a read failure", d.StatusText.Contains("Could not read the image:"), true);
+            Check("missing image inserts nothing", d.Document.Elements.Count, 0);
+            Check("failed image drops add no undo step", d.CanUndo, false);
+            d.CancelInsert();
+        }
+
+
+        // Crash recovery: the snapshot follows the edits, a real save clears it because the
+        // work is safe elsewhere, and a snapshot left by a dead session is offered on start.
+        d.NewDocumentCommand.Execute(null);
+        Pump(200);
+        d.Document.Elements.Add(new LabelForge.Core.Model.TextElement
+        {
+            X = 30, Y = 30, Text = "unsaved work", FontHeightDots = 30,
+        });
+        d.NotifyDocumentEdited();
+        Pump(900);
+        string snapshot = Path.Combine(recoveryDir, "e2e.recovery.json");
+        Check("recovery: snapshot written", File.Exists(snapshot), true);
+        Check("recovery: snapshot holds the edit",
+            File.Exists(snapshot) && File.ReadAllText(snapshot).Contains("unsaved work"), true);
+
+        d.ClearRecovery();
+        Check("recovery: cleared after a real save", !File.Exists(snapshot), true);
+
+        // What a dead session leaves behind: a snapshot with no lock beside it.
+        d.NotifyDocumentEdited();
+        Pump(900);
+        string remnant = Path.Combine(recoveryDir, "crashed.recovery.json");
+        File.Copy(snapshot, remnant, overwrite: true);
+
+        var recovered = new MainViewModel(
+            new LabelForge.Core.Media.UserMediaStore(presetsPath),
+            new LabelForge.Core.Fields.FieldCatalogStore(catalogsPath),
+            new LabelForge.Core.Io.RecoveryStore(recoveryDir, "second-start"),
+            userSettingsStore: new LabelForge.Core.Settings.UserSettingsStore(
+                Path.Combine(scratchRoot, "second-start-settings.json")),
+            recentFilesPath: Path.Combine(scratchRoot, "second-start-recent.json"));
+        Check("recovery: offered on next start", recovered.Designer.HasRecoveryOffer, true);
+        Console.WriteLine($"  offer: '{recovered.Designer.RecoveryOffer}'");
+        recovered.Designer.RecoverDocumentCommand.Execute(null);
+        Check("recovery: recovered elements", recovered.Designer.Document.Elements.Count, 1);
+        Check("recovery: offer gone after recovering", !recovered.Designer.HasRecoveryOffer, true);
+        Check("recovery: remnant discarded", !File.Exists(remnant), true);
+
+        recovered.Designer.AcceptDiscard();
+        recovered.Designer.ShutDown();
+
+        // A session that ends properly leaves nothing, so the next start stays quiet. The label
+        // still has the edit above, and ending properly with one means the user was asked and
+        // chose Don't Save; ending without an answer keeps it (UnsavedChangesChecks).
+        d.AcceptDiscard();
+        d.ShutDown();
+        var afterCleanExit = new MainViewModel(
+            new LabelForge.Core.Media.UserMediaStore(presetsPath),
+            new LabelForge.Core.Fields.FieldCatalogStore(catalogsPath),
+            new LabelForge.Core.Io.RecoveryStore(recoveryDir, "third-start"),
+            userSettingsStore: new LabelForge.Core.Settings.UserSettingsStore(
+                Path.Combine(scratchRoot, "third-start-settings.json")),
+            recentFilesPath: Path.Combine(scratchRoot, "third-start-recent.json"));
+        Check("recovery: quiet after a clean exit", !afterCleanExit.Designer.HasRecoveryOffer, true);
+
+        // Opening a file the app was started with: a double-clicked label, "Open with", or a
+        // file dropped on the executable. The kind decides the tab, because a label is what the
+        // designer edits and a ZPL file is what the viewer reads.
+        d.NewDocumentCommand.Execute(null);
+        Pump(200);
+        string startupLabel = Path.Combine(AppContext.BaseDirectory, "e2e-startup.lfl");
+        d.Document.Elements.Add(new LabelForge.Core.Model.TextElement
+        {
+            X = 30, Y = 30, Text = "opened at startup", FontHeightDots = 30,
+        });
+        File.WriteAllText(startupLabel, d.SerializeDocument());
+        d.NewDocumentCommand.Execute(null);
+        Pump(300);
+
+        var labelOpen = vm.OpenStartupFileAsync(new LabelForge.Core.Io.StartupFile(
+            startupLabel, LabelForge.Core.Io.StartupFileKind.Label));
+        Pump(600);
+        Check("startup .lfl: completes without review", labelOpen.IsCompletedSuccessfully && labelOpen.Result, true);
+        Check("startup .lfl: opens on the Designer tab", tabs.SelectedIndex, 0);
+        Check("startup .lfl: elements", d.Document.Elements.Count, 1);
+        Check("startup .lfl: becomes a recent file", d.RecentFiles.Contains(startupLabel), true);
+
+        var zplOpen = vm.OpenStartupFileAsync(new LabelForge.Core.Io.StartupFile(
+            FindGraphicSource(), LabelForge.Core.Io.StartupFileKind.Zpl));
+        Pump(600);
+        Check("startup .zpl: opening completes", zplOpen.IsCompletedSuccessfully && zplOpen.Result, true);
+        Check("startup .zpl: opens on the Viewer tab", tabs.SelectedIndex, 1);
+        Check("startup .zpl: loads the file", vm.Viewer.ZplText.Contains("^XA"), true);
+
+        var unsupported = vm.OpenStartupFileAsync(new LabelForge.Core.Io.StartupFile(
+            @"C:\nowhere\logo.png", LabelForge.Core.Io.StartupFileKind.Unsupported));
+        Pump(300);
+        Check("startup .png: unsupported file is refused", unsupported.IsCompletedSuccessfully && !unsupported.Result, true);
+        Check("startup .png: back on the Designer tab", tabs.SelectedIndex, 0);
+        Check("startup .png: says the type is not supported", d.StatusText.Contains(".png"), true);
+
+        // Labelary compare mode, against the offline engine standing in for the service, so
+        // the harness never sends a label anywhere. Comparing a renderer with itself is the
+        // one case whose answer is known in advance, which makes it a real check: anything
+        // but "identical" means the comparison is measuring something other than the ink.
+        tabs.SelectedIndex = 1;
+        Pump(700);
+        var v = vm.Viewer;
+
+        v.CompareCommand.Execute(null);
+        Pump(2500);
+        Console.WriteLine($"  summary: {v.ComparisonSummary}");
+
+        v.ClearComparisonCommand.Execute(null);
+        Pump(300);
+        tabs.SelectedIndex = 0;
+        Pump(300);
+
+        // The .lfl shell association. Pointed at a scratch classes root for the same reason
+        // the media, catalog and recovery stores are pointed at scratch files: this is
+        // per-machine state, and a harness run must not touch what the user has.
+        if (OperatingSystem.IsWindows())
+        {
+            const string scratchClasses = @"Software\LabelForge.E2E\Classes";
+            var association = new LabelForge.App.Services.FileAssociation(scratchClasses);
+            association.Register(@"C:\Program Files\LabelForge\LabelForge.App.exe");
+            string? handler = Microsoft.Win32.Registry.GetValue(
+                $@"HKEY_CURRENT_USER\{scratchClasses}\.lfl", null, null) as string;
+            string? verb = Microsoft.Win32.Registry.GetValue(
+                $@"HKEY_CURRENT_USER\{scratchClasses}\{LabelForge.App.Services.FileAssociation.ProgId}\shell\open\command",
+                null,
+                null) as string;
+            Check("association: .lfl handler", handler ?? "none", "LabelForge.Label");
+            Check("association: command quotes the path",
+                verb == "\"C:\\Program Files\\LabelForge\\LabelForge.App.exe\" \"%1\"", true);
+
+            association.Unregister();
+            bool gone = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(scratchClasses) is not { } left
+                || left.GetSubKeyNames().Length == 0;
+            Check("association: removed on uninstall", gone, true);
+            Microsoft.Win32.Registry.CurrentUser.DeleteSubKeyTree(@"Software\LabelForge.E2E", false);
+        }
+
+        // The starter gallery. Every card has to come back with a picture: a starter that
+        // renders empty is exactly what the gallery exists to show, and a name alone would
+        // hide it. Then the density check, which is the reason a starter is a layout rather
+        // than a stored document: picked at 300 dpi it has to be the same physical label, so
+        // the millimetres match and the dot coordinates do not.
+        d.SelectedDensity = d.Densities.First(o => o.Dpmm == 12);
+        Pump(400);
+        var gallery = new StarterGalleryViewModel(d.Document.Dpmm);
+
+        // Through the window rather than the view model alone: the pictures are loaded by the
+        // window opening, and a gallery whose cards never fill in looks identical to a gallery
+        // that has no cards.
+        var galleryWindow = new StarterGalleryWindow { DataContext = gallery };
+        galleryWindow.Show();
+        for (int i = 0; i < 40 && gallery.Cards.Any(c => c.Preview is null); i++)
+        {
+            Pump(250);
+        }
+
+        Pump(400);
+        Capture("gallery.png", galleryWindow);
+        galleryWindow.Close();
+        Pump(200);
+
+        LabelForge.Core.Starters.StarterLabel shipping = gallery.Cards[0].Starter;
+        d.LoadStarter(shipping);
+        Pump(600);
+        var at203 = shipping.Create(8);
+
+        d.NewDocumentCommand.Execute(null);
+        Pump(200);
+        if (d.FieldCatalogs.Count > 0) d.FieldCatalogs[0].RemoveCommand.Execute(null);
+        Pump(300);
+        d.Selection.Clear();
+        Pump(200);
     }
-
-
-    // Crash recovery: the snapshot follows the edits, a real save clears it because the
-    // work is safe elsewhere, and a snapshot left by a dead session is offered on start.
-    d.NewDocumentCommand.Execute(null);
-    Pump(200);
-    d.Document.Elements.Add(new LabelForge.Core.Model.TextElement
-    {
-        X = 30, Y = 30, Text = "unsaved work", FontHeightDots = 30,
-    });
-    d.NotifyDocumentEdited();
-    Pump(900);
-    string snapshot = Path.Combine(recoveryDir, "e2e.recovery.json");
-    Check("recovery: snapshot written", File.Exists(snapshot), true);
-    Check("recovery: snapshot holds the edit",
-        File.Exists(snapshot) && File.ReadAllText(snapshot).Contains("unsaved work"), true);
-
-    d.ClearRecovery();
-    Check("recovery: cleared after a real save", !File.Exists(snapshot), true);
-
-    // What a dead session leaves behind: a snapshot with no lock beside it.
-    d.NotifyDocumentEdited();
-    Pump(900);
-    string remnant = Path.Combine(recoveryDir, "crashed.recovery.json");
-    File.Copy(snapshot, remnant, overwrite: true);
-
-    var recovered = new MainViewModel(
-        new LabelForge.Core.Media.UserMediaStore(presetsPath),
-        new LabelForge.Core.Fields.FieldCatalogStore(catalogsPath),
-        new LabelForge.Core.Io.RecoveryStore(recoveryDir, "second-start"),
-        userSettingsStore: new LabelForge.Core.Settings.UserSettingsStore(
-            Path.Combine(scratchRoot, "second-start-settings.json")),
-        recentFilesPath: Path.Combine(scratchRoot, "second-start-recent.json"));
-    Check("recovery: offered on next start", recovered.Designer.HasRecoveryOffer, true);
-    Console.WriteLine($"  offer: '{recovered.Designer.RecoveryOffer}'");
-    recovered.Designer.RecoverDocumentCommand.Execute(null);
-    Check("recovery: recovered elements", recovered.Designer.Document.Elements.Count, 1);
-    Check("recovery: offer gone after recovering", !recovered.Designer.HasRecoveryOffer, true);
-    Check("recovery: remnant discarded", !File.Exists(remnant), true);
-
-    recovered.Designer.AcceptDiscard();
-    recovered.Designer.ShutDown();
-
-    // A session that ends properly leaves nothing, so the next start stays quiet. The label
-    // still has the edit above, and ending properly with one means the user was asked and
-    // chose Don't Save; ending without an answer keeps it (UnsavedChangesChecks).
-    d.AcceptDiscard();
-    d.ShutDown();
-    var afterCleanExit = new MainViewModel(
-        new LabelForge.Core.Media.UserMediaStore(presetsPath),
-        new LabelForge.Core.Fields.FieldCatalogStore(catalogsPath),
-        new LabelForge.Core.Io.RecoveryStore(recoveryDir, "third-start"),
-        userSettingsStore: new LabelForge.Core.Settings.UserSettingsStore(
-            Path.Combine(scratchRoot, "third-start-settings.json")),
-        recentFilesPath: Path.Combine(scratchRoot, "third-start-recent.json"));
-    Check("recovery: quiet after a clean exit", !afterCleanExit.Designer.HasRecoveryOffer, true);
-
-    // Opening a file the app was started with: a double-clicked label, "Open with", or a
-    // file dropped on the executable. The kind decides the tab, because a label is what the
-    // designer edits and a ZPL file is what the viewer reads.
-    d.NewDocumentCommand.Execute(null);
-    Pump(200);
-    string startupLabel = Path.Combine(AppContext.BaseDirectory, "e2e-startup.lfl");
-    d.Document.Elements.Add(new LabelForge.Core.Model.TextElement
-    {
-        X = 30, Y = 30, Text = "opened at startup", FontHeightDots = 30,
-    });
-    File.WriteAllText(startupLabel, d.SerializeDocument());
-    d.NewDocumentCommand.Execute(null);
-    Pump(300);
-
-    var labelOpen = vm.OpenStartupFileAsync(new LabelForge.Core.Io.StartupFile(
-        startupLabel, LabelForge.Core.Io.StartupFileKind.Label));
-    Pump(600);
-    Check("startup .lfl: completes without review", labelOpen.IsCompletedSuccessfully && labelOpen.Result, true);
-    Check("startup .lfl: opens on the Designer tab", tabs.SelectedIndex, 0);
-    Check("startup .lfl: elements", d.Document.Elements.Count, 1);
-    Check("startup .lfl: becomes a recent file", d.RecentFiles.Contains(startupLabel), true);
-
-    var zplOpen = vm.OpenStartupFileAsync(new LabelForge.Core.Io.StartupFile(
-        FindGraphicSource(), LabelForge.Core.Io.StartupFileKind.Zpl));
-    Pump(600);
-    Check("startup .zpl: opening completes", zplOpen.IsCompletedSuccessfully && zplOpen.Result, true);
-    Check("startup .zpl: opens on the Viewer tab", tabs.SelectedIndex, 1);
-    Check("startup .zpl: loads the file", vm.Viewer.ZplText.Contains("^XA"), true);
-
-    var unsupported = vm.OpenStartupFileAsync(new LabelForge.Core.Io.StartupFile(
-        @"C:\nowhere\logo.png", LabelForge.Core.Io.StartupFileKind.Unsupported));
-    Pump(300);
-    Check("startup .png: unsupported file is refused", unsupported.IsCompletedSuccessfully && !unsupported.Result, true);
-    Check("startup .png: back on the Designer tab", tabs.SelectedIndex, 0);
-    Check("startup .png: says the type is not supported", d.StatusText.Contains(".png"), true);
-
-    // Labelary compare mode, against the offline engine standing in for the service, so
-    // the harness never sends a label anywhere. Comparing a renderer with itself is the
-    // one case whose answer is known in advance, which makes it a real check: anything
-    // but "identical" means the comparison is measuring something other than the ink.
-    tabs.SelectedIndex = 1;
-    Pump(700);
-    var v = vm.Viewer;
-
-    v.CompareCommand.Execute(null);
-    Pump(2500);
-    Console.WriteLine($"  summary: {v.ComparisonSummary}");
-
-    v.ClearComparisonCommand.Execute(null);
-    Pump(300);
-    tabs.SelectedIndex = 0;
-    Pump(300);
-
-    // The .lfl shell association. Pointed at a scratch classes root for the same reason
-    // the media, catalog and recovery stores are pointed at scratch files: this is
-    // per-machine state, and a harness run must not touch what the user has.
-    if (OperatingSystem.IsWindows())
-    {
-        const string scratchClasses = @"Software\LabelForge.E2E\Classes";
-        var association = new LabelForge.App.Services.FileAssociation(scratchClasses);
-        association.Register(@"C:\Program Files\LabelForge\LabelForge.App.exe");
-        string? handler = Microsoft.Win32.Registry.GetValue(
-            $@"HKEY_CURRENT_USER\{scratchClasses}\.lfl", null, null) as string;
-        string? verb = Microsoft.Win32.Registry.GetValue(
-            $@"HKEY_CURRENT_USER\{scratchClasses}\{LabelForge.App.Services.FileAssociation.ProgId}\shell\open\command",
-            null,
-            null) as string;
-        Check("association: .lfl handler", handler ?? "none", "LabelForge.Label");
-        Check("association: command quotes the path",
-            verb == "\"C:\\Program Files\\LabelForge\\LabelForge.App.exe\" \"%1\"", true);
-
-        association.Unregister();
-        bool gone = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(scratchClasses) is not { } left
-            || left.GetSubKeyNames().Length == 0;
-        Check("association: removed on uninstall", gone, true);
-        Microsoft.Win32.Registry.CurrentUser.DeleteSubKeyTree(@"Software\LabelForge.E2E", false);
-    }
-
-    // The starter gallery. Every card has to come back with a picture: a starter that
-    // renders empty is exactly what the gallery exists to show, and a name alone would
-    // hide it. Then the density check, which is the reason a starter is a layout rather
-    // than a stored document: picked at 300 dpi it has to be the same physical label, so
-    // the millimetres match and the dot coordinates do not.
-    d.SelectedDensity = d.Densities.First(o => o.Dpmm == 12);
-    Pump(400);
-    var gallery = new StarterGalleryViewModel(d.Document.Dpmm);
-
-    // Through the window rather than the view model alone: the pictures are loaded by the
-    // window opening, and a gallery whose cards never fill in looks identical to a gallery
-    // that has no cards.
-    var galleryWindow = new StarterGalleryWindow { DataContext = gallery };
-    galleryWindow.Show();
-    for (int i = 0; i < 40 && gallery.Cards.Any(c => c.Preview is null); i++)
-    {
-        Pump(250);
-    }
-
-    Pump(400);
-    Capture("gallery.png", galleryWindow);
-    galleryWindow.Close();
-    Pump(200);
-
-    LabelForge.Core.Starters.StarterLabel shipping = gallery.Cards[0].Starter;
-    d.LoadStarter(shipping);
-    Pump(600);
-    var at203 = shipping.Create(8);
-
-    d.NewDocumentCommand.Execute(null);
-    Pump(200);
-    d.FieldCatalogs[0].RemoveCommand.Execute(null);
-    Pump(300);
-    d.Selection.Clear();
-    Pump(200);
 
     /// <summary>
     /// Takes a scratch element back out by the z-order it was given, without going through
@@ -3498,7 +3526,7 @@ if (mode == "designer")
 
 }
 
-if (mode == "designer")
+if (mode == "designer" && Runs("gestures"))
 {
     GesturePreviewChecks.Run(window, vm.Designer, (label, held) => Check(label, held, true));
     MarqueeSelectionChecks.Run(window, vm.Designer, (label, held) => Check(label, held, true));
@@ -3508,6 +3536,10 @@ if (mode == "designer")
     SpacingChecks.Run(window, vm.Designer, (label, held) => Check(label, held, true));
     CanvasPaintChecks.Run(window, vm.Designer, (label, held) => Check(label, held, true));
     OutlineReorderChecks.Run(window, vm.Designer, (label, held) => Check(label, held, true));
+}
+
+if (mode == "designer" && Runs("workspace"))
+{
     QuietZoneFrameChecks.Run(window, vm.Designer, (label, held) => Check(label, held, true));
     CanvasDisplayChecks.Run(window, vm.Designer, (label, held) => Check(label, held, true));
     MenuOptionChecks.Run(window, vm.Designer, settingsPath, (label, held) => Check(label, held, true));

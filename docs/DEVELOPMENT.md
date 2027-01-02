@@ -114,14 +114,21 @@ to move Elements back to the inspector. Use `hybrid` by itself or before `data-c
 or `diagnostics` to exercise the split layout in the harness. Additional
 focused modes include `localization`, `print-jobs` and `unsaved-changes`.
 
-CI runs eleven UI jobs alongside build-and-test. The workspace job runs
+`designer` also accepts `part=editing`, `part=canvas`, `part=assets`,
+`part=gestures` or `part=workspace` to run one part on a fresh shell. Without
+it, all five run in order. Transform gestures belong to `part=gestures`; printer
+status and unsaved changes belong to `part=workspace`.
+
+CI runs twelve UI jobs alongside build-and-test. Four of them split the
+Designer scenario into parts, in the light theme. The release workflow adds
+four more for the dark theme. The workspace-layout job runs
 `ui-layout`, data context and diagnostics in both layouts, then localization.
 `ui-layout` includes the six checks available separately as `recovery-ui`.
-Both Designer jobs include printer status and unsaved changes. The harness
-also supports the focused commands listed in `Program.cs`.
+The harness also supports the focused commands listed in `Program.cs`.
 
-Pushes and pull requests to `main` run the matrix. The release workflow calls
-the same matrix on its own commit before packaging. Failed UI runs retain
+Pushes and pull requests to `main` run the matrix, unless they only change
+`docs/`, `README.md`, `CHANGELOG.md` or `SECURITY.md`. The release workflow always
+calls it on its own commit, dark theme included, before packaging. Failed UI runs retain
 the transcript and screenshots for seven days.
 
 Check the process exit code and graded summary. A leftover PNG is not evidence of a
